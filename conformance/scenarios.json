@@ -1,0 +1,101 @@
+[
+  {
+    "name": "login-page",
+    "method": "GET",
+    "path": "/admin/login",
+    "as": null,
+    "inertia": true,
+    "languages": ["go", "rust"],
+    "schema": "login"
+  },
+  {
+    "name": "guest-redirect",
+    "method": "GET",
+    "path": "/admin",
+    "as": null,
+    "inertia": false,
+    "languages": ["go", "rust"]
+  },
+  {
+    "name": "wrong-password",
+    "method": "POST",
+    "path": "/admin/login",
+    "as": null,
+    "inertia": false,
+    "form": { "email": "admin@fleet.test", "password": "wrong" },
+    "referer": "/admin/login",
+    "follow": true,
+    "languages": ["go", "rust"]
+  },
+  {
+    "name": "non-admin-forbidden",
+    "method": "GET",
+    "path": "/admin",
+    "as": "jane@acme.test",
+    "inertia": false,
+    "languages": ["go", "rust"]
+  },
+  {
+    "name": "admin-dashboard",
+    "method": "GET",
+    "path": "/admin",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go", "rust"],
+    "schema": "dashboard"
+  },
+  {
+    "name": "cars-index",
+    "method": "GET",
+    "path": "/admin/resources/cars",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go"],
+    "schema": "resource-index"
+  },
+  {
+    "name": "cars-search",
+    "method": "GET",
+    "path": "/admin/resources/cars?search=FLT-0001",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go"],
+    "schema": "resource-index"
+  },
+  {
+    "name": "car-detail",
+    "method": "GET",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go"],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "car-create-form",
+    "method": "GET",
+    "path": "/admin/resources/cars/new",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go"],
+    "schema": "resource-form"
+  },
+  {
+    "name": "car-store-invalid",
+    "method": "POST",
+    "path": "/admin/resources/cars",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": { "year": 1980 },
+    "languages": ["go"]
+  },
+  {
+    "name": "car-edit-form",
+    "method": "GET",
+    "path": "/admin/resources/cars/1/edit",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": ["go"],
+    "schema": "resource-form"
+  }
+]

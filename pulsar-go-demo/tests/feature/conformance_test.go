@@ -1,0 +1,187 @@
+package feature_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+	"panel.local/panel"
+
+	"app/tests"
+)
+
+type conformanceScenario struct {
+	Name      string            `json:"name"`
+	Method    string            `json:"method"`
+	Path      string            `json:"path"`
+	As        *string           `json:"as"`
+	Inertia   bool              `json:"inertia"`
+	Form      map[string]string `json:"form"`
+	JSON      any               `json:"json"`
+	Referer   string            `json:"referer"`
+	Follow    bool              `json:"follow"`
+	Languages []string          `json:"languages"`
+}
+
+type conformanceCapture struct {
+	Status    int            `json:"status"`
+	Location  *string        `json:"location"`
+	Component *string        `json:"component"`
+	Props     map[string]any `json:"props"`
+}
+
+func TestConformance(t *testing.T) {
+	for _, scenario := range loadConformanceScenarios(t) {
+		if !slices.Contains(scenario.Languages, "go") {
+			continue
+		}
+		t.Run(scenario.Name, func(t *testing.T) {
+			writeConformanceCapture(t, scenario.Name, runConformanceScenario(t, scenario))
+		})
+	}
+}
+
+func loadConformanceScenarios(t *testing.T) []conformanceScenario {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "scenarios.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scenarios []conformanceScenario
+	if err := json.Unmarshal(content, &scenarios); err != nil {
+		t.Fatal(err)
+	}
+
+	return scenarios
+}
+
+func runConformanceScenario(t *testing.T, scenario conformanceScenario) conformanceCapture {
+	t.Helper()
+	client := tests.New(t).Seed("fleet").WithoutRedirects()
+	if scenario.As != nil {
+		user := fleetUser(t, client.Context(), *scenario.As)
+		client = client.ActingAs(&user)
+	}
+	if scenario.Referer != "" {
+		client = client.From(scenario.Referer)
+	}
+
+	response := sendConformanceRequest(client, scenario)
+	capture := conformanceCapture{Status: response.Status, Location: normalizeLocation(response.Header.Get("Location"))}
+	if scenario.Follow && capture.Location != nil {
+		response = withInertia(client).Get(*capture.Location)
+	}
+	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia {
+		capture.Component, capture.Props = readConformancePage(response.Body)
+	}
+
+	return capture
+}
+
+func sendConformanceRequest(client *laraveltest.Client, scenario conformanceScenario) *webtest.Response {
+	switch scenario.Method {
+	case http.MethodDelete:
+		return client.Delete(scenario.Path)
+	case http.MethodPut:
+		if scenario.JSON != nil {
+			return client.PutJSON(scenario.Path, scenario.JSON)
+		}
+
+		return client.Put(scenario.Path, formValues(scenario.Form))
+	case http.MethodPost:
+		if scenario.JSON != nil {
+			return client.PostJSON(scenario.Path, scenario.JSON)
+		}
+
+		return client.Post(scenario.Path, formValues(scenario.Form))
+	}
+
+	if scenario.Inertia {
+		return withInertia(client).Get(scenario.Path)
+	}
+
+	return client.Get(scenario.Path)
+}
+
+func withInertia(client *laraveltest.Client) *laraveltest.Client {
+	return client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", panel.AssetVersion())
+}
+
+func formValues(form map[string]string) url.Values {
+	values := url.Values{}
+	for key, value := range form {
+		values.Set(key, value)
+	}
+
+	return values
+}
+
+func normalizeLocation(location string) *string {
+	if location == "" {
+		return nil
+	}
+	if strings.HasPrefix(location, "http") {
+		parsed, err := url.Parse(location)
+		if err == nil {
+			location = parsed.RequestURI()
+		}
+	}
+
+	return &location
+}
+
+func readConformancePage(body string) (*string, map[string]any) {
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(body), &payload); err != nil {
+		return nil, nil
+	}
+
+	props, _ := payload["props"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+		if errors, ok := payload["errors"]; ok {
+			props["errors"] = errors
+		}
+	}
+	if _, ok := props["errors"]; !ok {
+		props["errors"] = map[string]any{}
+	}
+	if flash, ok := payload["flash"]; ok {
+		props["flash"] = flash
+	} else if _, ok := props["flash"]; !ok {
+		props["flash"] = map[string]any{}
+	}
+
+	component, _ := payload["component"].(string)
+	if component == "" {
+		return nil, props
+	}
+
+	return &component, props
+}
+
+func writeConformanceCapture(t *testing.T, name string, capture conformanceCapture) {
+	t.Helper()
+	directory := os.Getenv("PANEL_CAPTURE_DIR")
+	if directory == "" {
+		directory = t.TempDir()
+	}
+	directory = filepath.Join(directory, "go")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content, err := json.MarshalIndent(capture, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, name+".json"), content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

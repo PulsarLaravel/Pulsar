@@ -1,0 +1,147 @@
+use std::fs;
+use std::path::PathBuf;
+
+use laravel::testing::prelude::*;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+use app::models::User;
+use app::seeders;
+
+#[derive(Deserialize)]
+struct Scenario {
+    name: String,
+    method: String,
+    path: String,
+    #[serde(rename = "as")]
+    as_user: Option<String>,
+    inertia: bool,
+    #[serde(default)]
+    form: Option<Map<String, Value>>,
+    #[serde(default)]
+    json: Option<Value>,
+    #[serde(default)]
+    referer: Option<String>,
+    #[serde(default)]
+    follow: bool,
+    languages: Vec<String>,
+}
+
+#[laravel::test]
+async fn conformance(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let directory = capture_directory();
+
+    for scenario in scenarios() {
+        if !scenario.languages.iter().any(|language| language == "rust") {
+            continue;
+        }
+        let capture = capture(&app, &scenario).await?;
+        fs::write(directory.join(format!("{}.json", scenario.name)), capture.to_string())
+            .expect("the capture is written");
+    }
+
+    Ok(())
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../conformance/scenarios.json");
+    let content = fs::read_to_string(path).expect("the scenarios are readable");
+
+    serde_json::from_str(&content).expect("the scenarios are valid JSON")
+}
+
+fn capture_directory() -> PathBuf {
+    let root = match std::env::var("PANEL_CAPTURE_DIR") {
+        Ok(directory) => PathBuf::from(directory),
+        Err(_) => std::env::temp_dir().join(format!("panel-conformance-{}", std::process::id())),
+    };
+    let directory = root.join("rust");
+    fs::create_dir_all(&directory).expect("the capture directory is created");
+
+    directory
+}
+
+async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Value> {
+    let response = send(app, scenario).await?;
+    let location = response.header("location").map(path_of);
+    let mut page = (None, Value::Null);
+
+    if scenario.inertia {
+        page = read_page(&response.text());
+    }
+    if let (true, Some(target)) = (scenario.follow, &location) {
+        let followed = visit(app, target, &response).await;
+        page = read_page(&followed.text());
+    }
+
+    Ok(json!({
+        "status": response.status().as_u16(),
+        "location": location,
+        "component": page.0,
+        "props": page.1,
+    }))
+}
+
+async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel::testing::TestResponse> {
+    let mut request = match scenario.method.as_str() {
+        "POST" => app.post(&scenario.path),
+        _ => app.get(&scenario.path),
+    };
+    if let Some(email) = &scenario.as_user {
+        let user = user(email).await?;
+        request = request.acting_as(&user);
+    }
+    if scenario.inertia {
+        request = request.header("x-inertia", "true").header("x-inertia-version", panel::asset_version());
+    }
+    if let Some(referer) = &scenario.referer {
+        request = request.from(referer);
+    }
+    if let Some(body) = &scenario.json {
+        request = request.json(body);
+    } else if let Some(form) = &scenario.form {
+        request = request.form(form);
+    }
+
+    Ok(request.await)
+}
+
+async fn visit(app: &Application, path: &str, previous: &laravel::testing::TestResponse) -> laravel::testing::TestResponse {
+    app.get(path)
+        .with_cookies_from(previous)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .await
+}
+
+async fn user(email: &str) -> laravel::Result<User> {
+    User::query().filter(User::email.eq(email)).first_or_fail().await
+}
+
+fn path_of(location: &str) -> String {
+    match location.split_once("://") {
+        Some((_, rest)) => rest.find('/').map_or("/".to_owned(), |index| rest[index..].to_owned()),
+        None => location.to_owned(),
+    }
+}
+
+fn read_page(body: &str) -> (Option<String>, Value) {
+    let Ok(payload) = serde_json::from_str::<Value>(body) else {
+        return (None, Value::Null);
+    };
+
+    let mut props = payload["props"].as_object().cloned().unwrap_or_default();
+    if payload.get("props").is_none() {
+        if let Some(errors) = payload.get("errors") {
+            props.insert("errors".to_owned(), errors.clone());
+        }
+    }
+    props.entry("errors").or_insert_with(|| json!({}));
+    let flash = payload.get("flash").cloned().unwrap_or_else(|| json!({}));
+    props.insert("flash".to_owned(), flash);
+
+    let component = payload["component"].as_str().map(str::to_owned);
+
+    (component, Value::Object(props))
+}

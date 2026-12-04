@@ -1,0 +1,14 @@
+{
+  "name": "conformance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "run": "node run.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "vitest": "^5.1.2"
+  }
+}
