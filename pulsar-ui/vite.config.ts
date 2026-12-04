@@ -13,8 +13,15 @@ export default defineConfig({
     build: {
         outDir: 'dist',
         emptyOutDir: true,
-        manifest: true,
-        rolldownOptions: { input: 'src/app.tsx' },
+        cssCodeSplit: false,
+        rolldownOptions: {
+            input: 'src/app.tsx',
+            output: {
+                entryFileNames: 'app.js',
+                assetFileNames: '[name][extname]',
+                codeSplitting: false,
+            },
+        },
     },
     test: {
         environment: 'jsdom',

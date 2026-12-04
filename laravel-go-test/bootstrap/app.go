@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+	"panel.local/panel"
 
 	"app/commands"
 	"app/database/migrations"
@@ -23,6 +24,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Packages: []laravel.Package{panel.New(configurePanel)},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -59,4 +61,13 @@ func share(r *web.Request) (inertia.Props, error) {
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 	}, nil
+}
+
+func configurePanel(options *panel.Options) {
+	options.Gate = func(r *web.Request) (bool, error) {
+		return models.CurrentUser(r.Context()).IsAdmin, nil
+	}
+	options.User = func(r *web.Request) (any, error) {
+		return map[string]string{"name": models.CurrentUser(r.Context()).Name}, nil
+	}
 }
