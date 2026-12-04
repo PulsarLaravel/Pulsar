@@ -218,3 +218,16 @@ func TestIllegalTransition(t *testing.T) {
 	err := fleet.CheckIn(fixture.client.Context(), booking.ID, 1, 1, "", "")
 	assertFieldError(t, err, "status")
 }
+
+func TestOverlapOffTheMinuteBlocks(t *testing.T) {
+	fixture := newFleet(t)
+	fixture.book(t, "2026-12-08T11:00:00Z", "2026-12-08T12:00:00Z", "pending")
+
+	ok, err := fleet.CarAvailable(fixture.client.Context(), fixture.car.ID, at("2026-12-08T10:00:30Z"), at("2026-12-08T11:00:30Z"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
+		t.Fatal("a request overlapping an existing booking by 30 seconds was reported available")
+	}
+}

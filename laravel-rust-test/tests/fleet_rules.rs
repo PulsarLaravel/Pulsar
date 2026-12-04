@@ -267,3 +267,23 @@ async fn illegal_transition(_app: Application) -> laravel::Result<()> {
     assert_field_error(fleet::check_in(booking.id, 1, 1, "", "").await, "status");
     Ok(())
 }
+
+#[laravel::test]
+async fn overlap_off_the_minute_blocks(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    book(&fixture, "2026-12-08T11:00:00Z", "2026-12-08T12:00:00Z", "pending").await?;
+
+    let available = fleet::car_available(
+        fixture.car.id,
+        at("2026-12-08T10:00:30Z"),
+        at("2026-12-08T11:00:30Z"),
+        0,
+    )
+    .await?;
+
+    assert!(
+        !available,
+        "a request overlapping an existing booking by 30 seconds was reported available"
+    );
+    Ok(())
+}

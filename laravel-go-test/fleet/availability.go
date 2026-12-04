@@ -61,7 +61,7 @@ func available(ctx context.Context, column, morphName string, id int64, starts, 
 }
 
 func halfOpen(starts, ends time.Time) (period.Period, error) {
-	return period.New(starts.UTC(), ends.UTC(), period.WithPrecision(period.Minute), period.WithBoundaries(period.ExcludeEnd))
+	return period.New(starts.UTC(), ends.UTC(), period.WithPrecision(period.Second), period.WithBoundaries(period.ExcludeEnd))
 }
 
 func overlapsWith(requested period.Period, starts, ends time.Time) (bool, error) {

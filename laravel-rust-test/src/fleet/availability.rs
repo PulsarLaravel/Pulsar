@@ -92,7 +92,7 @@ fn half_open(starts: Timestamp, ends: Timestamp) -> laravel::Result<Period> {
     Ok(Period::with_options(
         starts,
         ends,
-        Precision::Minute,
+        Precision::Second,
         Boundaries::ExcludeEnd,
     )?)
 }
