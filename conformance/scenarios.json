@@ -5,7 +5,10 @@
     "path": "/admin/login",
     "as": null,
     "inertia": true,
-    "languages": ["go", "rust"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "login"
   },
   {
@@ -14,7 +17,10 @@
     "path": "/admin",
     "as": null,
     "inertia": false,
-    "languages": ["go", "rust"]
+    "languages": [
+      "go",
+      "rust"
+    ]
   },
   {
     "name": "wrong-password",
@@ -22,10 +28,16 @@
     "path": "/admin/login",
     "as": null,
     "inertia": false,
-    "form": { "email": "admin@fleet.test", "password": "wrong" },
+    "form": {
+      "email": "admin@fleet.test",
+      "password": "wrong"
+    },
     "referer": "/admin/login",
     "follow": true,
-    "languages": ["go", "rust"]
+    "languages": [
+      "go",
+      "rust"
+    ]
   },
   {
     "name": "non-admin-forbidden",
@@ -33,7 +45,10 @@
     "path": "/admin",
     "as": "jane@acme.test",
     "inertia": false,
-    "languages": ["go", "rust"]
+    "languages": [
+      "go",
+      "rust"
+    ]
   },
   {
     "name": "admin-dashboard",
@@ -41,7 +56,10 @@
     "path": "/admin",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go", "rust"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "dashboard"
   },
   {
@@ -50,7 +68,10 @@
     "path": "/admin/resources/cars",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "resource-index"
   },
   {
@@ -59,7 +80,10 @@
     "path": "/admin/resources/cars?search=FLT-0001",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "resource-index"
   },
   {
@@ -68,7 +92,10 @@
     "path": "/admin/resources/cars/1",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "resource-detail"
   },
   {
@@ -77,7 +104,10 @@
     "path": "/admin/resources/cars/new",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "resource-form"
   },
   {
@@ -86,8 +116,13 @@
     "path": "/admin/resources/cars",
     "as": "admin@fleet.test",
     "inertia": true,
-    "json": { "year": 1980 },
-    "languages": ["go"]
+    "json": {
+      "year": 1980
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
   },
   {
     "name": "car-edit-form",
@@ -95,7 +130,10 @@
     "path": "/admin/resources/cars/1/edit",
     "as": "admin@fleet.test",
     "inertia": true,
-    "languages": ["go"],
+    "languages": [
+      "go",
+      "rust"
+    ],
     "schema": "resource-form"
   }
 ]

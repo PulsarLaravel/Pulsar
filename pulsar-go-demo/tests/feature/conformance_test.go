@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -161,10 +162,37 @@ func readConformancePage(body string) (*string, map[string]any) {
 
 	component, _ := payload["component"].(string)
 	if component == "" {
-		return nil, props
+		return nil, normalizeTimestamps(props).(map[string]any)
 	}
 
-	return &component, props
+	return &component, normalizeTimestamps(props).(map[string]any)
+}
+
+var contractTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
+
+func normalizeTimestamps(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, item := range typed {
+			typed[key] = normalizeTimestamps(item)
+		}
+
+		return typed
+	case []any:
+		for index, item := range typed {
+			typed[index] = normalizeTimestamps(item)
+		}
+
+		return typed
+	case string:
+		if contractTimestamp.MatchString(typed) {
+			return "1970-01-01T00:00:00Z"
+		}
+
+		return typed
+	}
+
+	return value
 }
 
 func writeConformanceCapture(t *testing.T, name string, capture conformanceCapture) {

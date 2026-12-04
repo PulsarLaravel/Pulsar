@@ -101,7 +101,7 @@ fn location_options(user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<
         if let Some(company_id) = user.company_id {
             query = query.filter(Location::company_id.eq(company_id));
         }
-        let locations = query.get().await?;
+        let locations = query.order_by(Location::name).get().await?;
 
         Ok(locations
             .into_iter()

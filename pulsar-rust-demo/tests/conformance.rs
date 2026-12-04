@@ -126,6 +126,27 @@ fn path_of(location: &str) -> String {
     }
 }
 
+fn normalize_timestamps(value: Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(map.into_iter().map(|(key, item)| (key, normalize_timestamps(item))).collect()),
+        Value::Array(items) => Value::Array(items.into_iter().map(normalize_timestamps).collect()),
+        Value::String(text) if is_contract_timestamp(&text) => json!("1970-01-01T00:00:00Z"),
+        other => other,
+    }
+}
+
+fn is_contract_timestamp(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 20
+        && text.chars().enumerate().all(|(index, character)| match index {
+            4 | 7 => character == '-',
+            10 => character == 'T',
+            13 | 16 => character == ':',
+            19 => character == 'Z',
+            _ => character.is_ascii_digit(),
+        })
+}
+
 fn read_page(body: &str) -> (Option<String>, Value) {
     let Ok(payload) = serde_json::from_str::<Value>(body) else {
         return (None, Value::Null);
@@ -143,5 +164,5 @@ fn read_page(body: &str) -> (Option<String>, Value) {
 
     let component = payload["component"].as_str().map(str::to_owned);
 
-    (component, Value::Object(props))
+    (component, normalize_timestamps(Value::Object(props)))
 }
