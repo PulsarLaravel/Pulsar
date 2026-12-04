@@ -93,6 +93,22 @@ Records the user's `view_any` or `scope` doesn't allow never appear, and the tot
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags come from the
 same policies the server enforces. A record outside the scope returns `404`, the same as a missing one.
 
+## Creating, editing and deleting
+
+The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at
+`/admin/resources/{key}/{id}/edit` sends `PUT` to the record. Both run the same validation as the Go package:
+
+- A required field that is missing or empty gets `The {label} field is required.`
+- Text longer than `max`, and numbers outside `min` or `max`, get the messages in the contract.
+- A select value must be one of its options, which are scoped to the user, so a company admin can't pick another
+  company's location. A bad choice gets `The selected {label} is invalid.`
+- A unique field that another record already has gets `The {label} has already been taken.`
+- A value of the wrong type gets `The {label} field must be a whole number.`
+- A field that isn't on the form, such as `status`, is refused.
+
+A failed save returns `422` with the first message per field. A successful save redirects to the record with a
+`toast` flash. Delete refuses with the policy's message as a `403`.
+
 ## Reading and writing through code
 
 `panel::read::<R>(user, id)` and `panel::update::<R>(user, id, values)` use the same fields, scope and policies as
