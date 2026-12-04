@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// Unavailable is a model that can be taken out of rotation: a *Car or a *Driver.
 type Unavailable interface{ unavailable() }
 
 type Unavailability struct {

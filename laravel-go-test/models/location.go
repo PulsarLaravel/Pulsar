@@ -6,7 +6,6 @@ import (
 	"go.laravel.com/db"
 )
 
-// OpeningHours maps lowercase weekday names to "HH:MM-HH:MM" ranges, in the location's timezone.
 type OpeningHours map[string][]string
 
 type Location struct {

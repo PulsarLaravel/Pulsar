@@ -33,11 +33,11 @@ func TestUnavailabilityMorphsToCarAndDriver(t *testing.T) {
 	car := client.Create(factories.Car)
 	driver := client.Create(factories.Driver)
 
-	client.Create(factories.Unavailability.For("unavailable", car), func(u *models.Unavailability) {
-		u.Reason = "maintenance"
+	client.Create(factories.Unavailability.For("unavailable", car), func(unavailability *models.Unavailability) {
+		unavailability.Reason = "maintenance"
 	})
-	client.Create(factories.Unavailability.For("unavailable", driver), func(u *models.Unavailability) {
-		u.Reason = "vacation"
+	client.Create(factories.Unavailability.For("unavailable", driver), func(unavailability *models.Unavailability) {
+		unavailability.Reason = "vacation"
 	})
 
 	rows, err := model.Query[models.Unavailability]().With("unavailable").OrderBy("id").Get(client.Context())

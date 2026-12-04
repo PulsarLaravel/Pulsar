@@ -1,0 +1,111 @@
+package seeders
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+
+	"app/fleet"
+	"app/models"
+)
+
+type fleetSeed struct {
+	SeedNow          time.Time               `json:"seed_now"`
+	OpeningHours     models.OpeningHours     `json:"opening_hours"`
+	Companies        []models.Company        `json:"companies"`
+	Locations        []models.Location       `json:"locations"`
+	Cars             []models.Car            `json:"cars"`
+	Drivers          []models.Driver         `json:"drivers"`
+	Users            []models.User           `json:"users"`
+	Unavailabilities []models.Unavailability `json:"unavailabilities"`
+	Reservations     []models.Reservation    `json:"reservations"`
+}
+
+func loadFleetSeed() (fleetSeed, error) {
+	var seed fleetSeed
+	err := json.Unmarshal([]byte(fleetSeedJSON), &seed)
+	return seed, err
+}
+
+func seedFleet(ctx context.Context) error {
+	seed, err := loadFleetSeed()
+	if err != nil {
+		return err
+	}
+
+	password, err := hash.Make(ctx, "password")
+	if err != nil {
+		return err
+	}
+
+	for index := range seed.Locations {
+		seed.Locations[index].OpeningHours = db.JSON[models.OpeningHours]{V: seed.OpeningHours}
+	}
+	for index := range seed.Users {
+		seed.Users[index].Password = password
+		seed.Users[index].EmailVerifiedAt = &seed.SeedNow
+	}
+
+	if err := createAll(ctx, seed.Companies); err != nil {
+		return err
+	}
+	if err := createAll(ctx, seed.Locations); err != nil {
+		return err
+	}
+	if err := createAll(ctx, seed.Cars); err != nil {
+		return err
+	}
+	if err := createAll(ctx, seed.Drivers); err != nil {
+		return err
+	}
+	if err := createAll(ctx, seed.Users); err != nil {
+		return err
+	}
+	if err := createAll(ctx, seed.Unavailabilities); err != nil {
+		return err
+	}
+
+	for _, reservation := range seed.Reservations {
+		if err := seedReservation(ctx, reservation); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func seedReservation(ctx context.Context, reservation models.Reservation) error {
+	err := fleet.ValidateReservation(ctx, fleet.ReservationInput{
+		UserID:   reservation.UserID,
+		CarID:    reservation.CarID,
+		DriverID: reservation.DriverID,
+		StartsAt: reservation.StartsAt,
+		EndsAt:   reservation.EndsAt,
+	})
+	if err != nil {
+		return err
+	}
+
+	fullTank, returnedFuel := int64(100), int64(85)
+	if reservation.Status == "active" || reservation.Status == "completed" {
+		reservation.CheckOutAt = &reservation.StartsAt
+		reservation.CheckOutFuel = &fullTank
+	}
+	if reservation.Status == "completed" {
+		reservation.CheckInAt = &reservation.EndsAt
+		reservation.CheckInFuel = &returnedFuel
+	}
+	return model.Create(ctx, &reservation)
+}
+
+func createAll[M any](ctx context.Context, rows []M) error {
+	for index := range rows {
+		if err := model.Create(ctx, &rows[index]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
