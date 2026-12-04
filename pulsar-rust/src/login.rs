@@ -54,7 +54,11 @@ pub async fn store<U: Authenticatable>(
         invalid!(email => format!("Too many login attempts. Please try again in {seconds} seconds."));
     }
 
-    if let Err(error) = auth.attempt(&login.email, &login.password).remember(login.remember).await {
+    if let Err(error) = auth
+        .attempt(&login.email, &login.password)
+        .remember(login.remember)
+        .await
+    {
         rate_limit::hit(&key, limit).await?;
         return Err(error);
     }
@@ -64,7 +68,10 @@ pub async fn store<U: Authenticatable>(
     Ok(Redirect::to(intended(&session, login.request())))
 }
 
-pub async fn destroy<U: Authenticatable>(auth: Auth<U>, inertia: Inertia) -> laravel::Result<Redirect> {
+pub async fn destroy<U: Authenticatable>(
+    auth: Auth<U>,
+    inertia: Inertia,
+) -> laravel::Result<Redirect> {
     auth.logout().await?;
 
     inertia.clear_history();

@@ -93,7 +93,9 @@ async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel
         request = request.acting_as(&user);
     }
     if scenario.inertia {
-        request = request.header("x-inertia", "true").header("x-inertia-version", panel::asset_version());
+        request = request
+            .header("x-inertia", "true")
+            .header("x-inertia-version", panel::asset_version());
     }
     if let Some(referer) = &scenario.referer {
         request = request.from(referer);
@@ -107,7 +109,11 @@ async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel
     Ok(request.await)
 }
 
-async fn visit(app: &Application, path: &str, previous: &laravel::testing::TestResponse) -> laravel::testing::TestResponse {
+async fn visit(
+    app: &Application,
+    path: &str,
+    previous: &laravel::testing::TestResponse,
+) -> laravel::testing::TestResponse {
     app.get(path)
         .with_cookies_from(previous)
         .header("x-inertia", "true")
@@ -128,7 +134,11 @@ fn path_of(location: &str) -> String {
 
 fn normalize_timestamps(value: Value) -> Value {
     match value {
-        Value::Object(map) => Value::Object(map.into_iter().map(|(key, item)| (key, normalize_timestamps(item))).collect()),
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, item)| (key, normalize_timestamps(item)))
+                .collect(),
+        ),
         Value::Array(items) => Value::Array(items.into_iter().map(normalize_timestamps).collect()),
         Value::String(text) if is_contract_timestamp(&text) => json!("1970-01-01T00:00:00Z"),
         other => other,

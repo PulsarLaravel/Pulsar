@@ -19,7 +19,10 @@ pub async fn install_skills(console: &mut Console) -> laravel::Result<()> {
     let root = std::env::current_dir()?;
     let dir = install(&root)?;
 
-    console.success(format!("Installed the {SKILL_NAME} skill in {}.", dir.display()));
+    console.success(format!(
+        "Installed the {SKILL_NAME} skill in {}.",
+        dir.display()
+    ));
 
     Ok(())
 }

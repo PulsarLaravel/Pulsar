@@ -31,7 +31,10 @@ async fn login_page_renders_with_shared_props(app: Application) -> laravel::Resu
 
     let page = page_object(&response.text());
     assert_eq!(page["component"], "Panel/Login");
-    assert_eq!(page["props"]["panel"], serde_json::json!({ "name": "Admin", "path": "/admin" }));
+    assert_eq!(
+        page["props"]["panel"],
+        serde_json::json!({ "name": "Admin", "path": "/admin" })
+    );
     assert_eq!(page["props"]["auth"]["user"], Value::Null);
     assert_eq!(page["props"]["navigation"], serde_json::json!([]));
     Ok(())
@@ -75,10 +78,7 @@ async fn wrong_password_shows_credentials_error(app: Application) -> laravel::Re
         .form([("email", admin.email.as_str()), ("password", "wrong")])
         .await
         .assert_redirect_back()
-        .assert_invalid_messages(&[(
-            "email",
-            "These credentials do not match our records.",
-        )])
+        .assert_invalid_messages(&[("email", "These credentials do not match our records.")])
         .assert_guest();
     Ok(())
 }
@@ -107,7 +107,10 @@ async fn failed_logins_are_throttled(app: Application) -> laravel::Result<()> {
 async fn signed_in_visitor_skips_login_page(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
 
-    app.get("/admin/login").acting_as(&admin).await.assert_redirect_to("/admin");
+    app.get("/admin/login")
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin");
     Ok(())
 }
 
@@ -132,7 +135,10 @@ async fn logout_ends_the_session(app: Application) -> laravel::Result<()> {
     let logout = app.post("/admin/logout").acting_as(&admin).await;
     logout.assert_redirect_to("/admin/login").assert_guest();
 
-    app.get("/admin").with_cookies_from(&logout).await.assert_redirect_to("/admin/login");
+    app.get("/admin")
+        .with_cookies_from(&logout)
+        .await
+        .assert_redirect_to("/admin/login");
     Ok(())
 }
 
@@ -141,7 +147,10 @@ async fn app_shared_props_do_not_leak_into_panel(app: Application) -> laravel::R
     let response = app.get("/admin/login").await;
     let page = page_object(&response.text());
 
-    assert!(page["props"].get("name").is_none(), "the app's own share must not reach the panel");
+    assert!(
+        page["props"].get("name").is_none(),
+        "the app's own share must not reach the panel"
+    );
     assert_eq!(page["props"]["support_email"], "help@fleet.test");
     Ok(())
 }

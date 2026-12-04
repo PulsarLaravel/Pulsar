@@ -14,7 +14,11 @@ pub struct SelectOption {
     pub label: String,
 }
 
-pub type Lookup<U> = for<'a> fn(&'a U) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + 'a>>;
+pub type Lookup<U> = for<'a> fn(
+    &'a U,
+) -> Pin<
+    Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + 'a>,
+>;
 
 type Reader<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
 type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, String> + Send + Sync>;
@@ -95,10 +99,16 @@ impl<M: Model, U> Field<M, U> {
             hide_detail: false,
             hide_form: false,
             lookup: None,
-            read: Arc::new(move |model: &M| serde_json::to_value(column.get(model)).unwrap_or(Value::Null)),
+            read: Arc::new(move |model: &M| {
+                serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
+            }),
             write: Arc::new(move |values: Values, value: Value| {
                 let typed: T = serde_json::from_value(value).map_err(|_| {
-                    format!("The {} field must be {}.", label.to_lowercase(), expected_kind(component))
+                    format!(
+                        "The {} field must be {}.",
+                        label.to_lowercase(),
+                        expected_kind(component)
+                    )
                 })?;
 
                 Ok(values.set(attribute, typed))
@@ -211,7 +221,10 @@ impl<M: Model, U> Field<M, U> {
             return Ok(true);
         };
 
-        Ok(lookup(user).await?.iter().any(|option| option.value == *value))
+        Ok(lookup(user)
+            .await?
+            .iter()
+            .any(|option| option.value == *value))
     }
 
     pub fn selected_message(&self) -> String {
@@ -254,7 +267,9 @@ impl<M: Model, U> Field<M, U> {
                 "form": !self.hide_form,
             },
         });
-        let object = descriptor.as_object_mut().expect("the descriptor is an object");
+        let object = descriptor
+            .as_object_mut()
+            .expect("the descriptor is an object");
 
         if let Some(min) = self.min {
             object.insert("min".into(), json!(min));
@@ -279,7 +294,6 @@ impl<M: Model, U> Field<M, U> {
 
         Ok(descriptor)
     }
-
 }
 
 fn expected_kind(component: &str) -> &'static str {
@@ -296,7 +310,10 @@ pub enum View {
     Form,
 }
 
-pub fn searchable_condition<M: Model, U>(fields: &[Field<M, U>], term: &str) -> Option<laravel::db::Condition> {
+pub fn searchable_condition<M: Model, U>(
+    fields: &[Field<M, U>],
+    term: &str,
+) -> Option<laravel::db::Condition> {
     let mut condition: Option<laravel::db::Condition> = None;
     for field in fields.iter().filter(|field| field.is_searchable()) {
         let next = laravel::db::col(field.attribute).contains(term);

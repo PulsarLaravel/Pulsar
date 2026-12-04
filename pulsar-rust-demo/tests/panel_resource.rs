@@ -3,10 +3,10 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, json};
 
 use app::admin::CarsResource;
-use panel::Resource;
 use app::models::{Car, User};
 use app::policies::CarPolicy;
 use app::seeders;
+use panel::Resource;
 
 const ACME_CAR: u64 = 1;
 const GLOBEX_CAR: u64 = 6;
@@ -31,7 +31,10 @@ async fn generic_read_returns_declared_fields_only(app: Application) -> laravel:
     assert_eq!(read["model"], "S-Class");
     assert_eq!(read["vin"], "WDDUG8FB1LA000001");
     assert_eq!(read["license_plate"], "FLT-0001");
-    assert_eq!(read.as_object().map(|object| object.len()), Some(CarsResource::fields().len()));
+    assert_eq!(
+        read.as_object().map(|object| object.len()),
+        Some(CarsResource::fields().len())
+    );
     Ok(())
 }
 

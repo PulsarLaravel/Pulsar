@@ -92,7 +92,11 @@ async fn company_admin_sees_only_their_companys_cars(app: Application) -> larave
     assert_eq!(props["pagination"]["total"], acme_cars);
     for row in rows_of(&props) {
         let location = row["values"]["location_id"].as_u64().expect("a location id");
-        assert!(ACME_LOCATIONS.contains(&location), "car {} is not at an Acme location", row["id"]);
+        assert!(
+            ACME_LOCATIONS.contains(&location),
+            "car {} is not at an Acme location",
+            row["id"]
+        );
     }
     Ok(())
 }
@@ -102,7 +106,11 @@ async fn search_matches_plate(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = page_props(&visit(&app, &admin, "/admin/resources/cars?search=FLT-0001").await.text());
+    let props = page_props(
+        &visit(&app, &admin, "/admin/resources/cars?search=FLT-0001")
+            .await
+            .text(),
+    );
 
     let rows = rows_of(&props);
     assert_eq!(rows.len(), 1);
@@ -116,8 +124,15 @@ async fn search_treats_wildcards_literally(app: Application) -> laravel::Result<
     let admin = user("admin@fleet.test").await?;
 
     for term in ["%25", "_"] {
-        let props = page_props(&visit(&app, &admin, &format!("/admin/resources/cars?search={term}")).await.text());
-        assert!(rows_of(&props).is_empty(), "search {term} matched rows; it must match literally");
+        let props = page_props(
+            &visit(&app, &admin, &format!("/admin/resources/cars?search={term}"))
+                .await
+                .text(),
+        );
+        assert!(
+            rows_of(&props).is_empty(),
+            "search {term} matched rows; it must match literally"
+        );
     }
     Ok(())
 }
@@ -128,7 +143,11 @@ async fn page_parameter_is_forgiving(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
 
     for query in ["0", "-3", "abc"] {
-        let props = page_props(&visit(&app, &admin, &format!("/admin/resources/cars?page={query}")).await.text());
+        let props = page_props(
+            &visit(&app, &admin, &format!("/admin/resources/cars?page={query}"))
+                .await
+                .text(),
+        );
         assert_eq!(rows_of(&props).len(), 12, "page={query} should show page 1");
         assert_eq!(props["pagination"]["page"], 1);
     }
@@ -149,8 +168,13 @@ async fn detail_shows_car(app: Application) -> laravel::Result<()> {
     let record = &props["record"];
     assert_eq!(record["values"]["license_plate"], "FLT-0001");
     assert_eq!(record["values"]["mileage"], 8250);
-    let updated = record["values"]["updated_at"].as_str().expect("updated_at is a timestamp");
-    assert!(updated.ends_with('Z') && updated.len() == 20, "{updated} is not a UTC timestamp");
+    let updated = record["values"]["updated_at"]
+        .as_str()
+        .expect("updated_at is a timestamp");
+    assert!(
+        updated.ends_with('Z') && updated.len() == 20,
+        "{updated} is not a UTC timestamp"
+    );
     assert_eq!(record["can"]["delete"], false, "car 1 has reservations");
     Ok(())
 }

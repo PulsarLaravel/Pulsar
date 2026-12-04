@@ -108,7 +108,15 @@ struct SeedReservation {
     check_in_odometer: Option<i64>,
 }
 
-const FLEET_TABLES: [&str; 7] = ["reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"];
+const FLEET_TABLES: [&str; 7] = [
+    "reservations",
+    "unavailabilities",
+    "users",
+    "drivers",
+    "cars",
+    "locations",
+    "companies",
+];
 
 #[seeder(without_events)]
 pub async fn fleet() -> laravel::Result<()> {

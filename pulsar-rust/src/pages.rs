@@ -107,7 +107,11 @@ pub async fn store<U: Authenticatable>(
     let id = resource.store(&user, values).await?;
     inertia::flash("toast", "Created.")?;
 
-    Ok(Redirect::to(format!("{}/resources/{}/{id}", crate::panel_path(), params.key)))
+    Ok(Redirect::to(format!(
+        "{}/resources/{}/{id}",
+        crate::panel_path(),
+        params.key
+    )))
 }
 
 pub async fn update<U: Authenticatable>(
@@ -127,7 +131,11 @@ pub async fn update<U: Authenticatable>(
     resource.replace(&user, id, values).await?;
     inertia::flash("toast", "Saved.")?;
 
-    Ok(Redirect::to(format!("{}/resources/{}/{id}", crate::panel_path(), params.key)))
+    Ok(Redirect::to(format!(
+        "{}/resources/{}/{id}",
+        crate::panel_path(),
+        params.key
+    )))
 }
 
 pub async fn destroy<U: Authenticatable>(
@@ -146,7 +154,11 @@ pub async fn destroy<U: Authenticatable>(
     resource.remove(&user, id).await?;
     inertia::flash("toast", "Deleted.")?;
 
-    Ok(Redirect::to(format!("{}/resources/{}", crate::panel_path(), params.key)))
+    Ok(Redirect::to(format!(
+        "{}/resources/{}",
+        crate::panel_path(),
+        params.key
+    )))
 }
 
 async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {

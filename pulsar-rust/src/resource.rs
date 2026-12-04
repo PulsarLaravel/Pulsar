@@ -40,11 +40,20 @@ pub trait Resource: Send + Sync + 'static {
 
     fn create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
-    fn view(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+    fn view(
+        user: &Self::User,
+        model: &Self::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send;
 
-    fn update(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+    fn update(
+        user: &Self::User,
+        model: &Self::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send;
 
-    fn delete(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+    fn delete(
+        user: &Self::User,
+        model: &Self::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send;
 }
 
 pub trait ErasedResource<U>: Send + Sync {
@@ -56,15 +65,33 @@ pub trait ErasedResource<U>: Send + Sync {
 
     fn navigable<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<bool>>;
 
-    fn index<'a>(&'a self, user: &'a U, search: &'a str, page: u64) -> BoxFuture<'a, laravel::Result<Value>>;
+    fn index<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        page: u64,
+    ) -> BoxFuture<'a, laravel::Result<Value>>;
 
     fn show<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<Value>>;
 
-    fn form<'a>(&'a self, user: &'a U, record: Option<u64>) -> BoxFuture<'a, laravel::Result<Value>>;
+    fn form<'a>(
+        &'a self,
+        user: &'a U,
+        record: Option<u64>,
+    ) -> BoxFuture<'a, laravel::Result<Value>>;
 
-    fn store<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<u64>>;
+    fn store<'a>(
+        &'a self,
+        user: &'a U,
+        values: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<u64>>;
 
-    fn replace<'a>(&'a self, user: &'a U, id: u64, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<()>>;
+    fn replace<'a>(
+        &'a self,
+        user: &'a U,
+        id: u64,
+        values: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<()>>;
 
     fn remove<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<()>>;
 }
@@ -104,7 +131,12 @@ where
         Box::pin(async move { Ok(R::view_any(user).await?.allowed()) })
     }
 
-    fn index<'a>(&'a self, user: &'a R::User, search: &'a str, page: u64) -> BoxFuture<'a, laravel::Result<Value>> {
+    fn index<'a>(
+        &'a self,
+        user: &'a R::User,
+        search: &'a str,
+        page: u64,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(index_page::<R>(user, search, page))
     }
 
@@ -112,15 +144,28 @@ where
         Box::pin(show_record::<R>(user, id))
     }
 
-    fn form<'a>(&'a self, user: &'a R::User, record: Option<u64>) -> BoxFuture<'a, laravel::Result<Value>> {
+    fn form<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: Option<u64>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(form_props::<R>(user, record))
     }
 
-    fn store<'a>(&'a self, user: &'a R::User, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<u64>> {
+    fn store<'a>(
+        &'a self,
+        user: &'a R::User,
+        values: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<u64>> {
         Box::pin(store_record::<R>(user, values))
     }
 
-    fn replace<'a>(&'a self, user: &'a R::User, id: u64, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<()>> {
+    fn replace<'a>(
+        &'a self,
+        user: &'a R::User,
+        id: u64,
+        values: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<()>> {
         Box::pin(update::<R>(user, id, values))
     }
 
@@ -142,7 +187,10 @@ impl<U> Registry<U> {
     }
 
     pub fn find(&self, key: &str) -> Option<Arc<dyn ErasedResource<U>>> {
-        self.resources.iter().find(|resource| resource.key() == key).cloned()
+        self.resources
+            .iter()
+            .find(|resource| resource.key() == key)
+            .cloned()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
@@ -152,13 +200,21 @@ impl<U> Registry<U> {
 
 pub fn valid_key(key: &str) -> bool {
     let mut characters = key.chars();
-    let starts_well = characters.next().is_some_and(|first| first.is_ascii_lowercase());
+    let starts_well = characters
+        .next()
+        .is_some_and(|first| first.is_ascii_lowercase());
 
     starts_well
-        && characters.all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+        && characters.all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
 }
 
-async fn index_page<R: Resource>(user: &R::User, search: &str, page: u64) -> laravel::Result<Value> {
+async fn index_page<R: Resource>(
+    user: &R::User,
+    search: &str,
+    page: u64,
+) -> laravel::Result<Value> {
     R::view_any(user).await?.authorize()?;
 
     let fields = R::fields();
@@ -291,7 +347,11 @@ where
     Ok(Value::Object(read))
 }
 
-pub async fn update<R: Resource>(user: &R::User, id: u64, values: Map<String, Value>) -> laravel::Result<()>
+pub async fn update<R: Resource>(
+    user: &R::User,
+    id: u64,
+    values: Map<String, Value>,
+) -> laravel::Result<()>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -308,7 +368,10 @@ where
     Ok(())
 }
 
-async fn store_record<R: Resource>(user: &R::User, values: Map<String, Value>) -> laravel::Result<u64>
+async fn store_record<R: Resource>(
+    user: &R::User,
+    values: Map<String, Value>,
+) -> laravel::Result<u64>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -356,7 +419,11 @@ where
                 .map(|field| (field.attribute.to_owned(), Value::Null))
                 .collect();
 
-            ("create", values, json!({ "method": "post", "url": form_url::<R>(None) }))
+            (
+                "create",
+                values,
+                json!({ "method": "post", "url": form_url::<R>(None) }),
+            )
         }
         Some(id) => {
             let record = find_scoped::<R>(user, id).await?;
@@ -453,7 +520,11 @@ where
     Ok(assignments)
 }
 
-async fn value_taken<R: Resource>(attribute: &str, value: &Value, record: Option<u64>) -> laravel::Result<bool>
+async fn value_taken<R: Resource>(
+    attribute: &str,
+    value: &Value,
+    record: Option<u64>,
+) -> laravel::Result<bool>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {

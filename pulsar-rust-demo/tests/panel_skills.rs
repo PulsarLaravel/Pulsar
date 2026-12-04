@@ -34,7 +34,10 @@ fn skill_guide_table_names_real_docs() {
 
     assert!(!guides.is_empty(), "SKILL.md names no guides");
     for guide in guides {
-        assert!(docs.join(guide).is_file(), "SKILL.md names {guide}, which is not in pulsar-rust/docs/");
+        assert!(
+            docs.join(guide).is_file(),
+            "SKILL.md names {guide}, which is not in pulsar-rust/docs/"
+        );
     }
 }
 
@@ -45,12 +48,21 @@ fn skills_command_writes_skill_and_agents_line() {
     let dir = install(&app).expect("the skill installs");
 
     assert_eq!(fs::read_to_string(dir.join("SKILL.md")).unwrap(), SKILL);
-    let mode = fs::metadata(dir.join("scripts").join("docs-path.mjs")).unwrap().permissions();
-    assert_ne!(std::os::unix::fs::PermissionsExt::mode(&mode) & 0o111, 0, "docs-path.mjs is executable");
+    let mode = fs::metadata(dir.join("scripts").join("docs-path.mjs"))
+        .unwrap()
+        .permissions();
+    assert_ne!(
+        std::os::unix::fs::PermissionsExt::mode(&mode) & 0o111,
+        0,
+        "docs-path.mjs is executable"
+    );
 
     let agents = fs::read_to_string(app.join("AGENTS.md")).unwrap();
     assert_eq!(agents.matches(SKILL_LINE).count(), 1);
-    assert!(agents.find(SKILL_LINE) < agents.find("## Notes"), "the line lands inside the Skills section");
+    assert!(
+        agents.find(SKILL_LINE) < agents.find("## Notes"),
+        "the line lands inside the Skills section"
+    );
 }
 
 #[test]
@@ -76,7 +88,11 @@ fn docs_path_script_finds_the_installed_docs() {
         .output()
         .expect("node runs the script");
 
-    assert!(output.status.success(), "docs-path.mjs failed: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "docs-path.mjs failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let printed = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
     assert!(printed.join("installation.md").is_file());
 }

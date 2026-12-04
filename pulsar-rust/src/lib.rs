@@ -3,15 +3,15 @@ mod inertia;
 mod login;
 mod pages;
 mod resource;
-pub mod skills;
 mod share;
+pub mod skills;
 
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use laravel::auth::{Authenticate, Authenticatable};
+use laravel::auth::{Authenticatable, Authenticate};
 use laravel::config::{Config, Env, Section};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 
 pub use field::{Field, SelectOption, View};
 pub use inertia::{PanelInertia, asset_version};
-pub use resource::{ErasedResource, Erased, Registry, Resource, read, update};
+pub use resource::{Erased, ErasedResource, Registry, Resource, read, update};
 pub use share::Share;
 
 use share::{Describe, Shared};
@@ -87,8 +87,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
 
     pub fn share<F>(mut self, share: F) -> Self
     where
-        F: for<'a> Fn(&'a Request) -> Pin<Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>>
-            + Send
+        F: for<'a> Fn(
+                &'a Request,
+            ) -> Pin<
+                Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>,
+            > + Send
             + Sync
             + 'static,
     {
@@ -160,7 +163,9 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(registry);
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
-                .middleware(laravel::inertia::middleware(PanelInertia::new(shared.clone())))
+                .middleware(laravel::inertia::middleware(PanelInertia::new(
+                    shared.clone(),
+                )))
                 .group(|route| {
                     route.middleware(login::GuestOnly).group(|route| {
                         route.get("/login", login::create);

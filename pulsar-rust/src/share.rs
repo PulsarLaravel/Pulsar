@@ -10,7 +10,10 @@ use serde_json::{Map, Value, json};
 use crate::resource::Registry;
 
 pub type Share = Arc<
-    dyn for<'a> Fn(&'a Request) -> Pin<Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>>
+    dyn for<'a> Fn(
+            &'a Request,
+        )
+            -> Pin<Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>>
         + Send
         + Sync,
 >;

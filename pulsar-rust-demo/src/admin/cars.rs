@@ -116,10 +116,22 @@ fn location_options(user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<
 fn fuel_options(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + '_>> {
     Box::pin(async {
         Ok(vec![
-            SelectOption { value: json!("gas"), label: "Gas".to_owned() },
-            SelectOption { value: json!("diesel"), label: "Diesel".to_owned() },
-            SelectOption { value: json!("hybrid"), label: "Hybrid".to_owned() },
-            SelectOption { value: json!("ev"), label: "EV".to_owned() },
+            SelectOption {
+                value: json!("gas"),
+                label: "Gas".to_owned(),
+            },
+            SelectOption {
+                value: json!("diesel"),
+                label: "Diesel".to_owned(),
+            },
+            SelectOption {
+                value: json!("hybrid"),
+                label: "Hybrid".to_owned(),
+            },
+            SelectOption {
+                value: json!("ev"),
+                label: "EV".to_owned(),
+            },
         ])
     })
 }

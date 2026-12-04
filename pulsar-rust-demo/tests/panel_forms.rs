@@ -161,7 +161,10 @@ async fn car_with_reservations_cannot_be_deleted(app: Application) -> laravel::R
         .header("accept", "application/json")
         .await;
     response.assert_status(403);
-    assert_eq!(response.json()["message"], "This car has reservations and can't be deleted.");
+    assert_eq!(
+        response.json()["message"],
+        "This car has reservations and can't be deleted."
+    );
     assert!(Car::find(ACME_CAR).await?.is_some());
     Ok(())
 }
