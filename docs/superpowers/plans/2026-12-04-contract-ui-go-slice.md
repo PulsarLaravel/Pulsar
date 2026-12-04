@@ -62,6 +62,8 @@ typed against and a new conformance suite checks.
   serves both apps, signs in as `admin@fleet.test` / `password` (at `/admin/login` once it exists, otherwise
   `/login`), and checks that `/admin` renders a `Panel/` page that loads `/vendor/panel/app.js`. Use
   `node scripts/smoke.mjs --serve` to keep both apps running for a hand check (Go on 8101, Rust on 8102).
+- **Docs ship with the package** (spec, Agent skills). User docs go in `pulsar-go/docs/` and `pulsar-rust/docs/`,
+  not `docs/pulsar/`. A task that adds or changes a user-facing API updates those docs.
 - **Git.** Commit after each task's steps. Nothing is pushed.
 - **Never** run `cargo clean` without `--workspace`.
 
@@ -337,7 +339,8 @@ lower case.
   - `resources/js/pages/Auth/Login.tsx`
 - Create: `laravel-rust-test/tests/panel_login.rs`
 - Modify: `laravel-rust-test/tests/panel_mount.rs` (Hello becomes Dashboard)
-- Create: `docs/pulsar/README.md`, with Rust installation including the `replacing_inertia` call
+- Create: `pulsar-rust/docs/installation.md` (including the `replacing_inertia` call) and
+  `pulsar-rust/docs/login.md` (login, throttle, shared props and the share hook)
 
 **Interfaces:**
 - Consumes: the Contract reference and Task 3's behaviour, which Rust must match exactly.
@@ -373,7 +376,8 @@ lower case.
   - `laravel-go-test/policies/car.go`: add `ViewAnyCar`, `CreateCar`, `DeleteCar`
   - `laravel-go-test/bootstrap/app.go`
   - `laravel-go-test/tests/feature/panel_resource_test.go`
-- Extend `docs/pulsar/README.md` with Go installation and a resource example.
+- Create `pulsar-go/docs/`: `installation.md`, `login.md`, `resources.md` (registry, fields, rules, policy,
+  scope) with the Cars resource as the worked example
 
 **Interfaces:**
 - Produces:
@@ -442,6 +446,7 @@ lower case.
 
 **Files:**
 - Create: `pulsar-go/pages.go` (index and show handlers), `laravel-go-test/tests/feature/panel_index_test.go`
+- Modify: `pulsar-go/docs/resources.md` (search, paging, ordering, scoping)
 
 **Interfaces:**
 - Consumes: Task 5's `ResourceDefinition`, descriptors, `Scope` and Policy.
@@ -490,6 +495,7 @@ lower case.
   `laravel-go-test/tests/feature/panel_form_test.go`
 - Modify: `pulsar-go/resource.go`. `Update` reuses the new field rules. Add `Create` and `Delete` methods that
   mirror `Update`, for later tools.
+- Modify: `pulsar-go/docs/resources.md` (validation rules, their messages, and delete policies)
 
 **Interfaces:**
 - Consumes: Tasks 5 and 6.
@@ -586,3 +592,58 @@ lower case.
 
   Expected: all green.
 - [ ] **Step 6: Commit.** `git commit -m "test(conformance): scenario captures from both apps checked against the contract"`.
+
+### Task 9: Agent skill for building Pulsar panels
+
+**Files:**
+- Create in `pulsar-go/`:
+  - `skills/building-pulsar-panels/SKILL.md`
+  - `skills/building-pulsar-panels/scripts/docs-path.sh`
+  - `skills.go` (the `panel:skills` command, with the skill embedded)
+  - `skills_test.go`
+- Create in `pulsar-rust/`:
+  - `skills/building-pulsar-panels/SKILL.md`
+  - `skills/building-pulsar-panels/scripts/docs-path.mjs`
+  - `src/skills.rs` (the `panel:skills` command, with the skill embedded via `include_str!`)
+- Create the Rust test: `laravel-rust-test/tests/panel_skills.rs`
+- Run `laravel panel:skills` in both demo apps and commit what it writes.
+
+**Interfaces:**
+- Consumes: the package docs from Tasks 4, 5, 6 and 7.
+- Produces:
+  - The SKILL.md frontmatter:
+    - `name: building-pulsar-panels`
+    - `description: Builds Pulsar admin panels (resources, fields, policies, login) in this Laravel for Go app using the installed Pulsar version's docs. Use when adding or changing anything under the admin panel.` (the Rust copy says "Laravel for Rust")
+  - The body, in the framework skills' format:
+    1. Run `docs-path` and read the docs before using any Pulsar API.
+    2. A topic → guide table.
+    3. Conventions: declare fields explicitly; every resource has a policy; tenant scoping goes in `Scope`; never
+       bypass the panel's validation from custom code.
+    4. How to verify: the app's feature tests, plus the smoke script pattern (sign in, load `{prefix}`).
+  - `docs-path`:
+    - Go: `go list -m -f '{{.Dir}}/docs' panel.local/panel`
+    - Rust: `cargo metadata --format-version 1` to find the `panel` package's `manifest_path` directory, plus
+      `/docs`
+  - `panel:skills`:
+    - It writes `.agents/skills/building-pulsar-panels/` (SKILL.md and the script, executable).
+    - It adds `- \`building-pulsar-panels\` — Building Pulsar admin panels: resources, fields, policies, login.`
+      to the Skills list in `AGENTS.md`, if the line is missing.
+    - It prints the path it wrote.
+
+- [ ] **Step 1: Write failing tests.**
+  - Go `skills_test.go`:
+    - `TestSkillGuideTableNamesRealDocs`: every `.md` named in SKILL.md exists in `pulsar-go/docs/`.
+    - `TestSkillsCommandWritesSkillAndAgentsLine`: in a temp app dir with a minimal `AGENTS.md` that has a
+      `## Skills` list, run the command → the skill files exist, the script is executable, and `AGENTS.md`
+      contains the line once.
+    - `TestSkillsCommandIsIdempotent`: run it twice → the line appears once, and SKILL.md equals the embedded
+      copy.
+  - Rust `panel_skills.rs`: the same three tests, against `pulsar-rust/docs/`.
+  - In both apps: `docs-path` prints a directory containing `installation.md`.
+- [ ] **Step 2: Run and confirm failure.** Commands: `cd pulsar-go && go test ./... -run Skill -count=1` and
+  `cd laravel-rust-test && cargo test --test panel_skills`. Expected: FAIL.
+- [ ] **Step 3: Implement** the skills and both commands, then run `laravel panel:skills` in each demo app.
+- [ ] **Step 4: Run and confirm success.** Run every suite, then `node scripts/smoke.mjs`. Expected: all green.
+  Check that `.agents/skills/building-pulsar-panels/scripts/docs-path.sh` in `laravel-go-test` prints
+  `.../pulsar-go/docs` (the `replace` directive resolves to the local package).
+- [ ] **Step 5: Commit.** `git commit -m "feat: building-pulsar-panels agent skill and panel:skills command"`.

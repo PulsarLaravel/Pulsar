@@ -420,6 +420,22 @@ and pre-stable. Every package below exists in **both** languages, so parity hold
   "the current user" implicitly, on any path. This keeps UI, AI and MCP identical. App code inside custom tools
   receives the admin as an argument for the same reason.
 
+### Agent skills (user decision, 2026-12-04)
+
+Any AI coding agent working in an app should be able to build Pulsar panels well. Pulsar follows the convention the
+frameworks already use for their own skills (`.agents/skills/<name>/SKILL.md`, listed in the app's `AGENTS.md`):
+
+- **Version-matched docs ship inside each package.** Pulsar's user docs live in `pulsar-go/docs/` and
+  `pulsar-rust/docs/`, so the copy in the module cache always matches the installed version.
+- **Each package ships a `building-pulsar-panels` skill.** It covers installing Pulsar, resources, fields,
+  policies, the login and shared props, and later actions, tools and MCP. Its `scripts/docs-path` finds the
+  installed package's docs (Go: `go list -m`; Rust: `cargo metadata`), and it tells the agent to read them before
+  using any Pulsar API.
+- **A console command installs it:** `laravel panel:skills`. The command copies the skill into
+  `.agents/skills/building-pulsar-panels/` and adds one line to the Skills list in `AGENTS.md`. Running it again
+  updates the skill in place and never duplicates the line.
+- **Every plan that adds or changes a user-facing API updates the docs and the skill in the same task.**
+
 ### Conformance suite
 
 This is how approach A stays honest. It lives at the root in `conformance/` (my call; it could also sit under
