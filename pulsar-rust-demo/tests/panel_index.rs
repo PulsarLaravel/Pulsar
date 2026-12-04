@@ -224,3 +224,44 @@ async fn navigation_lists_cars_for_admins(app: Application) -> laravel::Result<(
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn long_lists_split_into_pages(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    for index in 0..30 {
+        laravel::model::create!(Car {
+            location_id: 1,
+            year: 2024,
+            make: "Volvo",
+            model: "XC90",
+            vin: format!("BULK{index:013}"),
+            license_plate: format!("BULK-{index:04}"),
+            fuel_type: "gas",
+            color: "Blue",
+            mileage: 1,
+            seats: 5,
+            status: "available",
+        })
+        .await?;
+    }
+
+    let first = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
+    assert_eq!(rows_of(&first).len(), 25);
+    assert_eq!(
+        first["pagination"],
+        serde_json::json!({ "page": 1, "per_page": 25, "total": 42, "last_page": 2 })
+    );
+
+    let second = page_props(&visit(&app, &admin, "/admin/resources/cars?page=2").await.text());
+    assert_eq!(rows_of(&second).len(), 17);
+    let mut seen: Vec<Value> = rows_of(&first)
+        .iter()
+        .chain(rows_of(&second).iter())
+        .map(|row| row["id"].clone())
+        .collect();
+    seen.sort_by_key(|id| id.as_u64());
+    seen.dedup();
+    assert_eq!(seen.len(), 42, "every car appears exactly once across the two pages");
+    Ok(())
+}

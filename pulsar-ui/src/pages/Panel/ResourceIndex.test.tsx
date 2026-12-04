@@ -54,3 +54,43 @@ test('an empty page says so', () => {
 
     expect(screen.getByText('No cars found.')).toBeInTheDocument();
 });
+
+test('pagination shows the page and links to its neighbours, keeping the search', () => {
+    const paged = props();
+    paged.search = 'FLT';
+    paged.pagination = { page: 2, per_page: 25, total: 60, last_page: 3 };
+    renderPage('Panel/ResourceIndex', ResourceIndex, paged);
+
+    const navigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(navigation).getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Previous' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars?search=FLT&page=1',
+    );
+    expect(within(navigation).getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars?search=FLT&page=3',
+    );
+});
+
+test('the last page has no next link and the first page no previous link', () => {
+    const last = props();
+    last.pagination = { page: 3, per_page: 25, total: 60, last_page: 3 };
+    const { unmount } = renderPage('Panel/ResourceIndex', ResourceIndex, last);
+    const lastNavigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(lastNavigation).queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
+    expect(within(lastNavigation).getByRole('link', { name: 'Previous' })).toBeInTheDocument();
+    unmount();
+
+    const first = props();
+    first.pagination = { page: 1, per_page: 25, total: 60, last_page: 3 };
+    renderPage('Panel/ResourceIndex', ResourceIndex, first);
+    const firstNavigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(firstNavigation).queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
+});
+
+test('a single page shows no pagination at all', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+});

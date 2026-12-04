@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -209,4 +210,41 @@ func TestIndexAndDetailMatchSchemas(t *testing.T) {
 
 	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
 	validatePageProps(t, "resource-detail", detail.Props)
+}
+
+func TestLongListsSplitIntoPages(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	for index := range 30 {
+		car := models.Car{
+			LocationID: 1, Year: 2024, Make: "Volvo", Model: "XC90",
+			VIN:          fmt.Sprintf("BULK%013d", index),
+			LicensePlate: fmt.Sprintf("BULK-%04d", index),
+			FuelType:     "gas", Color: "Blue", Mileage: 1, Seats: 5, Status: "available",
+		}
+		if err := model.Create(client.Context(), &car); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	if got := len(rowsOf(t, first)); got != 25 {
+		t.Fatalf("page 1 has %d rows, want 25", got)
+	}
+	wantFirst := map[string]any{"page": float64(1), "per_page": float64(25), "total": float64(42), "last_page": float64(2)}
+	if !reflect.DeepEqual(first.Props["pagination"], wantFirst) {
+		t.Fatalf("page 1 pagination = %#v, want %#v", first.Props["pagination"], wantFirst)
+	}
+
+	second := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page=2")
+	if got := len(rowsOf(t, second)); got != 17 {
+		t.Fatalf("page 2 has %d rows, want 17", got)
+	}
+	seen := map[any]bool{}
+	for _, row := range append(rowsOf(t, first), rowsOf(t, second)...) {
+		if seen[row["id"]] {
+			t.Fatalf("car %v appears on two pages", row["id"])
+		}
+		seen[row["id"]] = true
+	}
 }
