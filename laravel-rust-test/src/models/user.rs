@@ -1,7 +1,9 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+
+use crate::models::Company;
 
 #[model]
 #[derive(Authenticatable)]
@@ -14,8 +16,18 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    pub company_id: Option<u64>,
+    #[default]
+    pub is_admin: bool,
+    #[default]
+    pub title: String,
+    #[default]
+    pub phone: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub company: BelongsTo<Option<Company>>,
 }
 
 #[factory(User)]
@@ -29,6 +41,14 @@ impl UserFactory {
             email_verified_at: laravel::now(),
             password: "password",
         })
+    }
+
+    pub fn executive(self) -> Self {
+        self.state(|user, _| user.company(Company::factory()))
+    }
+
+    pub fn admin(self) -> Self {
+        self.state(|user, _| user.is_admin(true).title("Fleet Coordinator"))
     }
 
     pub fn unverified(self) -> Self {
