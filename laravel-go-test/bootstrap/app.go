@@ -41,6 +41,7 @@ func Options() laravel.Options {
 
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,
+		Morphs:     []any{models.Car{}, models.Driver{}},
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 

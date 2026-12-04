@@ -1,0 +1,27 @@
+package models
+
+import "time"
+
+type Car struct {
+	ID           int64     `json:"id"`
+	LocationID   int64     `json:"location_id"`
+	Year         int64     `json:"year"`
+	Make         string    `json:"make"`
+	Model        string    `json:"model"`
+	VIN          string    `json:"vin" db:"vin"`
+	LicensePlate string    `json:"license_plate"`
+	Color        string    `json:"color"`
+	Mileage      int64     `json:"mileage"`
+	FuelType     string    `json:"fuel_type"`
+	Seats        int64     `json:"seats"`
+	Status       string    `json:"status"`
+	Notes        string    `json:"notes"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+
+	Location         *Location        `json:"location,omitzero" model:"belongs_to"`
+	Reservations     []Reservation    `json:"reservations,omitzero" model:"has_many"`
+	Unavailabilities []Unavailability `json:"unavailabilities,omitzero" model:"morph_many,name=unavailable"`
+}
+
+func (*Car) unavailable() {}
