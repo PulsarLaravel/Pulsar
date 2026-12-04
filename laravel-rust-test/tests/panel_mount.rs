@@ -81,3 +81,19 @@ async fn admin_logs_in_and_reaches_the_panel(app: Application) -> laravel::Resul
     assert_eq!(page_component(&panel.text()), "Panel/Hello");
     Ok(())
 }
+
+fn app_at_backoffice() -> Application {
+    app::testing::configure().with_env("ADMIN_PATH", "backoffice/").create()
+}
+
+#[laravel::test(app = app_at_backoffice)]
+async fn admin_path_from_environment_moves_the_panel(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    let response = app.get("/backoffice").acting_as(&admin).await;
+    response.assert_ok();
+    assert_eq!(page_component(&response.text()), "Panel/Hello");
+
+    app.get("/admin").acting_as(&admin).await.assert_not_found();
+    Ok(())
+}

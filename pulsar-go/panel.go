@@ -4,7 +4,6 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
-	"os"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -30,17 +29,12 @@ type Options struct {
 }
 
 type Panel struct {
-	options Options
+	configure []func(*Options)
+	options   Options
 }
 
 func New(configure ...func(*Options)) *Panel {
-	options := Options{Path: os.Getenv("ADMIN_PATH")}
-	for _, apply := range configure {
-		apply(&options)
-	}
-	options.Path = NormalizePath(options.Path)
-
-	return &Panel{options: options}
+	return &Panel{configure: configure}
 }
 
 func NormalizePath(path string) string {
@@ -52,11 +46,13 @@ func NormalizePath(path string) string {
 	return "/" + trimmed
 }
 
-func (p *Panel) Path() string {
-	return p.options.Path
-}
-
 func (p *Panel) Register(app *laravel.Registrar) error {
+	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin")}
+	for _, change := range p.configure {
+		change(&p.options)
+	}
+	p.options.Path = NormalizePath(p.options.Path)
+
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {
 		return err

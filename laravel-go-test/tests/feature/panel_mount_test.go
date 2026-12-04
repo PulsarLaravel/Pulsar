@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"testing"
 
+	"go.laravel.com/laraveltest"
 	"panel.local/panel"
 
 	"app/database/factories"
@@ -71,4 +72,12 @@ func TestAdminLogsInAndReachesThePanel(t *testing.T) {
 	client.Get("/admin").AssertRedirectToRoute("login")
 	client.Post("/login", url.Values{"email": {admin.Email}, "password": {"password"}}).AssertRedirect("/admin")
 	client.Get("/admin").AssertOK().AssertSee("Panel/Hello")
+}
+
+func TestAdminPathFromEnvironmentMovesThePanel(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_PATH": "backoffice/"}))
+	admin := client.Create(factories.Admin)
+
+	client.ActingAs(&admin).Get("/backoffice").AssertOK().AssertSee("Panel/Hello")
+	client.ActingAs(&admin).Get("/admin").AssertNotFound()
 }
