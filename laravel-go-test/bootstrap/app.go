@@ -68,6 +68,11 @@ func configurePanel(options *panel.Options) {
 		return models.CurrentUser(r.Context()).IsAdmin, nil
 	}
 	options.User = func(r *web.Request) (any, error) {
-		return map[string]string{"name": models.CurrentUser(r.Context()).Name}, nil
+		user := models.CurrentUser(r.Context())
+
+		return map[string]any{"id": user.ID, "name": user.Name, "email": user.Email}, nil
+	}
+	options.Share = func(*web.Request) (map[string]any, error) {
+		return map[string]any{"support_email": "help@fleet.test"}, nil
 	}
 }

@@ -23,9 +23,11 @@ var dist embed.FS
 var views embed.FS
 
 type Options struct {
-	Path string
-	Gate func(r *web.Request) (bool, error)
-	User func(r *web.Request) (any, error)
+	Path  string
+	Name  string
+	Gate  func(r *web.Request) (bool, error)
+	User  func(r *web.Request) (any, error)
+	Share func(r *web.Request) (map[string]any, error)
 }
 
 type Panel struct {
@@ -47,7 +49,7 @@ func NormalizePath(path string) string {
 }
 
 func (p *Panel) Register(app *laravel.Registrar) error {
-	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin")}
+	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin"), Name: "Admin"}
 	for _, change := range p.configure {
 		change(&p.options)
 	}
@@ -65,34 +67,30 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	app.Views(Namespace, templates)
 
 	app.Web(func(route *routing.Router, cfg *config.Config) {
-		admin := route.Prefix(p.options.Path).
+		pages := route.Prefix(p.options.Path).
 			Without(inertia.Middleware{}).
-			Middleware(auth.Authenticate{}, gate{allows: p.options.Gate}, panelInertia{})
+			Middleware(panelInertia{share: p.share})
 
-		admin.Get("/", p.hello).Name("panel.home")
+		guest := pages.Middleware(redirectIfSignedIn{home: p.options.Path})
+		guest.Get("/login", p.loginPage).Name("panel.login")
+		guest.Post("/login", p.login)
+
+		signedIn := pages.Middleware(authenticate{loginPath: p.options.Path + "/login"})
+		signedIn.Post("/logout", p.logout).Name("panel.logout")
+
+		admin := signedIn.Middleware(gate{allows: p.options.Gate})
+		admin.Get("/", p.dashboard).Name("panel.home")
 	})
 
 	return nil
 }
 
-func (p *Panel) hello(r *web.Request) *web.Response {
-	user, err := p.currentUser(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return p.Render(r, "Panel/Hello", map[string]any{
-		"message": "Admin panel is alive",
-		"user":    user,
-	})
+func (p *Panel) dashboard(r *web.Request) *web.Response {
+	return p.Render(r, "Panel/Dashboard", nil)
 }
 
-func (p *Panel) currentUser(r *web.Request) (any, error) {
-	if p.options.User == nil {
-		return nil, nil
-	}
-
-	return p.options.User(r)
+func signedIn(r *web.Request) bool {
+	return auth.Check(r.Context())
 }
 
 type gate struct {

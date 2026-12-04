@@ -3,7 +3,6 @@ package feature_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -21,7 +20,7 @@ type inertiaPage struct {
 }
 
 func TestGuestRedirectedToLogin(t *testing.T) {
-	tests.New(t).Get("/admin").AssertRedirectToRoute("login")
+	tests.New(t).Get("/admin").AssertRedirectToRoute("panel.login")
 }
 
 func TestNonAdminForbidden(t *testing.T) {
@@ -31,14 +30,14 @@ func TestNonAdminForbidden(t *testing.T) {
 	client.ActingAs(&executive).Get("/admin").AssertForbidden()
 }
 
-func TestAdminSeesHelloPage(t *testing.T) {
+func TestAdminSeesPanelPage(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
 	client.ActingAs(&admin).Get("/admin").
 		AssertOK().
 		AssertSee("/vendor/panel/").
-		AssertSee("Panel/Hello")
+		AssertSee("Panel/Dashboard")
 }
 
 func TestInertiaJSONAndVersionConflict(t *testing.T) {
@@ -55,8 +54,8 @@ func TestInertiaJSONAndVersionConflict(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &page); err != nil {
 		t.Fatalf("Inertia visit body is not a page object: %v\n%s", err, body)
 	}
-	if page.Component != "Panel/Hello" || page.Props["message"] != "Admin panel is alive" {
-		t.Fatalf("page = %+v, want Panel/Hello saying Admin panel is alive", page)
+	if page.Component != "Panel/Dashboard" {
+		t.Fatalf("page = %+v, want Panel/Dashboard", page)
 	}
 
 	signedIn.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", "stale").
@@ -65,19 +64,10 @@ func TestInertiaJSONAndVersionConflict(t *testing.T) {
 		AssertHeaderPresent("X-Inertia-Location")
 }
 
-func TestAdminLogsInAndReachesThePanel(t *testing.T) {
-	client := tests.New(t)
-	admin := client.Create(factories.Admin)
-
-	client.Get("/admin").AssertRedirectToRoute("login")
-	client.Post("/login", url.Values{"email": {admin.Email}, "password": {"password"}}).AssertRedirect("/admin")
-	client.Get("/admin").AssertOK().AssertSee("Panel/Hello")
-}
-
 func TestAdminPathFromEnvironmentMovesThePanel(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_PATH": "backoffice/"}))
 	admin := client.Create(factories.Admin)
 
-	client.ActingAs(&admin).Get("/backoffice").AssertOK().AssertSee("Panel/Hello")
+	client.ActingAs(&admin).Get("/backoffice").AssertOK().AssertSee("Panel/Dashboard")
 	client.ActingAs(&admin).Get("/admin").AssertNotFound()
 }

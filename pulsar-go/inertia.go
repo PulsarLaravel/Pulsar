@@ -10,12 +10,15 @@ import (
 	"go.laravel.com/web"
 )
 
-type panelInertia struct{}
+type panelInertia struct {
+	share func(r *web.Request) (inertia.Props, error)
+}
 
-func (panelInertia) Handle(r *web.Request, next web.Next) *web.Response {
+func (middleware panelInertia) Handle(r *web.Request, next web.Next) *web.Response {
 	return inertia.Middleware{
 		RootView: Namespace + "::app",
 		Version:  func(*web.Request) string { return AssetVersion() },
+		Share:    middleware.share,
 	}.Handle(r, next)
 }
 

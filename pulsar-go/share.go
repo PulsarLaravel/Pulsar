@@ -1,0 +1,51 @@
+package panel
+
+import (
+	"maps"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+)
+
+func (p *Panel) share(r *web.Request) (inertia.Props, error) {
+	user, err := p.presentUser(r)
+	if err != nil {
+		return nil, err
+	}
+	navigation, err := p.navigation(r)
+	if err != nil {
+		return nil, err
+	}
+	extra := map[string]any{}
+	if p.options.Share != nil {
+		extra, err = p.options.Share(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return inertia.Props(mergeShared(map[string]any{
+		"panel":      map[string]any{"name": p.options.Name, "path": p.options.Path},
+		"auth":       map[string]any{"user": user},
+		"navigation": navigation,
+	}, extra)), nil
+}
+
+func mergeShared(panel, app map[string]any) map[string]any {
+	merged := maps.Clone(app)
+	maps.Copy(merged, panel)
+
+	return merged
+}
+
+func (p *Panel) presentUser(r *web.Request) (any, error) {
+	if p.options.User == nil || !signedIn(r) {
+		return nil, nil
+	}
+
+	return p.options.User(r)
+}
+
+func (p *Panel) navigation(*web.Request) ([]map[string]any, error) {
+	return []map[string]any{}, nil
+}
