@@ -1,0 +1,7 @@
+node_modules/
+target/
+*.sqlite
+.env
+dist/
+.superpowers/
+.DS_Store
