@@ -11,6 +11,14 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_providers(|providers| {
+            providers.add(
+                panel::PanelServiceProvider::new()
+                    .replacing_inertia::<HandleInertiaRequests>()
+                    .gate(|user: &User| user.is_admin)
+                    .user(|user: &User| serde_json::json!({ "name": user.name })),
+            );
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
