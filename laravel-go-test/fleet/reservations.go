@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	openinghours "github.com/spatie/opening-hours-go"
@@ -138,18 +139,30 @@ func openAt(location models.Location, moment time.Time) (bool, error) {
 }
 
 func CheckOut(ctx context.Context, reservationID int64, odometer, fuel int64, notes string) error {
-	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, _ *models.Car) {
+	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, car *models.Car) error {
+		if err := checkReadings(odometer, car.Mileage, "the car's recorded mileage", fuel); err != nil {
+			return err
+		}
 		now := time.Now()
 		reservation.Status = "active"
 		reservation.CheckOutAt = &now
 		reservation.CheckOutOdometer = &odometer
 		reservation.CheckOutFuel = &fuel
 		reservation.CheckOutNotes = notes
+
+		return nil
 	})
 }
 
 func CheckIn(ctx context.Context, reservationID int64, odometer, fuel int64, notes, damage string) error {
-	return transition(ctx, reservationID, "active", func(reservation *models.Reservation, car *models.Car) {
+	return transition(ctx, reservationID, "active", func(reservation *models.Reservation, car *models.Car) error {
+		checkedOut := car.Mileage
+		if reservation.CheckOutOdometer != nil {
+			checkedOut = *reservation.CheckOutOdometer
+		}
+		if err := checkReadings(odometer, checkedOut, "the check-out reading", fuel); err != nil {
+			return err
+		}
 		now := time.Now()
 		reservation.Status = "completed"
 		reservation.CheckInAt = &now
@@ -160,16 +173,35 @@ func CheckIn(ctx context.Context, reservationID int64, odometer, fuel int64, not
 			reservation.DamageReport = &damage
 		}
 		car.Mileage = odometer
+
+		return nil
 	})
 }
 
 func Cancel(ctx context.Context, reservationID int64) error {
-	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, _ *models.Car) {
+	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, _ *models.Car) error {
 		reservation.Status = "cancelled"
+
+		return nil
 	})
 }
 
-func transition(ctx context.Context, reservationID int64, from string, apply func(*models.Reservation, *models.Car)) error {
+func checkReadings(odometer, minimum int64, minimumLabel string, fuel int64) error {
+	var invalid validation.Errors
+	if odometer < minimum {
+		invalid.Add("odometer", fmt.Sprintf("The odometer can't read less than %s (%d).", minimumLabel, minimum))
+	}
+	if fuel < 0 || fuel > 100 {
+		invalid.Add("fuel", "Fuel must be between 0 and 100 percent.")
+	}
+	if len(invalid) == 0 {
+		return nil
+	}
+
+	return &web.InputError{Fields: invalid}
+}
+
+func transition(ctx context.Context, reservationID int64, from string, apply func(*models.Reservation, *models.Car) error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		reservation, err := model.Find[models.Reservation](ctx, reservationID)
 		if err != nil {
@@ -186,7 +218,9 @@ func transition(ctx context.Context, reservationID int64, from string, apply fun
 			return err
 		}
 
-		apply(&reservation, &car)
+		if err := apply(&reservation, &car); err != nil {
+			return err
+		}
 
 		if err := model.Save(ctx, &reservation); err != nil {
 			return err

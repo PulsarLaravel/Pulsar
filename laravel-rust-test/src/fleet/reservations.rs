@@ -95,6 +95,8 @@ fn open_at(location: &Location, moment: Timestamp) -> laravel::Result<bool> {
 pub async fn check_out(reservation_id: u64, odometer: i64, fuel: i64, notes: &str) -> laravel::Result<()> {
     db::transaction(async |_| {
         let mut reservation = reservation_in(reservation_id, "pending").await?;
+        let car = Car::find_or_fail(reservation.car_id).await?;
+        check_readings(odometer, car.mileage, "the car's recorded mileage", fuel)?;
         update!(reservation {
             status: "active",
             check_out_at: Some(laravel::now()),
@@ -112,6 +114,8 @@ pub async fn check_in(reservation_id: u64, odometer: i64, fuel: i64, notes: &str
     db::transaction(async |_| {
         let mut reservation = reservation_in(reservation_id, "active").await?;
         let mut car = Car::find_or_fail(reservation.car_id).await?;
+        let checked_out = reservation.check_out_odometer.unwrap_or(car.mileage);
+        check_readings(odometer, checked_out, "the check-out reading", fuel)?;
         let damage_report = (!damage.is_empty()).then(|| damage.to_string());
         update!(reservation {
             status: "completed",
@@ -135,6 +139,23 @@ pub async fn cancel(reservation_id: u64) -> laravel::Result<()> {
         Ok(())
     })
     .await
+}
+
+fn check_readings(odometer: i64, minimum: i64, minimum_label: &str, fuel: i64) -> laravel::Result<()> {
+    let mut errors = InvalidInput::new();
+    if odometer < minimum {
+        errors.add(
+            "odometer",
+            format!("The odometer can't read less than {minimum_label} ({minimum})."),
+        );
+    }
+    if !(0..=100).contains(&fuel) {
+        errors.add("fuel", "Fuel must be between 0 and 100 percent.");
+    }
+    if errors.is_empty() {
+        return Ok(());
+    }
+    Err(errors.into())
 }
 
 async fn reservation_in(reservation_id: u64, required_status: &str) -> laravel::Result<Reservation> {

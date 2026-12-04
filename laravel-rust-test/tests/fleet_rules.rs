@@ -251,10 +251,11 @@ async fn check_in_updates_mileage(_app: Application) -> laravel::Result<()> {
     let fixture = fleet_fixture().await?;
     let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
 
-    fleet::check_out(booking.id, 12000, 100, "clean").await?;
-    fleet::check_in(booking.id, 12345, 80, "", "").await?;
+    let start = fixture.car.mileage;
+    fleet::check_out(booking.id, start + 100, 100, "clean").await?;
+    fleet::check_in(booking.id, start + 445, 80, "", "").await?;
 
-    assert_eq!(Car::find_or_fail(fixture.car.id).await?.mileage, 12345);
+    assert_eq!(Car::find_or_fail(fixture.car.id).await?.mileage, start + 445);
     assert_eq!(Reservation::find_or_fail(booking.id).await?.status, "completed");
     Ok(())
 }
@@ -285,5 +286,38 @@ async fn overlap_off_the_minute_blocks(_app: Application) -> laravel::Result<()>
         !available,
         "a request overlapping an existing booking by 30 seconds was reported available"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn check_in_below_check_out_odometer_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+    let start = fixture.car.mileage;
+    fleet::check_out(booking.id, start + 1000, 100, "").await?;
+
+    assert_field_error(fleet::check_in(booking.id, start + 10, 80, "", "").await, "odometer");
+
+    assert_eq!(Car::find_or_fail(fixture.car.id).await?.mileage, start);
+    Ok(())
+}
+
+#[laravel::test]
+async fn check_out_below_car_mileage_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let mut car = fixture.car.clone();
+    update!(car { mileage: 5000 }).await?;
+    let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+
+    assert_field_error(fleet::check_out(booking.id, 10, 100, "").await, "odometer");
+    Ok(())
+}
+
+#[laravel::test]
+async fn fuel_out_of_range_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+
+    assert_field_error(fleet::check_out(booking.id, fixture.car.mileage, 150, "").await, "fuel");
     Ok(())
 }

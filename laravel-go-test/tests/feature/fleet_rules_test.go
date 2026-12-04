@@ -188,10 +188,11 @@ func TestCheckInUpdatesMileage(t *testing.T) {
 	booking := fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
 	ctx := fixture.client.Context()
 
-	if err := fleet.CheckOut(ctx, booking.ID, 12000, 100, "clean"); err != nil {
+	start := fixture.car.Mileage
+	if err := fleet.CheckOut(ctx, booking.ID, start+100, 100, "clean"); err != nil {
 		t.Fatal(err)
 	}
-	if err := fleet.CheckIn(ctx, booking.ID, 12345, 80, "", ""); err != nil {
+	if err := fleet.CheckIn(ctx, booking.ID, start+445, 80, "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -203,8 +204,8 @@ func TestCheckInUpdatesMileage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if car.Mileage != 12345 {
-		t.Fatalf("car mileage = %d, want 12345", car.Mileage)
+	if car.Mileage != start+445 {
+		t.Fatalf("car mileage = %d, want %d", car.Mileage, start+445)
 	}
 	if reservation.Status != "completed" {
 		t.Fatalf("status = %q, want completed", reservation.Status)
@@ -230,4 +231,42 @@ func TestOverlapOffTheMinuteBlocks(t *testing.T) {
 	if ok {
 		t.Fatal("a request overlapping an existing booking by 30 seconds was reported available")
 	}
+}
+
+func TestCheckInBelowCheckOutOdometerRejected(t *testing.T) {
+	fixture := newFleet(t)
+	booking := fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
+	ctx := fixture.client.Context()
+	start := fixture.car.Mileage
+	if err := fleet.CheckOut(ctx, booking.ID, start+1000, 100, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	assertFieldError(t, fleet.CheckIn(ctx, booking.ID, start+10, 80, "", ""), "odometer")
+
+	car, err := model.Find[models.Car](ctx, fixture.car.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if car.Mileage != start {
+		t.Fatalf("car mileage = %d after a rejected check-in, want %d", car.Mileage, start)
+	}
+}
+
+func TestCheckOutBelowCarMileageRejected(t *testing.T) {
+	fixture := newFleet(t)
+	fixture.car.Mileage = 5000
+	if err := model.Save(fixture.client.Context(), &fixture.car); err != nil {
+		t.Fatal(err)
+	}
+	booking := fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
+
+	assertFieldError(t, fleet.CheckOut(fixture.client.Context(), booking.ID, 10, 100, ""), "odometer")
+}
+
+func TestFuelOutOfRangeRejected(t *testing.T) {
+	fixture := newFleet(t)
+	booking := fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
+
+	assertFieldError(t, fleet.CheckOut(fixture.client.Context(), booking.ID, fixture.car.Mileage, 150, ""), "fuel")
 }
