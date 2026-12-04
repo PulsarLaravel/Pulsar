@@ -1,0 +1,61 @@
+# Installing Pulsar in a Laravel Go app
+
+Pulsar serves the admin panel under `/admin` by default. You add it to your app as a package, configure it in
+`bootstrap/app.go`, and sign in with an admin account from your own users table.
+
+## Add the package
+
+Add the module to `go.mod`. While Pulsar is unpublished, point it at the local checkout:
+
+```go
+require panel.local/panel v0.0.0
+
+replace panel.local/panel => ../pulsar-go
+```
+
+Then run `go mod tidy`.
+
+## Register it
+
+In `bootstrap/app.go`, list the package in `Packages` and configure it with a function:
+
+```go
+import "panel.local/panel"
+
+func Options() laravel.Options {
+	return laravel.Options{
+		Packages: []laravel.Package{panel.New(configurePanel)},
+		// ...
+	}
+}
+
+func configurePanel(options *panel.Options) {
+	options.Name = "Fleet"
+	options.Gate = func(r *web.Request) (bool, error) {
+		return models.CurrentUser(r.Context()).IsAdmin, nil
+	}
+	options.User = func(r *web.Request) (any, error) {
+		user := models.CurrentUser(r.Context())
+
+		return map[string]any{"id": user.ID, "name": user.Name, "email": user.Email}, nil
+	}
+}
+```
+
+| Option | What it does |
+| --- | --- |
+| `Name` | The panel's display name, shared as `panel.name`. Defaults to `Admin`. |
+| `Gate` | Decides who may enter the panel. Signed-in users it refuses get a `403`. |
+| `User` | Describes the signed-in user for the page props. It should return `id`, `name` and `email`. |
+| `Share` | Adds props to every panel page. See [Login and shared props](login.md#adding-your-own-props). |
+| `Path` | The URL prefix. `ADMIN_PATH` in `.env` sets it, for example `ADMIN_PATH=/backoffice`. |
+
+## Remove your app's own login
+
+The panel brings its own sign-in page at `/admin/login`. If your app has its own `/login` and `/logout` routes,
+delete them. Otherwise two login pages will compete for the same users.
+
+## Check it
+
+Start the app and open `/admin`. A guest is sent to `/admin/login`. After signing in as an admin, the panel
+renders its dashboard.

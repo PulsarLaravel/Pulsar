@@ -1,6 +1,7 @@
 mod inertia;
 mod login;
 mod resource;
+pub mod skills;
 mod share;
 
 use std::future::Future;
@@ -140,6 +141,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.routing().assets(NAMESPACE, laravel::embed!("dist"));
         app.views()
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
+        app.discover(env!("CARGO_CRATE_NAME"));
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
                 .middleware(laravel::inertia::middleware(PanelInertia::new(shared.clone())))

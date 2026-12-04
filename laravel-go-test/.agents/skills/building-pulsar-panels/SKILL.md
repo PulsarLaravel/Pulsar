@@ -1,0 +1,47 @@
+---
+name: building-pulsar-panels
+description: Builds Pulsar admin panels (resources, fields, policies, login) in this Laravel for Go app using the installed Pulsar version's docs. Use when adding or changing anything under the admin panel.
+---
+
+# Building Pulsar Panels
+
+Pulsar is the admin panel package for Laravel for Go. It serves a shadcn/React UI through Inertia at `/admin` by
+default. This app depends on a specific version of the package, and its Markdown docs ship with that version.
+
+## 1. Consult the Installed Docs
+
+Never guess a Pulsar API from memory or from other admin panels. Find the docs for this app's installed version:
+
+```sh
+.agents/skills/building-pulsar-panels/scripts/docs-path.sh
+```
+
+Read `<docs>/installation.md` first. It covers how the package is wired into `bootstrap/app.go`. Then open the guide
+for the task:
+
+| Topic | Guide |
+| --- | --- |
+| Adding the package, configuring it in `bootstrap/app.go`, removing the app's own login | `installation.md` |
+| Sign-in, guest redirects, throttling, logout, shared props and the `Share` hook | `login.md` |
+
+If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
+the installed version.
+
+## 2. Conventions
+
+- Configure the panel in `configurePanel` in `bootstrap/app.go`. Don't copy panel routes into `routes/`.
+- Keep the app's own `/login` and `/logout` routes removed once the panel signs admins in. Two login pages will
+  compete.
+- The `Gate` option decides who may enter the panel. Don't add a second admin check in a handler to override it.
+- The `Share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.
+- Validation and authorization run on the server for every path. Custom code must not write records in a way that
+  skips them, and must not do what an admin couldn't do by clicking.
+- Match the sibling code in this app before adding a new pattern.
+
+## 3. Verify
+
+1. Run the app's tests: `go test ./...`, or a filter such as `go test ./tests/feature -run Panel`.
+2. Smoke-check the running app. Sign in with an admin account at `{prefix}/login`, then load `{prefix}`. The page
+   component should be `Panel/Dashboard`, and the page should load `/vendor/panel/app.js`.
+
+Only report the work as done after the tests pass and the smoke check renders the expected page.

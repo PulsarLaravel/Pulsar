@@ -65,6 +65,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	}
 	app.Assets(Namespace, assets)
 	app.Views(Namespace, templates)
+	app.Commands(&SkillsCommand{})
 
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		pages := route.Prefix(p.options.Path).

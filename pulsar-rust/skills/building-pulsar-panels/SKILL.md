@@ -1,0 +1,48 @@
+---
+name: building-pulsar-panels
+description: Builds Pulsar admin panels (resources, fields, policies, login) in this Laravel for Rust app using the installed Pulsar version's docs. Use when adding or changing anything under the admin panel.
+---
+
+# Building Pulsar Panels
+
+Pulsar is the admin panel crate for Laravel for Rust. It serves a shadcn/React UI through Inertia at `/admin` by
+default. This app depends on a specific version of the crate, and its Markdown docs ship with that version.
+
+## 1. Consult the Installed Docs
+
+Never guess a Pulsar API from memory or from other admin panels. Find the docs for this app's installed version:
+
+```sh
+.agents/skills/building-pulsar-panels/scripts/docs-path.mjs
+```
+
+Read `<docs>/installation.md` first. It covers how the crate is wired into `src/app.rs`. Then open the guide for the
+task:
+
+| Topic | Guide |
+| --- | --- |
+| Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia`, `auth.discover` | `installation.md` |
+| Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
+
+If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
+the installed version.
+
+## 2. Conventions
+
+- Configure the panel in `PanelServiceProvider` in `src/app.rs`. Don't copy panel routes into `src/routes/`.
+- Keep the app's own `/login` and `/logout` routes removed once the panel signs admins in. Two login pages will
+  compete.
+- Keep `replacing_inertia::<HandleInertiaRequests>()` on the provider, or the panel won't boot.
+- The `gate` decides who may enter the panel. Don't add a second admin check in a handler to override it.
+- The `share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.
+- Validation and authorization run on the server for every path. Custom code must not write records in a way that
+  skips them, and must not do what an admin couldn't do by clicking.
+- Match the sibling code in this app before adding a new pattern.
+
+## 3. Verify
+
+1. Run the app's tests: `cargo test`, or a filter such as `cargo test panel`.
+2. Smoke-check the running app. Sign in with an admin account at `{prefix}/login`, then load `{prefix}`. The page
+   component should be `Panel/Dashboard`, and the page should load `/vendor/panel/`.
+
+Only report the work as done after the tests pass and the smoke check renders the expected page.
