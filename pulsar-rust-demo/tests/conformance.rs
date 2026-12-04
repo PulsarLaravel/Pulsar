@@ -153,10 +153,8 @@ fn read_page(body: &str) -> (Option<String>, Value) {
     };
 
     let mut props = payload["props"].as_object().cloned().unwrap_or_default();
-    if payload.get("props").is_none() {
-        if let Some(errors) = payload.get("errors") {
-            props.insert("errors".to_owned(), errors.clone());
-        }
+    if let (None, Some(errors)) = (payload.get("props"), payload.get("errors")) {
+        props.insert("errors".to_owned(), errors.clone());
     }
     props.entry("errors").or_insert_with(|| json!({}));
     let flash = payload.get("flash").cloned().unwrap_or_else(|| json!({}));
