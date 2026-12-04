@@ -2,6 +2,8 @@ package panel
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -41,6 +43,9 @@ func (res Resource[M, U]) Validate() error {
 }
 
 func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string]any, error) {
+	if err := res.Validate(); err != nil {
+		return nil, err
+	}
 	record, err := model.Find[M](ctx, id)
 	if err != nil {
 		return nil, err
@@ -60,7 +65,11 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 }
 
 func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values map[string]any) error {
-	if err := res.rejectUndeclared(values); err != nil {
+	if err := res.Validate(); err != nil {
+		return err
+	}
+	typed, err := res.coerce(values)
+	if err != nil {
 		return err
 	}
 
@@ -72,28 +81,84 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 		return err
 	}
 
-	_, err = model.Query[M]().WhereEq("id", id).Update(ctx, db.Values(values))
+	_, err = model.Query[M]().WhereEq("id", id).Update(ctx, typed)
 
 	return err
 }
 
-func (res Resource[M, U]) rejectUndeclared(values map[string]any) error {
-	declared := make(map[string]bool, len(res.Fields))
+func (res Resource[M, U]) coerce(values map[string]any) (db.Values, error) {
+	declared := make(map[string]Field, len(res.Fields))
 	for _, field := range res.Fields {
-		declared[field.Attribute] = true
+		declared[field.Attribute] = field
 	}
+	columns := columnsOf[M]()
+	model := reflect.TypeFor[M]()
 
 	var invalid validation.Errors
-	for attribute := range values {
-		if !declared[attribute] {
+	typed := make(db.Values, len(values))
+	for attribute, value := range values {
+		field, ok := declared[attribute]
+		if !ok {
 			invalid.Add(attribute, fmt.Sprintf("%s has no editable field %q.", res.Name, attribute))
+			continue
 		}
+		converted, err := convert(value, model.FieldByIndex(columns[attribute]).Type)
+		if err != nil {
+			invalid.Add(attribute, fmt.Sprintf("The %s field %s.", fieldLabel(field), err.Error()))
+			continue
+		}
+		typed[attribute] = converted
 	}
-	if len(invalid) == 0 {
-		return nil
+	if len(invalid) > 0 {
+		return nil, &web.InputError{Fields: invalid}
 	}
 
-	return &web.InputError{Fields: invalid}
+	return typed, nil
+}
+
+func convert(value any, target reflect.Type) (any, error) {
+	if value == nil {
+		if target.Kind() != reflect.Pointer {
+			return nil, errors.New("is required")
+		}
+
+		return reflect.Zero(target).Interface(), nil
+	}
+
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("must be a %s", target)
+	}
+	converted := reflect.New(target)
+	if err := json.Unmarshal(encoded, converted.Interface()); err != nil {
+		return nil, fmt.Errorf("must be a %s", describe(target))
+	}
+
+	return converted.Elem().Interface(), nil
+}
+
+func describe(target reflect.Type) string {
+	switch target.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "whole number"
+	case reflect.Float32, reflect.Float64:
+		return "number"
+	case reflect.String:
+		return "text value"
+	case reflect.Bool:
+		return "true or false value"
+	}
+
+	return target.String()
+}
+
+func fieldLabel(field Field) string {
+	if field.Label != "" {
+		return field.Label
+	}
+
+	return field.Attribute
 }
 
 func (res Resource[M, U]) authorize(ctx context.Context, as *U, ability func(*M) auth.Ability[U], record *M) error {

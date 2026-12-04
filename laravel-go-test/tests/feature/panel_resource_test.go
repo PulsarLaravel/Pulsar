@@ -103,3 +103,18 @@ func TestDemoResourcesDeclareRealColumns(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateRejectsValuesOfTheWrongType(t *testing.T) {
+	ctx, superAdmin, _ := seededFleet(t)
+
+	assertFieldError(t, admin.Car.Update(ctx, &superAdmin, 1, map[string]any{"mileage": "lots"}), "mileage")
+	assertFieldError(t, admin.Car.Update(ctx, &superAdmin, 1, map[string]any{"license_plate": nil}), "license_plate")
+
+	car, err := model.Find[models.Car](ctx, 1)
+	if err != nil {
+		t.Fatalf("car 1 no longer loads after rejected updates: %v", err)
+	}
+	if car.Mileage != 8250 || car.LicensePlate != "FLT-0001" {
+		t.Fatalf("car 1 = mileage %d plate %q, want the seeded 8250 / FLT-0001", car.Mileage, car.LicensePlate)
+	}
+}

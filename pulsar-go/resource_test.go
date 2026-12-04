@@ -1,6 +1,7 @@
 package panel_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -37,5 +38,23 @@ func TestRelationshipIsNotAColumn(t *testing.T) {
 
 	if err := resource.Validate(); err == nil {
 		t.Fatal("Validate() accepted a relationship field as a column")
+	}
+}
+
+func TestReadRefusesUnknownAttributes(t *testing.T) {
+	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "licence_plate"}}}
+
+	values, err := resource.Read(context.Background(), &operator{}, 1)
+	if err == nil || !strings.Contains(err.Error(), `has no column "licence_plate"`) {
+		t.Fatalf("Read = %v, %v; want the has-no-column error before any lookup", values, err)
+	}
+}
+
+func TestUpdateRefusesUnknownAttributes(t *testing.T) {
+	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "licence_plate"}}}
+
+	err := resource.Update(context.Background(), &operator{}, 1, map[string]any{"licence_plate": "X"})
+	if err == nil || !strings.Contains(err.Error(), `has no column "licence_plate"`) {
+		t.Fatalf("Update = %v; want the has-no-column error before any write", err)
 	}
 }

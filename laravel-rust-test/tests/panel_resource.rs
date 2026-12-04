@@ -107,3 +107,27 @@ async fn before_hook_applies_with_explicit_user(app: Application) -> laravel::Re
     panel::read::<CarResource>(&super_admin, GLOBEX_CAR).await?;
     Ok(())
 }
+
+#[laravel::test]
+async fn update_rejects_values_of_the_wrong_type(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+
+    for (attribute, value) in [("mileage", json!("lots")), ("license_plate", serde_json::Value::Null)] {
+        let mut attempt = Map::new();
+        attempt.insert(attribute.to_owned(), value);
+        let error = panel::update::<CarResource>(&super_admin, ACME_CAR, attempt)
+            .await
+            .expect_err("a value of the wrong type is rejected");
+        let invalid = error.downcast_ref::<InvalidInput>().expect("a validation error");
+        assert!(
+            invalid.errors().contains_key(attribute),
+            "errors {:?} have nothing on {attribute}",
+            invalid.errors()
+        );
+    }
+
+    let car = Car::find_or_fail(ACME_CAR).await?;
+    assert_eq!((car.mileage, car.license_plate.as_str()), (8250, "FLT-0001"));
+    Ok(())
+}
