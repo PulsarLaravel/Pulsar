@@ -73,7 +73,8 @@ panel to its absolute maximum** and find out what it can do. Every Pulsar featur
   - Go: `auth.Ability[User]` functions, with no registration.
   - Rust: `#[policy]` impls with a `before` hook.
   - Pulsar must call the app's policies. It does not keep its own permission system.
-- Rust packages cannot register auth guards. Pulsar uses the app's existing session auth.
+- Rust packages cannot register auth guards. Pulsar uses the app's existing session guard and user model. It
+  signs people in through that guard from its own login page (see Routes).
 
 ## Approaches considered
 
@@ -213,6 +214,14 @@ golden-file tests against it.
   - The options take the resources, dashboards, tools, the access gate and the AI provider.
 - **Routes.** Mounted under a configurable prefix (default `/admin`, set via the package options or `ADMIN_PATH`; user decision) in the web group, behind the app's session
   auth. A **gate** supplied by the app decides who can enter Pulsar. The demo uses `user.is_admin`.
+- **Login (user decision, 2026-12-04).** Pulsar ships its own login page, as Nova does:
+  - `GET`/`POST {prefix}/login` and `POST {prefix}/logout`.
+  - A shadcn page in Pulsar's bundle.
+  - Guests under the prefix go to it, whether or not the app has a login page of its own.
+  - It signs people in through the app's session guard (Go: `auth.Attempt`; Rust: `Auth<User>::attempt`), so the
+    session is shared with the app.
+  - It throttles failed attempts.
+  - A signed-in user who fails the gate gets a 403. They are not sent back to the login page.
 - **Inertia.** Pulsar renders its own pages. The packages' Inertia setup must point component resolution and the
   root view at Pulsar's bundle, not the app's. See the risks section.
 - **Resources.**
