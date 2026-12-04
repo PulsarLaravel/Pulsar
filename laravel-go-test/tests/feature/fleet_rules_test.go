@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -269,4 +270,27 @@ func TestFuelOutOfRangeRejected(t *testing.T) {
 	booking := fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
 
 	assertFieldError(t, fleet.CheckOut(fixture.client.Context(), booking.ID, fixture.car.Mileage, 150, ""), "fuel")
+}
+
+func TestOtherCompanysCarLooksMissing(t *testing.T) {
+	fixture := newFleet(t)
+	fixture.book(t, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending")
+	outsider := fixture.client.Create(factories.Executive)
+	ctx := fixture.client.Context()
+
+	foreign := fleet.ValidateReservation(ctx, fleet.ReservationInput{
+		UserID: outsider.ID, CarID: fixture.car.ID, StartsAt: at("2026-12-09T09:00:00Z"), EndsAt: at("2026-12-11T09:00:00Z"),
+	})
+	missing := fleet.ValidateReservation(ctx, fleet.ReservationInput{
+		UserID: outsider.ID, CarID: 999999, StartsAt: at("2026-12-09T09:00:00Z"), EndsAt: at("2026-12-11T09:00:00Z"),
+	})
+
+	var foreignInput, missingInput *web.InputError
+	if !errors.As(foreign, &foreignInput) || !errors.As(missing, &missingInput) {
+		t.Fatalf("errors = %v / %v, want validation errors", foreign, missing)
+	}
+	got, want := foreignInput.Fields.Messages("car_id"), missingInput.Fields.Messages("car_id")
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("another company's booked car says %q; a missing car says %q. They must match", got, want)
+	}
 }

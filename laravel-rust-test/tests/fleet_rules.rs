@@ -321,3 +321,39 @@ async fn fuel_out_of_range_rejected(_app: Application) -> laravel::Result<()> {
     assert_field_error(fleet::check_out(booking.id, fixture.car.mileage, 150, "").await, "fuel");
     Ok(())
 }
+
+#[laravel::test]
+async fn other_companys_car_looks_missing(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+    let outsider = User::factory().executive().create().await?;
+    let attempt = |car_id| ReservationInput {
+        user_id: outsider.id,
+        car_id,
+        driver_id: None,
+        starts_at: at("2026-12-09T09:00:00Z"),
+        ends_at: at("2026-12-11T09:00:00Z"),
+    };
+
+    let foreign = fleet::validate_reservation(&attempt(fixture.car.id))
+        .await
+        .expect_err("foreign car rejected");
+    let missing = fleet::validate_reservation(&attempt(999_999))
+        .await
+        .expect_err("missing car rejected");
+
+    let messages = |error: &laravel::Error| {
+        error
+            .downcast_ref::<InvalidInput>()
+            .expect("a validation error")
+            .errors()
+            .get("car_id")
+            .cloned()
+    };
+    assert_eq!(
+        messages(&foreign),
+        messages(&missing),
+        "another company's booked car must look the same as a car that doesn't exist"
+    );
+    Ok(())
+}

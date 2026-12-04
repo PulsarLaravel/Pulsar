@@ -39,7 +39,8 @@ pub async fn validate_reservation(input: &ReservationInput) -> laravel::Result<(
     let location = Location::find_or_fail(car.location_id).await?;
 
     if user.company_id != Some(location.company_id) {
-        errors.add("car_id", "That car belongs to another company.");
+        errors.add("car_id", "That car does not exist.");
+        return Err(errors.into());
     }
     if !car_available(car.id, input.starts_at, input.ends_at, 0).await? {
         errors.add("car_id", "That car is not available for those dates.");

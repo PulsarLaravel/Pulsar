@@ -50,7 +50,8 @@ func ValidateReservation(ctx context.Context, input ReservationInput) error {
 	}
 
 	if user.CompanyID == nil || *user.CompanyID != location.CompanyID {
-		invalid.Add("car_id", "That car belongs to another company.")
+		invalid.Add("car_id", "That car does not exist.")
+		return &web.InputError{Fields: invalid}
 	}
 
 	carFree, err := CarAvailable(ctx, car.ID, input.StartsAt, input.EndsAt, 0)
