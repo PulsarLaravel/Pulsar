@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-go = sqlite3.connect(root / 'laravel-go-test/storage/database.sqlite')
-rust = sqlite3.connect(root / 'laravel-rust-test/storage/app/database.sqlite')
+go = sqlite3.connect(root / 'pulsar-go-demo/storage/database.sqlite')
+rust = sqlite3.connect(root / 'pulsar-rust-demo/storage/app/database.sqlite')
 
 columns = {
     'companies': 'id,name,primary_contact,phone,website',

@@ -94,9 +94,9 @@ The user chose **A**.
   ├── docs/               design docs, the JSON contract, and later Pulsar's user docs
   ├── pulsar-ui/             React + TypeScript + shadcn/ui + Inertia (React). Builds static assets.
   ├── pulsar-go/             Go package (Laravel Go)
-  ├── laravel-go-test/    `laravel new --go` fleet demo using ../pulsar-go
+  ├── pulsar-go-demo/    `laravel new --go` fleet demo using ../pulsar-go
   ├── pulsar-rust/           Rust crate (Laravel Rust)
-  └── laravel-rust-test/  `laravel new --rust` fleet demo using ../pulsar-rust
+  └── pulsar-rust-demo/  `laravel new --rust` fleet demo using ../pulsar-rust
   ```
 - Test apps are created with the official Laravel installers, and Pulsar is "injected" into them like any third-party
   package. Go uses a `replace` directive and Rust a `path` dependency, so edits show up immediately.

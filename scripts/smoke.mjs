@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const apps = [
-    { name: 'go', directory: resolve(root, 'laravel-go-test'), port: 8101 },
-    { name: 'rust', directory: resolve(root, 'laravel-rust-test'), port: 8102 },
+    { name: 'go', directory: resolve(root, 'pulsar-go-demo'), port: 8101 },
+    { name: 'rust', directory: resolve(root, 'pulsar-rust-demo'), port: 8102 },
 ];
 const serveOnly = process.argv.includes('--serve');
 

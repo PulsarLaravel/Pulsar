@@ -6,7 +6,7 @@
 the four de-risking spikes from the spec, so later plans build on proven ground.
 
 **Architecture:**
-- The two official Laravel apps (`laravel-go-test`, `laravel-rust-test`) hold the fleet domain natively.
+- The two official Laravel apps (`pulsar-go-demo`, `pulsar-rust-demo`) hold the fleet domain natively.
 - `pulsar-ui` is a minimal standalone Inertia/React bundle.
 - `pulsar-go` and `pulsar-rust` start as minimal packages. They prove four things:
   1. They can mount `/admin` and serve Pulsar's own Inertia pages.
@@ -88,9 +88,9 @@ the task named.
 
 **Files:**
 - Create: `.gitignore`, `README.md`
-- Create (generated): `laravel-go-test/`, `laravel-rust-test/`
-- Modify: `laravel-go-test/bootstrap/app.go`, `laravel-go-test/.env`, `laravel-rust-test/Cargo.toml`,
-  `laravel-rust-test/.env`
+- Create (generated): `pulsar-go-demo/`, `pulsar-rust-demo/`
+- Modify: `pulsar-go-demo/bootstrap/app.go`, `pulsar-go-demo/.env`, `pulsar-rust-demo/Cargo.toml`,
+  `pulsar-rust-demo/.env`
 
 **Interfaces:**
 - Produces: two apps that boot on SQLite, migrate, and pass their stock tests.
@@ -103,8 +103,8 @@ the task named.
   - Verify: `laravel new --help` lists `--go` and `--rust`.
 - [ ] **Step 3: Create the apps.**
   ```bash
-  laravel new laravel-go-test --go
-  laravel new laravel-rust-test --rust
+  laravel new pulsar-go-demo --go
+  laravel new pulsar-rust-demo --rust
   ```
 - [ ] **Step 4: Switch both apps to SQLite.**
   - Go: in `bootstrap/app.go`, replace `postgres.Driver` with `sqlite.Driver`, import `go.laravel.com/db/sqlite`,
@@ -121,7 +121,7 @@ the task named.
 ### Task 2: Go fleet domain: models, migrations, factories, polymorphic Unavailability
 
 **Files:**
-- Create in `laravel-go-test/`:
+- Create in `pulsar-go-demo/`:
   - `models/{company,location,car,driver,reservation,unavailability}.go`
   - `database/migrations/<timestamp>_create_fleet_tables.go`
   - `database/factories/fleet.go`
@@ -163,7 +163,7 @@ the task named.
 ### Task 3: Go business rules and deterministic seeds
 
 **Files:**
-- Create in `laravel-go-test/`:
+- Create in `pulsar-go-demo/`:
   - `fleet/availability.go`
   - `fleet/reservations.go`
   - `database/seeders/fleet.go`
@@ -236,7 +236,7 @@ the task named.
 ### Task 4: Rust fleet domain: models, migrations, factories, polymorphic Unavailability
 
 **Files:**
-- Create in `laravel-rust-test/`:
+- Create in `pulsar-rust-demo/`:
   - `src/models/{company,location,car,driver,reservation,unavailability}.rs`
   - `database/migrations/<timestamp>_create_fleet_tables.rs`
   - `tests/fleet_models.rs`
@@ -270,7 +270,7 @@ the task named.
 ### Task 5: Rust business rules and deterministic seeds
 
 **Files:**
-- Create in `laravel-rust-test/`:
+- Create in `pulsar-rust-demo/`:
   - `src/fleet/{mod,availability,reservations}.rs`
   - `database/seeders/fleet.rs` (location per the bundled docs)
   - `tests/fleet_rules.rs`
@@ -333,10 +333,10 @@ the task named.
 **Files:**
 - Create `pulsar-go/`: `go.mod` (module `panel.local/panel`, package `panel`), `panel.go`, `inertia.go`, `views/app.html`,
   `prefix_test.go`
-- Modify in `laravel-go-test/`:
+- Modify in `pulsar-go-demo/`:
   - `go.mod`: add `require panel.local/panel v0.0.0` and `replace panel.local/panel => ../pulsar-go`.
   - `bootstrap/app.go`: add to `Packages`.
-- Create: `laravel-go-test/tests/feature/panel_mount_test.go`
+- Create: `pulsar-go-demo/tests/feature/panel_mount_test.go`
 
 **Interfaces:**
 - Produces:
@@ -357,7 +357,7 @@ the task named.
 - [ ] **Step 1: Write failing tests.**
   - `pulsar-go/prefix_test.go` → `TestPrefixNormalizes`: a table of `"" → "/admin"`, `"admin/" → "/admin"`,
     `"/backoffice/" → "/backoffice"` and `"/a/b" → "/a/b"`.
-  - `laravel-go-test/tests/feature/panel_mount_test.go`:
+  - `pulsar-go-demo/tests/feature/panel_mount_test.go`:
     - `TestGuestRedirectedToLogin`
     - `TestNonAdminForbidden` (403)
     - `TestAdminSeesHelloPage`: the HTML response contains `/vendor/panel/` and the page data's component is
@@ -392,10 +392,10 @@ the task named.
 **Files:**
 - Create `pulsar-rust/`: `Cargo.toml` (crate `panel`, `laravel-rust` with `default-features = false` and only the
   needed features), `src/lib.rs`, `src/inertia.rs`, `resources/views/app.html`
-- Modify in `laravel-rust-test/`:
+- Modify in `pulsar-rust-demo/`:
   - `Cargo.toml`: `panel = { path = "../pulsar-rust" }`
   - `src/app.rs`: `with_providers`
-- Create: `laravel-rust-test/tests/panel_mount.rs`
+- Create: `pulsar-rust-demo/tests/panel_mount.rs`
 
 **Interfaces:**
 - Produces:
@@ -426,10 +426,10 @@ the task named.
 - Create:
   - `pulsar-go/resource.go`, `pulsar-go/resource_test.go`
   - `pulsar-rust/src/resource.rs`
-  - `laravel-go-test/admin/car_resource.go`, `laravel-go-test/policies/car.go`,
-    `laravel-go-test/tests/feature/panel_resource_test.go`
-  - `laravel-rust-test/src/admin/car_resource.rs`, `laravel-rust-test/src/policies/car.rs`,
-    `laravel-rust-test/tests/panel_resource.rs`
+  - `pulsar-go-demo/admin/car_resource.go`, `pulsar-go-demo/policies/car.go`,
+    `pulsar-go-demo/tests/feature/panel_resource_test.go`
+  - `pulsar-rust-demo/src/admin/car_resource.rs`, `pulsar-rust-demo/src/policies/car.rs`,
+    `pulsar-rust-demo/tests/panel_resource.rs`
 
 **Interfaces:**
 - Go:
@@ -499,8 +499,8 @@ the task named.
   what plan 2 must assume.
 
 - [ ] **Step 1: Run every suite** to confirm the base is green:
-  - `go test ./...` in `pulsar-go` and `laravel-go-test`
-  - `cargo test` in `pulsar-rust` and `laravel-rust-test`
+  - `go test ./...` in `pulsar-go` and `pulsar-go-demo`
+  - `cargo test` in `pulsar-rust` and `pulsar-rust-demo`
   - `npm test` in `pulsar-ui`
   - Expected: all PASS.
 - [ ] **Step 2: Write the findings doc** with the contents in the Interfaces block. Update the spec's risks

@@ -10,9 +10,9 @@ lap/
 ├── docs/               design docs, plans, the JSON contract
 ├── pulsar-ui/          React + TypeScript + shadcn/ui + Inertia bundle (shared by both packages)
 ├── pulsar-go/          Go package (Laravel Go)
-├── laravel-go-test/    fleet-manager demo app, `laravel new --go`, uses ../pulsar-go
+├── pulsar-go-demo/    fleet-manager demo app, `laravel new --go`, uses ../pulsar-go
 ├── pulsar-rust/        Rust crate (Laravel Rust)
-└── laravel-rust-test/  fleet-manager demo app, `laravel new --rust`, uses ../pulsar-rust
+└── pulsar-rust-demo/  fleet-manager demo app, `laravel new --rust`, uses ../pulsar-rust
 ```
 
 Design: `docs/superpowers/specs/2026-12-04-pulsar-design.md`

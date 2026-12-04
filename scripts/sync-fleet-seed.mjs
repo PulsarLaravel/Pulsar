@@ -10,6 +10,6 @@ if (seed.includes('`')) {
 }
 
 writeFileSync(
-    join(root, 'laravel-go-test/database/seeders/fleet_seed_data.go'),
+    join(root, 'pulsar-go-demo/database/seeders/fleet_seed_data.go'),
     `package seeders\n\nconst fleetSeedJSON = \`${seed}\`\n`,
 )

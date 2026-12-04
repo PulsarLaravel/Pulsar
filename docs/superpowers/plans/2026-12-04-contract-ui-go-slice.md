@@ -273,12 +273,12 @@ lower case.
 **Files:**
 - Create in `pulsar-go/`: `login.go`, `share.go`
 - Modify: `pulsar-go/panel.go`
-- Delete from `laravel-go-test/`:
+- Delete from `pulsar-go-demo/`:
   - the login and logout routes in `routes/web.go`
   - `handlers/sessions/`
   - `resources/js/pages/Auth/Login.tsx`
-- Create: `laravel-go-test/tests/feature/panel_login_test.go`
-- Modify: `laravel-go-test/tests/feature/panel_mount_test.go`. Hello becomes Dashboard, and the guest now
+- Create: `pulsar-go-demo/tests/feature/panel_login_test.go`
+- Modify: `pulsar-go-demo/tests/feature/panel_mount_test.go`. Hello becomes Dashboard, and the guest now
   redirects to `/admin/login`.
 
 **Interfaces:**
@@ -316,7 +316,7 @@ lower case.
     `{"support_email": "help@fleet.test", "panel": "x"}` → `support_email` is present, and `panel.path` is still
     `/admin`.
 - [ ] **Step 2: Run and confirm failure.** Command:
-  `cd laravel-go-test && go test ./tests/feature -run 'Panel|Login|Logout|Share|Guest|Intended|Throttled|Forbidden' -count=1`.
+  `cd pulsar-go-demo && go test ./tests/feature -run 'Panel|Login|Logout|Share|Guest|Intended|Throttled|Forbidden' -count=1`.
   Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - Throttling uses `rate.Check`, `rate.Hit` and `rate.Clear` with key `panel-login:<lower(email)>|<ip>` and
@@ -325,7 +325,7 @@ lower case.
   - The home route renders `Panel/Dashboard`.
   - Remove the demo's login, then confirm `laravel route:list` shows no `/login`.
 - [ ] **Step 4: Run and confirm success.** Commands: `go test ./... -count=1` in `pulsar-go` and in
-  `laravel-go-test`. Expected: all ok.
+  `pulsar-go-demo`. Expected: all ok.
 - [ ] **Step 5: Commit.** `git commit -m "feat(pulsar-go): panel login, logout, guest redirect and shared props"`.
 
 ### Task 4: Rust login, shared props and the `replacing_inertia` boot check
@@ -337,8 +337,8 @@ lower case.
   - its routes
   - `src/http/handlers/sessions.rs`
   - `resources/js/pages/Auth/Login.tsx`
-- Create: `laravel-rust-test/tests/panel_login.rs`
-- Modify: `laravel-rust-test/tests/panel_mount.rs` (Hello becomes Dashboard)
+- Create: `pulsar-rust-demo/tests/panel_login.rs`
+- Modify: `pulsar-rust-demo/tests/panel_mount.rs` (Hello becomes Dashboard)
 - Create: `pulsar-rust/docs/installation.md` (including the `replacing_inertia` call) and
   `pulsar-rust/docs/login.md` (login, throttle, shared props and the share hook)
 
@@ -356,11 +356,11 @@ lower case.
   snake_case names (`guest_redirected_to_panel_login`, …). Add
   `boot_fails_without_replacing_inertia`: configure an app without the call, assert that boot errors, and assert
   the message contains `replacing_inertia`.
-- [ ] **Step 2: Run and confirm failure.** Command: `cd laravel-rust-test && cargo test --test panel_login`.
+- [ ] **Step 2: Run and confirm failure.** Command: `cd pulsar-rust-demo && cargo test --test panel_login`.
   Expected: FAIL.
 - [ ] **Step 3: Implement** with `rate::check`, `rate::hit` and `rate::clear`, `Auth<User>::attempt` and
   `Redirect::intended`, using the same key, limits and messages as Go.
-- [ ] **Step 4: Run and confirm success.** Commands: `cargo test` in `pulsar-rust` and `laravel-rust-test`, and
+- [ ] **Step 4: Run and confirm success.** Commands: `cargo test` in `pulsar-rust` and `pulsar-rust-demo`, and
   `cargo clippy --all-targets`. Expected: all pass, no warnings.
 - [ ] **Step 5: Commit.** `git commit -m "feat(pulsar-rust): panel login, shared props and replacing_inertia boot check"`.
 
@@ -371,11 +371,11 @@ lower case.
 - Modify:
   - `pulsar-go/resource.go`: the Policy gains abilities, and the Resource gains `Key`, `Label` and `Scope`
   - `pulsar-go/panel.go`: `Options.Resources`
-- Replace `laravel-go-test/admin/car_resource.go` with `laravel-go-test/admin/cars.go`
+- Replace `pulsar-go-demo/admin/car_resource.go` with `pulsar-go-demo/admin/cars.go`
 - Modify:
-  - `laravel-go-test/policies/car.go`: add `ViewAnyCar`, `CreateCar`, `DeleteCar`
-  - `laravel-go-test/bootstrap/app.go`
-  - `laravel-go-test/tests/feature/panel_resource_test.go`
+  - `pulsar-go-demo/policies/car.go`: add `ViewAnyCar`, `CreateCar`, `DeleteCar`
+  - `pulsar-go-demo/bootstrap/app.go`
+  - `pulsar-go-demo/tests/feature/panel_resource_test.go`
 - Create `pulsar-go/docs/`: `installation.md`, `login.md`, `resources.md` (registry, fields, rules, policy,
   scope) with the Cars resource as the worked example
 
@@ -445,7 +445,7 @@ lower case.
 ### Task 6: Go index and detail pages
 
 **Files:**
-- Create: `pulsar-go/pages.go` (index and show handlers), `laravel-go-test/tests/feature/panel_index_test.go`
+- Create: `pulsar-go/pages.go` (index and show handlers), `pulsar-go-demo/tests/feature/panel_index_test.go`
 - Modify: `pulsar-go/docs/resources.md` (search, paging, ordering, scoping)
 
 **Interfaces:**
@@ -492,7 +492,7 @@ lower case.
 
 **Files:**
 - Create: `pulsar-go/forms.go` (create, store, edit, update and destroy handlers, plus field rules),
-  `laravel-go-test/tests/feature/panel_form_test.go`
+  `pulsar-go-demo/tests/feature/panel_form_test.go`
 - Modify: `pulsar-go/resource.go`. `Update` reuses the new field rules. Add `Create` and `Delete` methods that
   mirror `Update`, for later tools.
 - Modify: `pulsar-go/docs/resources.md` (validation rules, their messages, and delete policies)
@@ -534,7 +534,7 @@ lower case.
   `{Name} created.`, `{Name} updated.` and `{Name} deleted.`
 - [ ] **Step 4: Run and confirm success.** Commands: `go test ./... -count=1` in both modules, then the
   hand check below.
-  - Start the app: `cd laravel-go-test && laravel migrate:fresh --seed && laravel serve`.
+  - Start the app: `cd pulsar-go-demo && laravel migrate:fresh --seed && laravel serve`.
   - In a real browser, sign in at `/admin/login` and create, edit and delete a car.
   - Expected: no console errors, and each toast appears. If no browser tool is available, ledger that the check
     was skipped.
@@ -550,7 +550,7 @@ lower case.
   - `conformance.test.ts`
   - `README.md`
   - `.gitignore` (`captures/`)
-- Create `laravel-go-test/tests/feature/conformance_test.go` and `laravel-rust-test/tests/conformance.rs`.
+- Create `pulsar-go-demo/tests/feature/conformance_test.go` and `pulsar-rust-demo/tests/conformance.rs`.
 
 **Interfaces:**
 - Consumes: Task 1's schemas, plus Tasks 3, 4, 6 and 7.
@@ -605,7 +605,7 @@ lower case.
   - `skills/building-pulsar-panels/SKILL.md`
   - `skills/building-pulsar-panels/scripts/docs-path.mjs`
   - `src/skills.rs` (the `panel:skills` command, with the skill embedded via `include_str!`)
-- Create the Rust test: `laravel-rust-test/tests/panel_skills.rs`
+- Create the Rust test: `pulsar-rust-demo/tests/panel_skills.rs`
 - Run `laravel panel:skills` in both demo apps and commit what it writes.
 
 **Interfaces:**
@@ -641,9 +641,9 @@ lower case.
   - Rust `panel_skills.rs`: the same three tests, against `pulsar-rust/docs/`.
   - In both apps: `docs-path` prints a directory containing `installation.md`.
 - [ ] **Step 2: Run and confirm failure.** Commands: `cd pulsar-go && go test ./... -run Skill -count=1` and
-  `cd laravel-rust-test && cargo test --test panel_skills`. Expected: FAIL.
+  `cd pulsar-rust-demo && cargo test --test panel_skills`. Expected: FAIL.
 - [ ] **Step 3: Implement** the skills and both commands, then run `laravel panel:skills` in each demo app.
 - [ ] **Step 4: Run and confirm success.** Run every suite, then `node scripts/smoke.mjs`. Expected: all green.
-  Check that `.agents/skills/building-pulsar-panels/scripts/docs-path.sh` in `laravel-go-test` prints
+  Check that `.agents/skills/building-pulsar-panels/scripts/docs-path.sh` in `pulsar-go-demo` prints
   `.../pulsar-go/docs` (the `replace` directive resolves to the local package).
 - [ ] **Step 5: Commit.** `git commit -m "feat: building-pulsar-panels agent skill and panel:skills command"`.
