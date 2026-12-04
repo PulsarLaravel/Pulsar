@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"unicode/utf8"
 )
@@ -24,6 +25,7 @@ type Field struct {
 	unique     bool
 	searchable bool
 	options    func(ctx context.Context) ([]Option, error)
+	messages   map[string]string
 	hideIndex  bool
 	hideDetail bool
 	hideForm   bool
@@ -159,24 +161,46 @@ func (f Field) lowerLabel() string {
 	return strings.ToLower(fieldLabel(f))
 }
 
+func (f Field) Messages(messages map[string]string) Field {
+	merged := make(map[string]string, len(f.messages)+len(messages))
+	maps.Copy(merged, f.messages)
+	maps.Copy(merged, messages)
+	f.messages = merged
+
+	return f
+}
+
+func (f Field) message(rule, fallback string, replacements ...string) string {
+	template, ok := f.messages[rule]
+	if !ok {
+		template = fallback
+	}
+	pairs := append([]string{":attribute", f.lowerLabel()}, replacements...)
+
+	return strings.NewReplacer(pairs...).Replace(template)
+}
+
 func (f Field) requiredMessage() string {
-	return fmt.Sprintf("The %s field is required.", f.lowerLabel())
+	return f.message("required", "The :attribute field is required.")
 }
 
 func (f Field) selectedMessage() string {
-	return fmt.Sprintf("The selected %s is invalid.", f.lowerLabel())
+	return f.message("selected", "The selected :attribute is invalid.")
 }
 
 func (f Field) takenMessage() string {
-	return fmt.Sprintf("The %s has already been taken.", f.lowerLabel())
+	return f.message("unique", "The :attribute has already been taken.")
+}
+
+func (f Field) typeMessage(kind string) string {
+	return f.message("type", "The :attribute field must be a :kind.", ":kind", kind)
 }
 
 func (f Field) boundsMessage(value any) string {
-	label := f.lowerLabel()
 	if text, ok := value.(string); ok {
 		length := utf8.RuneCountInString(text)
 		if f.max != nil && int64(length) > *f.max {
-			return fmt.Sprintf("The %s field must not be longer than %d characters.", label, *f.max)
+			return f.message("max", "The :attribute field must not be longer than :max characters.", ":max", fmt.Sprint(*f.max))
 		}
 
 		return ""
@@ -186,10 +210,10 @@ func (f Field) boundsMessage(value any) string {
 		return ""
 	}
 	if f.min != nil && number < *f.min {
-		return fmt.Sprintf("The %s field must be at least %d.", label, *f.min)
+		return f.message("min", "The :attribute field must be at least :min.", ":min", fmt.Sprint(*f.min))
 	}
 	if f.max != nil && number > *f.max {
-		return fmt.Sprintf("The %s field must not be greater than %d.", label, *f.max)
+		return f.message("max", "The :attribute field must not be greater than :max.", ":max", fmt.Sprint(*f.max))
 	}
 
 	return ""

@@ -34,7 +34,11 @@ impl Resource for CarsResource {
                 .required()
                 .max(12)
                 .unique()
-                .searchable(),
+                .searchable()
+                .messages([
+                    ("required", "Every car needs a license plate."),
+                    ("unique", "That plate is already registered to another car."),
+                ]),
             Field::select("Location", Car::location_id, location_options).required(),
             Field::text("Color", Car::color).max(30).hide_from_index(),
             Field::number("Mileage", Car::mileage)

@@ -507,8 +507,8 @@ where
 
         match field.write(assignments.clone(), value.clone()) {
             Ok(next) => assignments = next,
-            Err(message) => {
-                errors.add(attribute, message);
+            Err(_) => {
+                errors.add(attribute, field.type_message());
             }
         }
     }

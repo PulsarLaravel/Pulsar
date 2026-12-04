@@ -109,6 +109,37 @@ The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/
 A failed save returns `422` with the first message per field. A successful save redirects to the record with a
 `toast` flash. Delete refuses with the policy's message as a `403`.
 
+## Custom messages
+
+Each field can replace the messages Pulsar shows for it, keyed by rule the way Laravel keys `vin.unique`. Rules you
+don't name keep the contract's text:
+
+| Rule | Shown when | Default |
+| --- | --- | --- |
+| `required` | the value is missing or empty | `The :attribute field is required.` |
+| `max` | text is too long, or a number is too big | `The :attribute field must not be longer than :max characters.` / `… must not be greater than :max.` |
+| `min` | a number is too small | `The :attribute field must be at least :min.` |
+| `selected` | a select value isn't one of its options | `The selected :attribute is invalid.` |
+| `unique` | another record already has the value | `The :attribute has already been taken.` |
+| `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
+
+`:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For
+example, the demo's license plate field:
+
+```
+Field::text("License plate", Car::license_plate)
+    .required()
+    .max(12)
+    .unique()
+    .searchable()
+    .messages([
+        ("required", "Every car needs a license plate."),
+        ("unique", "That plate is already registered to another car."),
+    ]),
+```
+
+The override applies to the create and edit forms, the list and detail pages stay the same.
+
 ## Reading and writing through code
 
 `panel::read::<R>(user, id)` and `panel::update::<R>(user, id, values)` use the same fields, scope and policies as

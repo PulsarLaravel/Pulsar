@@ -93,3 +93,22 @@ func TestDescriptorShapes(t *testing.T) {
 		})
 	}
 }
+
+func TestMessageOverridesFillPlaceholders(t *testing.T) {
+	field := Text("Make", "make").Max(5).Messages(map[string]string{"max": "Keep :attribute to :max characters."})
+
+	if got := field.boundsMessage("toolong"); got != "Keep make to 5 characters." {
+		t.Fatalf("boundsMessage = %q", got)
+	}
+	if got := field.boundsMessage("short"); got != "" {
+		t.Fatalf("boundsMessage for an allowed value = %q, want empty", got)
+	}
+}
+
+func TestDefaultMessagesWithoutOverrides(t *testing.T) {
+	field := Number("Seats", "seats").Min(1)
+
+	if got := field.boundsMessage(int64(0)); got != "The seats field must be at least 1." {
+		t.Fatalf("boundsMessage = %q", got)
+	}
+}

@@ -185,7 +185,7 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 		}
 		converted, err := convert(value, model.FieldByIndex(columns[field.attribute]).Type)
 		if err != nil {
-			invalid.Add(field.attribute, fmt.Sprintf("The %s field %s.", field.lowerLabel(), err.Error()))
+			invalid.Add(field.attribute, field.typeMessage(describe(model.FieldByIndex(columns[field.attribute]).Type)))
 			continue
 		}
 		if message := field.boundsMessage(converted); message != "" {

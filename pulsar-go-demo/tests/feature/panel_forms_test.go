@@ -181,3 +181,15 @@ func TestCoordinatorCannotOpenAnotherCompaniesEditForm(t *testing.T) {
 func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
+
+func TestStoreUsesTheFieldsOwnMessages(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	body := client.ActingAs(&admin).PostJSON("/admin/resources/cars", newCar("VOLVO000000000005", "FLT-0001", acmeLocation)).AssertUnprocessable().Body
+	expectInvalid(t, body, "license_plate", "That plate is already registered to another car.")
+
+	attempt := newCar("VOLVO000000000006", "", acmeLocation)
+	body = client.ActingAs(&admin).PostJSON("/admin/resources/cars", attempt).AssertUnprocessable().Body
+	expectInvalid(t, body, "license_plate", "Every car needs a license plate.")
+}

@@ -21,7 +21,10 @@ pub type Lookup<U> = for<'a> fn(
 >;
 
 type Reader<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
-type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, String> + Send + Sync>;
+#[derive(Debug)]
+pub struct WrongType;
+
+type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, WrongType> + Send + Sync>;
 
 pub struct Field<M, U> {
     pub attribute: &'static str,
@@ -40,6 +43,7 @@ pub struct Field<M, U> {
     lookup: Option<Lookup<U>>,
     read: Reader<M>,
     write: Writer,
+    messages: Vec<(&'static str, &'static str)>,
 }
 
 impl<M: Model, U> Field<M, U> {
@@ -103,16 +107,11 @@ impl<M: Model, U> Field<M, U> {
                 serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
             }),
             write: Arc::new(move |values: Values, value: Value| {
-                let typed: T = serde_json::from_value(value).map_err(|_| {
-                    format!(
-                        "The {} field must be {}.",
-                        label.to_lowercase(),
-                        expected_kind(component)
-                    )
-                })?;
+                let typed: T = serde_json::from_value(value).map_err(|_| WrongType)?;
 
                 Ok(values.set(attribute, typed))
             }),
+            messages: Vec::new(),
         }
     }
 
@@ -192,28 +191,66 @@ impl<M: Model, U> Field<M, U> {
         self.component == "select"
     }
 
+    pub fn messages<const N: usize>(mut self, messages: [(&'static str, &'static str); N]) -> Self {
+        self.messages.extend(messages);
+
+        self
+    }
+
+    fn message(&self, rule: &str, fallback: &str, replacements: &[(&str, String)]) -> String {
+        let template = self
+            .messages
+            .iter()
+            .find(|(key, _)| *key == rule)
+            .map_or(fallback, |(_, text)| text);
+        let mut message = template.replace(":attribute", &self.label.to_lowercase());
+        for (name, value) in replacements {
+            message = message.replace(name, value);
+        }
+
+        message
+    }
+
     pub fn required_message(&self) -> String {
-        format!("The {} field is required.", self.label.to_lowercase())
+        self.message("required", "The :attribute field is required.", &[])
+    }
+
+    pub fn type_message(&self) -> String {
+        self.message(
+            "type",
+            "The :attribute field must be a :kind.",
+            &[(":kind", expected_kind(self.component).to_owned())],
+        )
     }
 
     pub fn bounds_message(&self, value: &Value) -> Option<String> {
-        let label = self.label.to_lowercase();
         if self.component == "text" {
             let length = value.as_str()?.chars().count() as i64;
 
-            return self
-                .max
-                .filter(|max| length > *max)
-                .map(|max| format!("The {label} field must not be longer than {max} characters."));
+            return self.max.filter(|max| length > *max).map(|max| {
+                self.message(
+                    "max",
+                    "The :attribute field must not be longer than :max characters.",
+                    &[(":max", max.to_string())],
+                )
+            });
         }
         let number = value.as_i64()?;
         if let Some(min) = self.min.filter(|min| number < *min) {
-            return Some(format!("The {label} field must be at least {min}."));
+            return Some(self.message(
+                "min",
+                "The :attribute field must be at least :min.",
+                &[(":min", min.to_string())],
+            ));
         }
 
-        self.max
-            .filter(|max| number > *max)
-            .map(|max| format!("The {label} field must not be greater than {max}."))
+        self.max.filter(|max| number > *max).map(|max| {
+            self.message(
+                "max",
+                "The :attribute field must not be greater than :max.",
+                &[(":max", max.to_string())],
+            )
+        })
     }
 
     pub async fn allows_option(&self, user: &U, value: &Value) -> laravel::Result<bool> {
@@ -228,11 +265,11 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub fn selected_message(&self) -> String {
-        format!("The selected {} is invalid.", self.label.to_lowercase())
+        self.message("selected", "The selected :attribute is invalid.", &[])
     }
 
     pub fn taken_message(&self) -> String {
-        format!("The {} has already been taken.", self.label.to_lowercase())
+        self.message("unique", "The :attribute has already been taken.", &[])
     }
 
     pub fn is_editable(&self) -> bool {
@@ -251,7 +288,7 @@ impl<M: Model, U> Field<M, U> {
         (self.read)(model)
     }
 
-    pub fn write(&self, values: Values, value: Value) -> Result<Values, String> {
+    pub fn write(&self, values: Values, value: Value) -> Result<Values, WrongType> {
         (self.write)(values, value)
     }
 

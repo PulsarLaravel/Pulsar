@@ -204,3 +204,22 @@ async fn coordinator_cannot_open_another_companys_edit_form(app: Application) ->
         .assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn store_uses_the_fields_own_messages(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    app.post("/admin/resources/cars")
+        .acting_as(&admin)
+        .json(new_car("VOLVO000000000005", "FLT-0001", ACME_LOCATION))
+        .await
+        .assert_invalid_messages(&[("license_plate", "That plate is already registered to another car.")]);
+
+    app.post("/admin/resources/cars")
+        .acting_as(&admin)
+        .json(new_car("VOLVO000000000006", "", ACME_LOCATION))
+        .await
+        .assert_invalid_messages(&[("license_plate", "Every car needs a license plate.")]);
+    Ok(())
+}

@@ -21,7 +21,10 @@ var Cars = panel.Resource[models.Car, models.User]{
 		panel.Text("Make", "make").Required().Max(60).Searchable(),
 		panel.Text("Model", "model").Required().Max(60).Searchable(),
 		panel.Text("VIN", "vin").Required().Max(17).Unique().Searchable().HideFromIndex(),
-		panel.Text("License plate", "license_plate").Required().Max(12).Unique().Searchable(),
+		panel.Text("License plate", "license_plate").Required().Max(12).Unique().Searchable().Messages(map[string]string{
+			"required": "Every car needs a license plate.",
+			"unique":   "That plate is already registered to another car.",
+		}),
 		panel.Select("Location", "location_id", locationOptions).Required(),
 		panel.Text("Color", "color").Max(30).HideFromIndex(),
 		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
