@@ -1,4 +1,4 @@
-use laravel::db::{Json, seeder};
+use laravel::db::{self, Json, seeder};
 use laravel::model::create;
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
@@ -108,9 +108,13 @@ struct SeedReservation {
     check_in_odometer: Option<i64>,
 }
 
-#[seeder(default, without_events)]
+const FLEET_TABLES: [&str; 7] = ["reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"];
+
+#[seeder(without_events)]
 pub async fn fleet() -> laravel::Result<()> {
     let seed: FleetSeed = serde_json::from_str(FLEET_SEED)?;
+
+    clear_fleet().await?;
 
     for company in seed.companies {
         create!(Company {
@@ -255,5 +259,13 @@ async fn seed_reservation(row: SeedReservation) -> laravel::Result<()> {
         check_in_fuel: checked_in.then_some(85_i64),
     })
     .await?;
+    Ok(())
+}
+
+async fn clear_fleet() -> laravel::Result<()> {
+    for table in FLEET_TABLES {
+        db::table(table).truncate().await?;
+    }
+
     Ok(())
 }

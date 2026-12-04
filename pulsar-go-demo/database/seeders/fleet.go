@@ -31,9 +31,14 @@ func loadFleetSeed() (fleetSeed, error) {
 	return seed, err
 }
 
+var fleetTables = []string{"reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
+
 func seedFleet(ctx context.Context) error {
 	seed, err := loadFleetSeed()
 	if err != nil {
+		return err
+	}
+	if err := clearFleet(ctx); err != nil {
 		return err
 	}
 
@@ -74,6 +79,16 @@ func seedFleet(ctx context.Context) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func clearFleet(ctx context.Context) error {
+	for _, table := range fleetTables {
+		if _, err := db.Table(table).Delete(ctx); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
