@@ -5,3 +5,5 @@ target/
 dist/
 .superpowers/
 .DS_Store
+!pulsar-go/dist/
+!pulsar-rust/dist/
