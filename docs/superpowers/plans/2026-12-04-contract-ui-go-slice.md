@@ -58,6 +58,10 @@ typed against and a new conformance suite checks.
   - Inline single-use variables.
   - Ternaries split across lines.
   - Guard clauses, not nesting.
+- **Bootable after every task.** `node scripts/smoke.mjs` must pass before a task's ledger line. It seeds and
+  serves both apps, signs in as `admin@fleet.test` / `password` (at `/admin/login` once it exists, otherwise
+  `/login`), and checks that `/admin` renders a `Panel/` page that loads `/vendor/panel/app.js`. Use
+  `node scripts/smoke.mjs --serve` to keep both apps running for a hand check (Go on 8101, Rust on 8102).
 - **Git.** Commit after each task's steps. Nothing is pushed.
 - **Never** run `cargo clean` without `--workspace`.
 
