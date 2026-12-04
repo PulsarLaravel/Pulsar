@@ -1,0 +1,21 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin"
+    },
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Ada Admin",
+            "email": "admin@fleet.test"
+        }
+    },
+    "navigation": [
+        {
+            "key": "cars",
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        }
+    ],
+    "errors": {}
+}

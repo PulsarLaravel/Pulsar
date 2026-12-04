@@ -1,0 +1,101 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/shared.schema.json",
+    "title": "SharedProps",
+    "type": "object",
+    "required": [
+        "panel",
+        "auth",
+        "navigation"
+    ],
+    "properties": {
+        "panel": {
+            "title": "PanelInfo",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "path"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string",
+                    "pattern": "^/"
+                }
+            }
+        },
+        "auth": {
+            "title": "Auth",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "user"
+            ],
+            "properties": {
+                "user": {
+                    "oneOf": [
+                        {
+                            "type": "null"
+                        },
+                        {
+                            "title": "PanelUser",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "name",
+                                "email"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "email": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "navigation": {
+            "type": "array",
+            "items": {
+                "title": "NavigationItem",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "key",
+                    "label",
+                    "href"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "href": {
+                        "type": "string",
+                        "pattern": "^/"
+                    }
+                }
+            }
+        },
+        "errors": {
+            "title": "ValidationErrors",
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            }
+        }
+    }
+}

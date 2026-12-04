@@ -1,0 +1,58 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/resource-form.schema.json",
+    "title": "ResourceFormProps",
+    "allOf": [
+        {
+            "$ref": "shared.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "resource",
+                "mode",
+                "fields",
+                "values",
+                "action"
+            ],
+            "properties": {
+                "resource": {
+                    "$ref": "field.schema.json#/$defs/resource"
+                },
+                "mode": {
+                    "enum": [
+                        "create",
+                        "edit"
+                    ]
+                },
+                "fields": {
+                    "$ref": "field.schema.json#/$defs/fields"
+                },
+                "values": {
+                    "$ref": "field.schema.json#/$defs/values"
+                },
+                "action": {
+                    "title": "FormAction",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "method",
+                        "url"
+                    ],
+                    "properties": {
+                        "method": {
+                            "enum": [
+                                "post",
+                                "put"
+                            ]
+                        },
+                        "url": {
+                            "type": "string",
+                            "pattern": "^/"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

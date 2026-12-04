@@ -1,0 +1,11 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin"
+    },
+    "auth": {
+        "user": null
+    },
+    "navigation": [],
+    "errors": {}
+}

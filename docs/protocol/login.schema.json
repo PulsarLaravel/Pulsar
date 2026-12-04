@@ -1,0 +1,10 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/login.schema.json",
+    "title": "LoginProps",
+    "allOf": [
+        {
+            "$ref": "shared.schema.json"
+        }
+    ]
+}

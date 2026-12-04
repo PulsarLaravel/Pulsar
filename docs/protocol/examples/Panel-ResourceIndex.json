@@ -1,0 +1,203 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin"
+    },
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Ada Admin",
+            "email": "admin@fleet.test"
+        }
+    },
+    "navigation": [
+        {
+            "key": "cars",
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        }
+    ],
+    "errors": {},
+    "resource": {
+        "key": "cars",
+        "label": "Cars",
+        "singular_label": "Car",
+        "can_create": true
+    },
+    "fields": [
+        {
+            "attribute": "year",
+            "label": "Year",
+            "component": "number",
+            "required": true,
+            "min": 1990,
+            "max": 2100,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "make",
+            "label": "Make",
+            "component": "text",
+            "required": true,
+            "max": 60,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "model",
+            "label": "Model",
+            "component": "text",
+            "required": true,
+            "max": 60,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "license_plate",
+            "label": "License plate",
+            "component": "text",
+            "required": true,
+            "max": 12,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "location_id",
+            "label": "Location",
+            "component": "select",
+            "required": true,
+            "options": [
+                {
+                    "value": 1,
+                    "label": "Acme O'Hare Garage"
+                },
+                {
+                    "value": 2,
+                    "label": "Acme Loop Garage"
+                },
+                {
+                    "value": 3,
+                    "label": "Acme JFK Garage"
+                },
+                {
+                    "value": 4,
+                    "label": "Globex Midtown Garage"
+                },
+                {
+                    "value": 5,
+                    "label": "Globex Heathrow Garage"
+                },
+                {
+                    "value": 6,
+                    "label": "Globex LAX Garage"
+                },
+                {
+                    "value": 7,
+                    "label": "Initech Denver Garage"
+                },
+                {
+                    "value": 8,
+                    "label": "Initech LAX Garage"
+                }
+            ],
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "mileage",
+            "label": "Mileage",
+            "component": "number",
+            "required": true,
+            "min": 0,
+            "suffix": "mi",
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "fuel_type",
+            "label": "Fuel type",
+            "component": "select",
+            "required": true,
+            "options": [
+                {
+                    "value": "gas",
+                    "label": "Gas"
+                },
+                {
+                    "value": "diesel",
+                    "label": "Diesel"
+                },
+                {
+                    "value": "hybrid",
+                    "label": "Hybrid"
+                },
+                {
+                    "value": "ev",
+                    "label": "EV"
+                }
+            ],
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "status",
+            "label": "Status",
+            "component": "text",
+            "required": false,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": false
+            }
+        }
+    ],
+    "rows": [
+        {
+            "id": 1,
+            "values": {
+                "year": 2026,
+                "make": "Mercedes-Benz",
+                "model": "S-Class",
+                "license_plate": "FLT-0001",
+                "location_id": 1,
+                "mileage": 8250,
+                "fuel_type": "gas",
+                "status": "available"
+            },
+            "can": {
+                "view": true,
+                "update": true,
+                "delete": false
+            }
+        }
+    ],
+    "pagination": {
+        "page": 1,
+        "per_page": 25,
+        "total": 1,
+        "last_page": 1
+    },
+    "search": "FLT-0001"
+}

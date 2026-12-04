@@ -1,0 +1,60 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/resource-detail.schema.json",
+    "title": "ResourceDetailProps",
+    "allOf": [
+        {
+            "$ref": "shared.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "resource",
+                "fields",
+                "record"
+            ],
+            "properties": {
+                "resource": {
+                    "$ref": "field.schema.json#/$defs/resource"
+                },
+                "fields": {
+                    "$ref": "field.schema.json#/$defs/fields"
+                },
+                "record": {
+                    "title": "ResourceRecord",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "id",
+                        "values",
+                        "can"
+                    ],
+                    "properties": {
+                        "id": {
+                            "type": "integer"
+                        },
+                        "values": {
+                            "$ref": "field.schema.json#/$defs/values"
+                        },
+                        "can": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "update",
+                                "delete"
+                            ],
+                            "properties": {
+                                "update": {
+                                    "type": "boolean"
+                                },
+                                "delete": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

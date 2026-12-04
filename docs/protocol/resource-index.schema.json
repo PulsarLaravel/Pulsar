@@ -1,0 +1,101 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/resource-index.schema.json",
+    "title": "ResourceIndexProps",
+    "allOf": [
+        {
+            "$ref": "shared.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "resource",
+                "fields",
+                "rows",
+                "pagination",
+                "search"
+            ],
+            "properties": {
+                "resource": {
+                    "$ref": "field.schema.json#/$defs/resource"
+                },
+                "fields": {
+                    "$ref": "field.schema.json#/$defs/fields"
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "title": "ResourceRow",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "id",
+                            "values",
+                            "can"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "values": {
+                                "$ref": "field.schema.json#/$defs/values"
+                            },
+                            "can": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "view",
+                                    "update",
+                                    "delete"
+                                ],
+                                "properties": {
+                                    "view": {
+                                        "type": "boolean"
+                                    },
+                                    "update": {
+                                        "type": "boolean"
+                                    },
+                                    "delete": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "pagination": {
+                    "title": "Pagination",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "page",
+                        "per_page",
+                        "total",
+                        "last_page"
+                    ],
+                    "properties": {
+                        "page": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "per_page": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "total": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "last_page": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                },
+                "search": {
+                    "type": "string"
+                }
+            }
+        }
+    ]
+}
