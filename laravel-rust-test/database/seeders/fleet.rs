@@ -1,0 +1,259 @@
+use laravel::db::{Json, seeder};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde::Deserialize;
+
+use crate::fleet::{ReservationInput, validate_reservation};
+use crate::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
+
+const FLEET_SEED: &str = include_str!("../../../docs/fleet-seed.json");
+
+#[derive(Deserialize)]
+struct FleetSeed {
+    seed_now: Timestamp,
+    opening_hours: crate::models::OpeningHours,
+    companies: Vec<SeedCompany>,
+    locations: Vec<SeedLocation>,
+    cars: Vec<SeedCar>,
+    drivers: Vec<SeedDriver>,
+    users: Vec<SeedUser>,
+    unavailabilities: Vec<SeedUnavailability>,
+    reservations: Vec<SeedReservation>,
+}
+
+#[derive(Deserialize)]
+struct SeedCompany {
+    id: u64,
+    name: String,
+    primary_contact: String,
+    phone: String,
+    website: String,
+}
+
+#[derive(Deserialize)]
+struct SeedLocation {
+    id: u64,
+    company_id: u64,
+    name: String,
+    address: String,
+    city: String,
+    timezone: String,
+    phone: String,
+}
+
+#[derive(Deserialize)]
+struct SeedCar {
+    id: u64,
+    location_id: u64,
+    year: i64,
+    make: String,
+    model: String,
+    vin: String,
+    license_plate: String,
+    color: String,
+    mileage: i64,
+    fuel_type: String,
+    seats: i64,
+    status: String,
+}
+
+#[derive(Deserialize)]
+struct SeedDriver {
+    id: u64,
+    location_id: u64,
+    name: String,
+    phone: String,
+    email: String,
+    license_number: String,
+    license_expiry: Date,
+    rating: String,
+    status: String,
+}
+
+#[derive(Deserialize)]
+struct SeedUser {
+    id: u64,
+    company_id: Option<u64>,
+    name: String,
+    email: String,
+    is_admin: bool,
+    title: String,
+    phone: String,
+}
+
+#[derive(Deserialize)]
+struct SeedUnavailability {
+    id: u64,
+    unavailable_type: String,
+    unavailable_id: u64,
+    starts_at: Timestamp,
+    ends_at: Timestamp,
+    reason: String,
+    notes: String,
+}
+
+#[derive(Deserialize)]
+struct SeedReservation {
+    id: u64,
+    user_id: u64,
+    car_id: u64,
+    driver_id: Option<u64>,
+    starts_at: Timestamp,
+    ends_at: Timestamp,
+    status: String,
+    flight_number: Option<String>,
+    check_out_odometer: Option<i64>,
+    check_in_odometer: Option<i64>,
+}
+
+#[seeder(default, without_events)]
+pub async fn fleet() -> laravel::Result<()> {
+    let seed: FleetSeed = serde_json::from_str(FLEET_SEED)?;
+
+    for company in seed.companies {
+        create!(Company {
+            id: company.id,
+            name: company.name,
+            primary_contact: company.primary_contact,
+            phone: company.phone,
+            website: company.website,
+        })
+        .await?;
+    }
+
+    for location in seed.locations {
+        let opening_hours = Json(seed.opening_hours.clone());
+        create!(Location {
+            id: location.id,
+            company_id: location.company_id,
+            name: location.name,
+            address: location.address,
+            city: location.city,
+            timezone: location.timezone,
+            phone: location.phone,
+            opening_hours: opening_hours,
+        })
+        .await?;
+    }
+
+    for car in seed.cars {
+        create!(Car {
+            id: car.id,
+            location_id: car.location_id,
+            year: car.year,
+            make: car.make,
+            model: car.model,
+            vin: car.vin,
+            license_plate: car.license_plate,
+            color: car.color,
+            mileage: car.mileage,
+            fuel_type: car.fuel_type,
+            seats: car.seats,
+            status: car.status,
+        })
+        .await?;
+    }
+
+    for driver in seed.drivers {
+        let rating: Decimal = driver.rating.parse()?;
+        create!(Driver {
+            id: driver.id,
+            location_id: driver.location_id,
+            name: driver.name,
+            phone: driver.phone,
+            email: driver.email,
+            license_number: driver.license_number,
+            license_expiry: driver.license_expiry,
+            rating: rating,
+            status: driver.status,
+        })
+        .await?;
+    }
+
+    for user in seed.users {
+        create!(User {
+            id: user.id,
+            company_id: user.company_id,
+            name: user.name,
+            email: user.email,
+            email_verified_at: Some(seed.seed_now),
+            password: "password",
+            is_admin: user.is_admin,
+            title: user.title,
+            phone: user.phone,
+        })
+        .await?;
+    }
+
+    for unavailability in seed.unavailabilities {
+        seed_unavailability(unavailability).await?;
+    }
+
+    for reservation in seed.reservations {
+        seed_reservation(reservation).await?;
+    }
+    Ok(())
+}
+
+async fn seed_unavailability(row: SeedUnavailability) -> laravel::Result<()> {
+    if row.unavailable_type == "car" {
+        let car = Car::find_or_fail(row.unavailable_id).await?;
+        create!(Unavailability {
+            id: row.id,
+            unavailable: &car,
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+            reason: row.reason,
+            notes: row.notes,
+        })
+        .await?;
+        return Ok(());
+    }
+
+    let driver = Driver::find_or_fail(row.unavailable_id).await?;
+    create!(Unavailability {
+        id: row.id,
+        unavailable: &driver,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+        reason: row.reason,
+        notes: row.notes,
+    })
+    .await?;
+    Ok(())
+}
+
+async fn seed_reservation(row: SeedReservation) -> laravel::Result<()> {
+    validate_reservation(&ReservationInput {
+        user_id: row.user_id,
+        car_id: row.car_id,
+        driver_id: row.driver_id,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+    })
+    .await?;
+
+    let checked_out = row.status == "active" || row.status == "completed";
+    let checked_in = row.status == "completed";
+
+    create!(Reservation {
+        id: row.id,
+        user_id: row.user_id,
+        car_id: row.car_id,
+        driver_id: row.driver_id,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+        status: row.status,
+        flight_number: row.flight_number,
+        check_out_at: checked_out.then_some(row.starts_at),
+        check_out_odometer: row.check_out_odometer,
+        check_out_fuel: checked_out.then_some(100_i64),
+        check_in_at: checked_in.then_some(row.ends_at),
+        check_in_odometer: row.check_in_odometer,
+        check_in_fuel: checked_in.then_some(85_i64),
+    })
+    .await?;
+    Ok(())
+}

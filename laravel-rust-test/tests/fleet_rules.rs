@@ -1,0 +1,269 @@
+use laravel::db::Json;
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use laravel::validation::InvalidInput;
+
+use app::fleet::{self, ReservationInput};
+use app::models::{Car, Company, Driver, Location, OpeningHours, Reservation, Unavailability, User};
+
+struct Fixture {
+    company: Company,
+    location: Location,
+    car: Car,
+    driver: Driver,
+    executive: User,
+}
+
+async fn fleet_fixture() -> laravel::Result<Fixture> {
+    let company = Company::factory().create().await?;
+    let location = Location::factory().for_(Location::company, &company).create().await?;
+    let car = Car::factory().for_(Car::location, &location).create().await?;
+    let driver = Driver::factory().for_(Driver::location, &location).create().await?;
+    let executive = User::factory().for_(User::company, &company).create().await?;
+    Ok(Fixture {
+        company,
+        location,
+        car,
+        driver,
+        executive,
+    })
+}
+
+fn at(value: &str) -> Timestamp {
+    value.parse().expect("valid RFC 3339 timestamp")
+}
+
+async fn book(fixture: &Fixture, starts: &str, ends: &str, status: &str) -> laravel::Result<Reservation> {
+    create!(Reservation::factory() {
+        user: &fixture.executive,
+        car: &fixture.car,
+        starts_at: at(starts),
+        ends_at: at(ends),
+        status: status,
+    })
+    .await
+}
+
+fn assert_field_error<T: std::fmt::Debug>(result: laravel::Result<T>, field: &str) {
+    let error = result.expect_err("expected a validation error");
+    let invalid = error
+        .downcast_ref::<InvalidInput>()
+        .unwrap_or_else(|| panic!("expected a validation error on {field}, got {error:?}"));
+    assert!(
+        invalid.errors().contains_key(field),
+        "validation errors {:?} have nothing on {field}",
+        invalid.errors()
+    );
+}
+
+#[laravel::test]
+async fn overlap_blocks(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+
+    let available = fleet::car_available(
+        fixture.car.id,
+        at("2026-12-09T09:00:00Z"),
+        at("2026-12-11T09:00:00Z"),
+        0,
+    )
+    .await?;
+
+    assert!(
+        !available,
+        "car reported available during an overlapping pending reservation"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn back_to_back_is_available(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "active").await?;
+
+    let available = fleet::car_available(
+        fixture.car.id,
+        at("2026-12-10T09:00:00Z"),
+        at("2026-12-12T09:00:00Z"),
+        0,
+    )
+    .await?;
+
+    assert!(
+        available,
+        "a booking starting exactly when another ends was rejected; ranges must be half-open"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn cancelled_does_not_block(_app: Application) -> laravel::Result<()> {
+    for status in ["cancelled", "completed"] {
+        let fixture = fleet_fixture().await?;
+        book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", status).await?;
+
+        let available = fleet::car_available(
+            fixture.car.id,
+            at("2026-12-09T09:00:00Z"),
+            at("2026-12-11T09:00:00Z"),
+            0,
+        )
+        .await?;
+
+        assert!(available, "a {status} reservation blocked availability");
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn unavailability_blocks_car_and_driver(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    create!(Unavailability::factory() {
+        unavailable: &fixture.car,
+        starts_at: at("2026-12-08T00:00:00Z"),
+        ends_at: at("2026-12-15T00:00:00Z"),
+        reason: "maintenance",
+    })
+    .await?;
+    create!(Unavailability::factory() {
+        unavailable: &fixture.driver,
+        starts_at: at("2026-12-08T00:00:00Z"),
+        ends_at: at("2026-12-15T00:00:00Z"),
+        reason: "vacation",
+    })
+    .await?;
+    let (starts, ends) = (at("2026-12-09T09:00:00Z"), at("2026-12-10T09:00:00Z"));
+
+    assert!(
+        !fleet::car_available(fixture.car.id, starts, ends, 0).await?,
+        "car available during maintenance"
+    );
+    assert!(
+        !fleet::driver_available(fixture.driver.id, starts, ends, 0).await?,
+        "driver available during vacation"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn cross_company_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let other = User::factory().executive().create().await?;
+
+    let result = fleet::validate_reservation(&ReservationInput {
+        user_id: other.id,
+        car_id: fixture.car.id,
+        driver_id: None,
+        starts_at: at("2026-12-08T09:00:00Z"),
+        ends_at: at("2026-12-10T09:00:00Z"),
+    })
+    .await;
+
+    assert_field_error(result, "car_id");
+    Ok(())
+}
+
+#[laravel::test]
+async fn driver_other_location_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let elsewhere = Location::factory()
+        .for_(Location::company, &fixture.company)
+        .create()
+        .await?;
+    let driver = Driver::factory().for_(Driver::location, &elsewhere).create().await?;
+
+    let result = fleet::validate_reservation(&ReservationInput {
+        user_id: fixture.executive.id,
+        car_id: fixture.car.id,
+        driver_id: Some(driver.id),
+        starts_at: at("2026-12-08T09:00:00Z"),
+        ends_at: at("2026-12-10T09:00:00Z"),
+    })
+    .await;
+
+    assert_field_error(result, "driver_id");
+    Ok(())
+}
+
+#[laravel::test]
+async fn ends_before_starts_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+
+    let result = fleet::validate_reservation(&ReservationInput {
+        user_id: fixture.executive.id,
+        car_id: fixture.car.id,
+        driver_id: None,
+        starts_at: at("2026-12-10T09:00:00Z"),
+        ends_at: at("2026-12-10T09:00:00Z"),
+    })
+    .await;
+
+    assert_field_error(result, "ends_at");
+    Ok(())
+}
+
+#[laravel::test]
+async fn pickup_outside_opening_hours_rejected(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let business_hours: OpeningHours = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ]
+    .into_iter()
+    .map(|day| (day.to_string(), vec!["08:00-20:00".to_string()]))
+    .collect();
+    let mut location = fixture.location.clone();
+    update!(location {
+        timezone: "America/Chicago",
+        opening_hours: Json(business_hours),
+    })
+    .await?;
+
+    let after_hours_in_chicago = fleet::validate_reservation(&ReservationInput {
+        user_id: fixture.executive.id,
+        car_id: fixture.car.id,
+        driver_id: None,
+        starts_at: at("2026-12-09T04:00:00Z"),
+        ends_at: at("2026-12-11T15:00:00Z"),
+    })
+    .await;
+    assert_field_error(after_hours_in_chicago, "starts_at");
+
+    fleet::validate_reservation(&ReservationInput {
+        user_id: fixture.executive.id,
+        car_id: fixture.car.id,
+        driver_id: None,
+        starts_at: at("2026-12-08T16:00:00Z"),
+        ends_at: at("2026-12-11T15:00:00Z"),
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn check_in_updates_mileage(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+
+    fleet::check_out(booking.id, 12000, 100, "clean").await?;
+    fleet::check_in(booking.id, 12345, 80, "", "").await?;
+
+    assert_eq!(Car::find_or_fail(fixture.car.id).await?.mileage, 12345);
+    assert_eq!(Reservation::find_or_fail(booking.id).await?.status, "completed");
+    Ok(())
+}
+
+#[laravel::test]
+async fn illegal_transition(_app: Application) -> laravel::Result<()> {
+    let fixture = fleet_fixture().await?;
+    let booking = book(&fixture, "2026-12-08T09:00:00Z", "2026-12-10T09:00:00Z", "pending").await?;
+
+    assert_field_error(fleet::check_in(booking.id, 1, 1, "", "").await, "status");
+    Ok(())
+}
