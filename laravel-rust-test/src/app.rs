@@ -16,11 +16,19 @@ pub fn configure() -> ApplicationBuilder {
                 panel::PanelServiceProvider::new()
                     .replacing_inertia::<HandleInertiaRequests>()
                     .gate(|user: &User| user.is_admin)
-                    .user(|user: &User| serde_json::json!({ "name": user.name })),
+                    .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
+                    .share(|_request| {
+                        Box::pin(async {
+                            let mut shared = serde_json::Map::new();
+                            shared.insert("support_email".to_owned(), serde_json::json!("help@fleet.test"));
+                            Ok(shared)
+                        })
+                    }),
             );
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+            auth.discover("panel");
         })
         .with_routing(|routing, _| {
             routing

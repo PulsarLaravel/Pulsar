@@ -1,0 +1,44 @@
+# Installing Pulsar in a Laravel Rust app
+
+Pulsar serves the admin panel under `/admin` by default. It needs three things from your app: the provider, a
+`replacing_inertia` call, and the panel's page marks discovered by the app.
+
+## Register the provider
+
+In `src/app.rs`, add `PanelServiceProvider` with your user type:
+
+```rust
+use laravel::prelude::*;
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .with_providers(|providers| {
+            providers.add(
+                panel::PanelServiceProvider::new()
+                    .replacing_inertia::<HandleInertiaRequests>()
+                    .name("Fleet")
+                    .gate(|user: &User| user.is_admin)
+                    .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email })),
+            );
+        })
+        .with_auth(|auth, _| {
+            auth.session::<model::Users<User>>();
+            auth.discover("panel");
+        })
+}
+```
+
+- `replacing_inertia::<M>()` is required. It removes your app's Inertia middleware `M` from the panel's routes, so
+  the panel shares only its own props. Boot fails with a message naming `replacing_inertia` if you leave it out.
+- `auth.discover("panel")` lets Laravel find the panel's login page, so guests are redirected to `/admin/login`.
+  Without it, guests get a `401`.
+- `name` is the panel's display name, shared as `panel.name`. It defaults to `Admin`.
+- `gate` decides who may enter the panel. Guests go to the login page; signed-in users who fail the gate get a `403`.
+- `user` describes the signed-in user for the page props. It should return `id`, `name` and `email`.
+
+Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.
+
+## Remove the app's own login
+
+The panel brings its own login at `/admin/login`. Delete any `/login` and `/logout` routes, handlers and login pages
+your app had for the same purpose, or they will conflict with the panel's guest redirect.

@@ -1,20 +1,27 @@
 mod inertia;
+mod login;
 mod resource;
+mod share;
 
+use std::future::Future;
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::sync::Arc;
 
-use laravel::auth::{Authenticatable, Authenticate};
+use laravel::auth::{Authenticate, Authenticatable};
 use laravel::config::{Config, Env, Section};
-use laravel::container::Registrar;
+use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::{Next, Request, Response};
-use laravel::inertia::{Page, props};
+use laravel::inertia::{Page, render};
 use laravel::routing::RouteGroup;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-pub use inertia::{asset_version, render};
+pub use inertia::{PanelInertia, asset_version};
 pub use resource::{Field, Resource, read, update};
+pub use share::Share;
+
+use share::{Describe, Shared};
 
 pub const NAMESPACE: &str = "panel";
 
@@ -25,14 +32,16 @@ pub struct PanelConfig {
 }
 
 type Check<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
-type Describe<U> = Arc<dyn Fn(&U) -> Value + Send + Sync>;
 type Exclude = for<'a> fn(RouteGroup<'a>) -> RouteGroup<'a>;
 
 pub struct PanelServiceProvider<U> {
     path: Option<String>,
+    name: Option<String>,
     gate: Option<Check<U>>,
     describe: Option<Describe<U>>,
+    share: Option<Share>,
     exclude_app_inertia: Exclude,
+    replaced_inertia: bool,
     user: PhantomData<fn() -> U>,
 }
 
@@ -40,15 +49,23 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
     pub fn new() -> Self {
         Self {
             path: None,
+            name: None,
             gate: None,
             describe: None,
+            share: None,
             exclude_app_inertia: |group| group,
+            replaced_inertia: false,
             user: PhantomData,
         }
     }
 
     pub fn path(mut self, path: impl Into<String>) -> Self {
         self.path = Some(path.into());
+        self
+    }
+
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
         self
     }
 
@@ -62,8 +79,20 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
+    pub fn share<F>(mut self, share: F) -> Self
+    where
+        F: for<'a> Fn(&'a Request) -> Pin<Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>>
+            + Send
+            + Sync
+            + 'static,
+    {
+        self.share = Some(Arc::new(share));
+        self
+    }
+
     pub fn replacing_inertia<M: laravel::inertia::Middleware>(mut self) -> Self {
         self.exclude_app_inertia = |group| group.without_middleware::<M>();
+        self.replaced_inertia = true;
         self
     }
 }
@@ -83,6 +112,10 @@ pub fn normalize_path(path: &str) -> String {
     format!("/{trimmed}")
 }
 
+pub(crate) fn panel_path() -> String {
+    normalize_path(&laravel::config().section::<PanelConfig>().path)
+}
+
 impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     fn config(&self, config: &mut Config, env: &Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
@@ -93,10 +126,15 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
 
     fn register(&self, app: &mut Registrar) {
         let path = normalize_path(&app.config().section::<PanelConfig>().path);
+        let shared = Arc::new(Shared {
+            name: self.name.clone().unwrap_or_else(|| "Admin".to_owned()),
+            path: path.clone(),
+            describe: self.describe.clone(),
+            share: self.share.clone(),
+        });
         let exclude = self.exclude_app_inertia;
         let gate = Gate::<U> {
             allows: self.gate.clone(),
-            describe: self.describe.clone(),
         };
 
         app.routing().assets(NAMESPACE, laravel::embed!("dist"));
@@ -104,35 +142,49 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
-                .middleware(Authenticate)
-                .middleware(gate.clone())
-                .middleware(laravel::inertia::middleware(inertia::PanelInertia))
+                .middleware(laravel::inertia::middleware(PanelInertia::new(shared.clone())))
                 .group(|route| {
-                    route.get("/", hello);
+                    route.middleware(login::GuestOnly).group(|route| {
+                        route.get("/login", login::create);
+                    });
+                    route.post("/login", login::store::<U>);
+                    route.post("/logout", login::destroy::<U>);
+
+                    route
+                        .middleware(Authenticate)
+                        .middleware(gate.clone())
+                        .group(|route| {
+                            route.get("/", dashboard);
+                        });
                 });
         });
     }
-}
 
-#[derive(Clone)]
-struct PanelUser(Value);
+    async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        if self.replaced_inertia {
+            return Ok(());
+        }
+
+        Err(laravel::Error::msg(
+            "panel: call .replacing_inertia::<HandleInertiaRequests>() on PanelServiceProvider so panel routes skip the app's Inertia middleware",
+        ))
+    }
+}
 
 struct Gate<U> {
     allows: Option<Check<U>>,
-    describe: Option<Describe<U>>,
 }
 
 impl<U> Clone for Gate<U> {
     fn clone(&self) -> Self {
         Self {
             allows: self.allows.clone(),
-            describe: self.describe.clone(),
         }
     }
 }
 
 impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let user: Option<U> = request.user().await?;
         let Some(user) = user else {
             laravel::abort!(403);
@@ -140,26 +192,10 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
         let allowed = self.allows.as_ref().is_some_and(|allows| allows(&user));
         laravel::abort_unless(allowed, 403)?;
 
-        let described = self
-            .describe
-            .as_ref()
-            .map_or(Value::Null, |describe| describe(&user));
-        request.extensions_mut().insert(PanelUser(described));
-
         Ok(next.run(request).await)
     }
 }
 
-pub async fn hello(request: Request) -> Page {
-    let user = request
-        .extension::<PanelUser>()
-        .map_or(Value::Null, |panel_user| panel_user.0.clone());
-
-    render(
-        "Panel/Hello",
-        props! {
-            message => "Admin panel is alive",
-            user => user,
-        },
-    )
+pub async fn dashboard() -> Page {
+    render("Panel/Dashboard", ())
 }

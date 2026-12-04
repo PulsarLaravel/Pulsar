@@ -1,8 +1,12 @@
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
-use laravel::inertia::{self, IntoProps, Page, RootPage};
+use laravel::auth::Authenticatable;
+use laravel::inertia::{self, Props, RootPage};
+use laravel::prelude::Request;
 use laravel::view::Html;
 use sha2::{Digest, Sha256};
+
+use crate::share::Shared;
 
 const APP_JS: &[u8] = include_bytes!("../dist/app.js");
 const STYLE_CSS: &[u8] = include_bytes!("../dist/style.css");
@@ -26,18 +30,26 @@ pub fn asset_version() -> String {
     ASSET_VERSION.clone()
 }
 
-pub fn render(component: &str, props: impl IntoProps) -> Page {
-    inertia::render(component, props)
+pub struct PanelInertia<U> {
+    shared: Arc<Shared<U>>,
 }
 
-pub struct PanelInertia;
+impl<U> PanelInertia<U> {
+    pub fn new(shared: Arc<Shared<U>>) -> Self {
+        Self { shared }
+    }
+}
 
-impl inertia::Middleware for PanelInertia {
+impl<U: Authenticatable> inertia::Middleware for PanelInertia<U> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         page.view("panel::app").render()
     }
 
     fn version(&self) -> Option<String> {
         Some(asset_version())
+    }
+
+    async fn share(&self, request: &Request) -> laravel::Result<Props> {
+        self.shared.props(request).await
     }
 }
