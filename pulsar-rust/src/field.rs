@@ -1,0 +1,250 @@
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use laravel::db::{IntoExpr, Values};
+use laravel::model::{Column, Model};
+use laravel::time::{Dates, Timestamp};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+pub struct SelectOption {
+    pub value: Value,
+    pub label: String,
+}
+
+pub type Lookup<U> = for<'a> fn(&'a U) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + 'a>>;
+
+type Reader<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
+type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, String> + Send + Sync>;
+
+pub struct Field<M, U> {
+    pub attribute: &'static str,
+    label: &'static str,
+    component: &'static str,
+    required: bool,
+    min: Option<i64>,
+    max: Option<i64>,
+    suffix: Option<&'static str>,
+    grouped: bool,
+    unique: bool,
+    searchable: bool,
+    hide_index: bool,
+    hide_detail: bool,
+    hide_form: bool,
+    lookup: Option<Lookup<U>>,
+    read: Reader<M>,
+    write: Writer,
+}
+
+impl<M: Model, U> Field<M, U> {
+    pub fn text(label: &'static str, column: Column<M, String>) -> Self {
+        Self::bind(label, "text", column)
+    }
+
+    pub fn number(label: &'static str, column: Column<M, i64>) -> Self {
+        Self::bind(label, "number", column)
+    }
+
+    pub fn select<T>(label: &'static str, column: Column<M, T>, lookup: Lookup<U>) -> Self
+    where
+        T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
+        Column<M, T>: Copy + Send + Sync + 'static,
+    {
+        let mut field = Self::bind(label, "select", column);
+        field.lookup = Some(lookup);
+
+        field
+    }
+
+    pub fn datetime(label: &'static str, column: Column<M, Timestamp>) -> Self
+    where
+        Column<M, Timestamp>: Copy + Send + Sync + 'static,
+    {
+        let mut field = Self::bind(label, "datetime", column);
+        field.hide_form = true;
+        field.read = Arc::new(move |model: &M| {
+            let timestamp: Timestamp = *column.get(model);
+
+            json!(timestamp.format("%Y-%m-%dT%H:%M:%SZ"))
+        });
+
+        field
+    }
+
+    fn bind<T>(label: &'static str, component: &'static str, column: Column<M, T>) -> Self
+    where
+        T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
+        Column<M, T>: Copy + Send + Sync + 'static,
+    {
+        let attribute = column.name();
+
+        Self {
+            attribute,
+            label,
+            component,
+            required: false,
+            min: None,
+            max: None,
+            suffix: None,
+            grouped: false,
+            unique: false,
+            searchable: false,
+            hide_index: false,
+            hide_detail: false,
+            hide_form: false,
+            lookup: None,
+            read: Arc::new(move |model: &M| serde_json::to_value(column.get(model)).unwrap_or(Value::Null)),
+            write: Arc::new(move |values: Values, value: Value| {
+                let typed: T = serde_json::from_value(value)
+                    .map_err(|_| format!("The {} field must be {component}.", label.to_lowercase()))?;
+
+                Ok(values.set(attribute, typed))
+            }),
+        }
+    }
+
+    pub fn required(mut self) -> Self {
+        self.required = true;
+
+        self
+    }
+
+    pub fn min(mut self, min: i64) -> Self {
+        self.min = Some(min);
+
+        self
+    }
+
+    pub fn max(mut self, max: i64) -> Self {
+        self.max = Some(max);
+
+        self
+    }
+
+    pub fn suffix(mut self, suffix: &'static str) -> Self {
+        self.suffix = Some(suffix);
+
+        self
+    }
+
+    pub fn grouped(mut self) -> Self {
+        self.grouped = true;
+
+        self
+    }
+
+    pub fn unique(mut self) -> Self {
+        self.unique = true;
+
+        self
+    }
+
+    pub fn searchable(mut self) -> Self {
+        self.searchable = true;
+
+        self
+    }
+
+    pub fn hide_from_index(mut self) -> Self {
+        self.hide_index = true;
+
+        self
+    }
+
+    pub fn hide_from_detail(mut self) -> Self {
+        self.hide_detail = true;
+
+        self
+    }
+
+    pub fn hide_from_form(mut self) -> Self {
+        self.hide_form = true;
+
+        self
+    }
+
+    pub fn is_searchable(&self) -> bool {
+        self.searchable
+    }
+
+    pub fn is_editable(&self) -> bool {
+        !self.hide_form && self.component != "datetime"
+    }
+
+    pub fn shows_on(&self, view: View) -> bool {
+        match view {
+            View::Index => !self.hide_index,
+            View::Detail => !self.hide_detail,
+            View::Form => !self.hide_form,
+        }
+    }
+
+    pub fn value(&self, model: &M) -> Value {
+        (self.read)(model)
+    }
+
+    pub fn write(&self, values: Values, value: Value) -> Result<Values, String> {
+        (self.write)(values, value)
+    }
+
+    pub async fn descriptor(&self, user: &U) -> laravel::Result<Value> {
+        let mut descriptor = json!({
+            "attribute": self.attribute,
+            "label": self.label,
+            "component": self.component,
+            "required": self.required,
+            "visibility": {
+                "index": !self.hide_index,
+                "detail": !self.hide_detail,
+                "form": !self.hide_form,
+            },
+        });
+        let object = descriptor.as_object_mut().expect("the descriptor is an object");
+
+        if let Some(min) = self.min {
+            object.insert("min".into(), json!(min));
+        }
+        if let Some(max) = self.max {
+            object.insert("max".into(), json!(max));
+        }
+        if let Some(suffix) = self.suffix {
+            object.insert("suffix".into(), json!(suffix));
+        }
+        if self.grouped {
+            object.insert("grouped".into(), json!(true));
+        }
+        if let Some(lookup) = self.lookup {
+            let options = lookup(user).await?;
+            let options: Vec<Value> = options
+                .into_iter()
+                .map(|option| json!({ "value": option.value, "label": option.label }))
+                .collect();
+            object.insert("options".into(), Value::Array(options));
+        }
+
+        Ok(descriptor)
+    }
+
+}
+
+#[derive(Clone, Copy)]
+pub enum View {
+    Index,
+    Detail,
+    Form,
+}
+
+pub fn searchable_condition<M: Model, U>(fields: &[Field<M, U>], term: &str) -> Option<laravel::db::Condition> {
+    let mut condition: Option<laravel::db::Condition> = None;
+    for field in fields.iter().filter(|field| field.is_searchable()) {
+        let next = laravel::db::col(field.attribute).contains(term);
+        condition = Some(match condition {
+            Some(previous) => previous | next,
+            None => next,
+        });
+    }
+
+    condition
+}

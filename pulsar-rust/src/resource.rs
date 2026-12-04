@@ -1,97 +1,273 @@
 use std::future::Future;
+use std::marker::PhantomData;
+use std::pin::Pin;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
-use laravel::db::{Builder, IntoExpr, Values};
-use laravel::model::{Column, ComparableTo, Model};
+use laravel::auth::{Access, Authenticatable};
+use laravel::db::{Builder, Values};
+use laravel::model::{ComparableTo, Model};
 use laravel::validation::InvalidInput;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-type Reader<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
-type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, String> + Send + Sync>;
+use crate::field::{Field, View, searchable_condition};
 
-pub struct Field<M> {
-    pub attribute: &'static str,
-    pub label: &'static str,
-    pub kind: &'static str,
-    read: Reader<M>,
-    write: Writer,
-}
+pub const PAGE_SIZE: u64 = 25;
 
-impl<M: Model> Field<M> {
-    pub fn text(label: &'static str, column: Column<M, String>) -> Self {
-        Self::bind(label, "text", column)
-    }
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-    pub fn number(label: &'static str, column: Column<M, i64>) -> Self {
-        Self::bind(label, "number", column)
-    }
-
-    fn bind<T>(label: &'static str, kind: &'static str, column: Column<M, T>) -> Self
-    where
-        T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
-        Column<M, T>: Copy + Send + Sync + 'static,
-    {
-        let attribute = column.name();
-        Self {
-            attribute,
-            label,
-            kind,
-            read: Arc::new(move |model: &M| {
-                serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
-            }),
-            write: Arc::new(move |values: Values, value: Value| {
-                let typed: T = serde_json::from_value(value)
-                    .map_err(|_| format!("The {label} field must be {kind}."))?;
-                Ok(values.set(attribute, typed))
-            }),
-        }
-    }
-}
-
-pub trait Resource {
+pub trait Resource: Send + Sync + 'static {
     type Model: Model;
     type User: Authenticatable;
 
-    fn name() -> &'static str;
+    const KEY: &'static str;
+    const LABEL: &'static str;
+    const NAME: &'static str;
 
-    fn fields() -> Vec<Field<Self::Model>>;
+    fn fields() -> Vec<Field<Self::Model, Self::User>>;
 
     fn query() -> Builder<Self::Model>;
 
-    fn authorize_view(
-        user: &Self::User,
-        model: &Self::Model,
-    ) -> impl Future<Output = laravel::Result<()>> + Send;
+    fn record_id(record: &Self::Model) -> u64;
 
-    fn authorize_update(
-        user: &Self::User,
-        model: &Self::Model,
-    ) -> impl Future<Output = laravel::Result<()>> + Send;
+    fn scope(
+        _user: &Self::User,
+        query: Builder<Self::Model>,
+    ) -> impl Future<Output = laravel::Result<Builder<Self::Model>>> + Send {
+        async move { Ok(query) }
+    }
+
+    fn view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    fn create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    fn view(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    fn update(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    fn delete(user: &Self::User, model: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
 }
 
-pub async fn read<R: Resource>(as_user: &R::User, id: u64) -> laravel::Result<Value>
+pub trait ErasedResource<U>: Send + Sync {
+    fn key(&self) -> &'static str;
+
+    fn label(&self) -> &'static str;
+
+    fn validate(&self) -> Result<(), String>;
+
+    fn navigable<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<bool>>;
+
+    fn index<'a>(&'a self, user: &'a U, search: &'a str, page: u64) -> BoxFuture<'a, laravel::Result<Value>>;
+
+    fn show<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<Value>>;
+}
+
+pub struct Erased<R>(PhantomData<fn() -> R>);
+
+impl<R: Resource> Default for Erased<R> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<R: Resource> ErasedResource<R::User> for Erased<R>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
-    let model = R::query().find_or_fail(id).await?;
-    R::authorize_view(as_user, &model).await?;
+    fn key(&self) -> &'static str {
+        R::KEY
+    }
 
-    let read: Map<String, Value> = R::fields()
+    fn label(&self) -> &'static str {
+        R::LABEL
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if valid_key(R::KEY) {
+            return Ok(());
+        }
+
+        Err(format!(
+            "panel: resource key {:?} must start with a lowercase letter and use only lowercase letters, digits and dashes",
+            R::KEY
+        ))
+    }
+
+    fn navigable<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<bool>> {
+        Box::pin(async move { Ok(R::view_any(user).await?.allowed()) })
+    }
+
+    fn index<'a>(&'a self, user: &'a R::User, search: &'a str, page: u64) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(index_page::<R>(user, search, page))
+    }
+
+    fn show<'a>(&'a self, user: &'a R::User, id: u64) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(show_record::<R>(user, id))
+    }
+}
+
+#[derive(Clone)]
+pub struct Registry<U> {
+    resources: Arc<Vec<Arc<dyn ErasedResource<U>>>>,
+}
+
+impl<U> Registry<U> {
+    pub fn new(resources: Vec<Arc<dyn ErasedResource<U>>>) -> Self {
+        Self {
+            resources: Arc::new(resources),
+        }
+    }
+
+    pub fn find(&self, key: &str) -> Option<Arc<dyn ErasedResource<U>>> {
+        self.resources.iter().find(|resource| resource.key() == key).cloned()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
+        self.resources.iter()
+    }
+}
+
+pub fn valid_key(key: &str) -> bool {
+    let mut characters = key.chars();
+    let starts_well = characters.next().is_some_and(|first| first.is_ascii_lowercase());
+
+    starts_well
+        && characters.all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+}
+
+async fn index_page<R: Resource>(user: &R::User, search: &str, page: u64) -> laravel::Result<Value> {
+    R::view_any(user).await?.authorize()?;
+
+    let fields = R::fields();
+    let mut query = R::scope(user, R::query()).await?;
+    if let Some(condition) = searchable_condition(&fields, search) {
+        query = query.filter(condition);
+    }
+
+    let total = query.clone().count().await?;
+    let records = query
+        .order_by(<R::Model as Model>::META.key.desc())
+        .limit(PAGE_SIZE)
+        .offset((page - 1) * PAGE_SIZE)
+        .get()
+        .await?;
+
+    let mut rows = Vec::with_capacity(records.len());
+    for record in &records {
+        rows.push(index_row::<R>(user, &fields, record).await?);
+    }
+
+    Ok(json!({
+        "resource": describe_resource::<R>(user).await?,
+        "fields": describe_fields(user, &fields, View::Index).await?,
+        "rows": rows,
+        "pagination": {
+            "page": page,
+            "per_page": PAGE_SIZE,
+            "total": total,
+            "last_page": total.div_ceil(PAGE_SIZE).max(1),
+        },
+        "search": search,
+    }))
+}
+
+async fn index_row<R: Resource>(
+    user: &R::User,
+    fields: &[Field<R::Model, R::User>],
+    record: &R::Model,
+) -> laravel::Result<Value> {
+    let view = R::view(user, record).await?.allowed();
+    let update = R::update(user, record).await?.allowed();
+    let delete = R::delete(user, record).await?.allowed();
+
+    Ok(json!({
+        "id": R::record_id(record),
+        "values": values_of(fields, record, View::Index),
+        "can": { "view": view, "update": update, "delete": delete },
+    }))
+}
+
+async fn show_record<R: Resource>(user: &R::User, id: u64) -> laravel::Result<Value>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let record = find_scoped::<R>(user, id).await?;
+    R::view(user, &record).await?.authorize()?;
+
+    let fields = R::fields();
+    let update = R::update(user, &record).await?.allowed();
+    let delete = R::delete(user, &record).await?.allowed();
+
+    Ok(json!({
+        "resource": describe_resource::<R>(user).await?,
+        "fields": describe_fields(user, &fields, View::Detail).await?,
+        "record": {
+            "id": R::record_id(&record),
+            "values": values_of(&fields, &record, View::Detail),
+            "can": { "update": update, "delete": delete },
+        },
+    }))
+}
+
+async fn find_scoped<R: Resource>(user: &R::User, id: u64) -> laravel::Result<R::Model>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    R::scope(user, R::query())
+        .await?
+        .filter(<R::Model as Model>::META.key.eq(id))
+        .first_or_fail()
+        .await
+}
+
+async fn describe_resource<R: Resource>(user: &R::User) -> laravel::Result<Value> {
+    let can_create = R::create(user).await?.allowed();
+
+    Ok(json!({
+        "key": R::KEY,
+        "label": R::LABEL,
+        "singular_label": R::NAME,
+        "can_create": can_create,
+    }))
+}
+
+async fn describe_fields<U>(
+    user: &U,
+    fields: &[Field<impl Model, U>],
+    view: View,
+) -> laravel::Result<Vec<Value>> {
+    let mut descriptors = Vec::new();
+    for field in fields.iter().filter(|field| field.shows_on(view)) {
+        descriptors.push(field.descriptor(user).await?);
+    }
+
+    Ok(descriptors)
+}
+
+fn values_of<M: Model, U>(fields: &[Field<M, U>], record: &M, view: View) -> Map<String, Value> {
+    fields
         .iter()
-        .map(|field| (field.attribute.to_owned(), (field.read)(&model)))
+        .filter(|field| field.shows_on(view))
+        .map(|field| (field.attribute.to_owned(), field.value(record)))
+        .collect()
+}
+
+pub async fn read<R: Resource>(user: &R::User, id: u64) -> laravel::Result<Value>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let record = find_scoped::<R>(user, id).await?;
+    R::view(user, &record).await?.authorize()?;
+
+    let fields = R::fields();
+    let read: Map<String, Value> = fields
+        .iter()
+        .map(|field| (field.attribute.to_owned(), field.value(&record)))
         .collect();
 
     Ok(Value::Object(read))
 }
 
-pub async fn update<R: Resource>(
-    as_user: &R::User,
-    id: u64,
-    values: Map<String, Value>,
-) -> laravel::Result<()>
+pub async fn update<R: Resource>(user: &R::User, id: u64, values: Map<String, Value>) -> laravel::Result<()>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -100,14 +276,17 @@ where
     let mut assignments = Values::new();
 
     for (attribute, value) in values {
-        let Some(field) = fields.iter().find(|field| field.attribute == attribute) else {
+        let Some(field) = fields
+            .iter()
+            .find(|field| field.attribute == attribute && field.is_editable())
+        else {
             errors.add(
                 attribute.clone(),
-                format!("{} has no editable field \"{attribute}\".", R::name()),
+                format!("{} has no editable field \"{attribute}\".", R::NAME),
             );
             continue;
         };
-        match (field.write)(assignments.clone(), value) {
+        match field.write(assignments.clone(), value) {
             Ok(next) => assignments = next,
             Err(message) => {
                 errors.add(attribute, message);
@@ -118,8 +297,8 @@ where
         return Err(errors.into());
     }
 
-    let model = R::query().find_or_fail(id).await?;
-    R::authorize_update(as_user, &model).await?;
+    let record = find_scoped::<R>(user, id).await?;
+    R::update(user, &record).await?.authorize()?;
 
     R::query()
         .filter(<R::Model as Model>::META.key.eq(id))

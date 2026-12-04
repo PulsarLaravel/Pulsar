@@ -7,6 +7,8 @@ use laravel::inertia::Props;
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
+use crate::resource::Registry;
+
 pub type Share = Arc<
     dyn for<'a> Fn(&'a Request) -> Pin<Box<dyn Future<Output = laravel::Result<Map<String, Value>>> + Send + 'a>>
         + Send
@@ -20,13 +22,15 @@ pub struct Shared<U> {
     pub path: String,
     pub describe: Option<Describe<U>>,
     pub share: Option<Share>,
+    pub resources: Registry<U>,
 }
 
 impl<U: Authenticatable> Shared<U> {
     pub async fn props(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<U> = request.user().await?;
-        let user = match (user, &self.describe) {
-            (Some(user), Some(describe)) => describe(&user),
+        let navigation = self.navigation(user.as_ref()).await?;
+        let user = match (&user, &self.describe) {
+            (Some(user), Some(describe)) => describe(user),
             _ => Value::Null,
         };
 
@@ -41,8 +45,29 @@ impl<U: Authenticatable> Shared<U> {
         }
         props.insert("panel", json!({ "name": self.name, "path": self.path }));
         props.insert("auth", json!({ "user": user }));
-        props.insert("navigation", json!([]));
+        props.insert("navigation", Value::Array(navigation));
 
         Ok(props)
+    }
+
+    async fn navigation(&self, user: Option<&U>) -> laravel::Result<Vec<Value>> {
+        let Some(user) = user else {
+            return Ok(Vec::new());
+        };
+
+        let mut items = Vec::new();
+        for resource in self.resources.iter() {
+            if !resource.navigable(user).await? {
+                continue;
+            }
+            let key = resource.key();
+            items.push(json!({
+                "key": key,
+                "label": resource.label(),
+                "href": format!("{}/resources/{key}", self.path),
+            }));
+        }
+
+        Ok(items)
     }
 }

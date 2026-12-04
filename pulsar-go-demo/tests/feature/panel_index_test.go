@@ -64,7 +64,7 @@ func validatePageProps(t *testing.T, schema string, props map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("node", "testdata/validate.cjs", "../../..", schema)
+	cmd := exec.Command("node", "../../../scripts/validate-protocol.cjs", "../../..", schema)
 	cmd.Stdin = strings.NewReader(string(body))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

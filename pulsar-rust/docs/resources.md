@@ -1,0 +1,100 @@
+# Resources
+
+A resource is one admin screen for one model: its list, its detail page, and eventually its create and edit forms.
+You describe a resource by implementing `panel::Resource`, and Pulsar builds every page from that description.
+
+The worked example is the fleet demo's Cars resource, in `src/admin/cars.rs`.
+
+## Declaring a resource
+
+This outline shows the parts of a resource. The full version is in `src/admin/cars.rs` of the demo app.
+
+```rust
+impl Resource for CarsResource {
+    type Model = Car;
+    type User = User;
+
+    const KEY: &'static str = "cars";
+    const LABEL: &'static str = "Cars";
+    const NAME: &'static str = "Car";
+
+    fn fields() -> Vec<Field<Car, User>> {
+        vec![
+            Field::number("Year", Car::year).required().min(1990).max(2100),
+            Field::text("VIN", Car::vin).required().max(17).unique().searchable().hide_from_index(),
+            Field::select("Location", Car::location_id, location_options).required(),
+            Field::number("Mileage", Car::mileage).required().min(0).suffix("mi").grouped(),
+            Field::text("Status", Car::status).hide_from_form(),
+            Field::datetime("Updated", Car::updated_at),
+        ]
+    }
+
+    fn query() -> Builder<Car> {
+        Car::query()
+    }
+
+    fn record_id(car: &Car) -> u64 {
+        car.id
+    }
+
+    async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
+        // narrow `query` to the records this user may see
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        // whether the list and navigation show this resource
+    }
+
+    // create, view, update and delete each take the user (and the car) and return Access
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `KEY` | The URL segment, so `KEY = "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
+| `LABEL` | The name in the navigation. |
+| `NAME` | The singular name used in error messages, such as `Car has no editable field "status".` |
+| `fields()` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
+| `view_any`, `create`, `view`, `update`, `delete` | Who may see the list, add a record, and open, change or delete one. |
+| `scope` | Limits which records a user can reach at all. |
+
+Register resources on the provider in `src/app.rs`:
+
+```rust
+panel::PanelServiceProvider::new()
+    .replacing_inertia::<HandleInertiaRequests>()
+    .resource::<CarsResource>()
+```
+
+Pulsar checks each resource at boot. A key with uppercase letters or spaces, or two resources with the same key,
+stop the app with an error that names the problem.
+
+## Fields
+
+| Constructor | Component | Notes |
+| --- | --- | --- |
+| `Field::text(label, column)` | text | `max` limits the length. |
+| `Field::number(label, column)` | number | `min` and `max` limit the value. |
+| `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. |
+| `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
+
+Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
+`hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a
+crafted request.
+
+## The list page
+
+The list at `/admin/resources/{key}` shows 25 records per page, newest first (by `id`). The search box matches any
+searchable field as a substring, and `%` and `_` match themselves. A bad page number (`0`, `-3`, `abc`) shows page 1,
+and a page past the end shows an empty list with that page number.
+
+Records the user's `view_any` or `scope` doesn't allow never appear, and the total counts only what the user can see.
+
+The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags come from the
+same policies the server enforces. A record outside the scope returns `404`, the same as a missing one.
+
+## Reading and writing through code
+
+`panel::read::<R>(user, id)` and `panel::update::<R>(user, id, values)` use the same fields, scope and policies as
+the panel, so custom code can't do what the panel refuses. Undeclared attributes, and fields hidden from the form,
+are rejected with a field error.

@@ -1,3 +1,3 @@
-mod car_resource;
+mod cars;
 
-pub use car_resource::{CarIdentity, CarResource};
+pub use cars::CarsResource;

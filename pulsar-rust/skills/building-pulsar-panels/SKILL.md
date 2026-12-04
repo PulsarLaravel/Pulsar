@@ -21,8 +21,9 @@ task:
 
 | Topic | Guide |
 | --- | --- |
-| Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia`, `auth.discover` | `installation.md` |
+| Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia` | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
+| Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -33,6 +34,12 @@ the installed version.
 - Keep the app's own `/login` and `/logout` routes removed once the panel signs admins in. Two login pages will
   compete.
 - Keep `replacing_inertia::<HandleInertiaRequests>()` on the provider, or the panel won't boot.
+- Declare every field explicitly with its constructor (`Field::text`, `Field::number`, `Field::select`,
+  `Field::datetime`). Nothing is readable or writable through the panel unless it is declared.
+- Every resource implements `view_any`, `view`, `update`, `delete` and `create`. `view_any` controls navigation and
+  the list, and the others control a record or the create form.
+- Tenant limits go in the resource's `scope`, so every query carries them. Don't filter in handlers.
+- Never bypass the panel's checks from custom code. Use `panel::read` and `panel::update`, which run the same policies.
 - The `gate` decides who may enter the panel. Don't add a second admin check in a handler to override it.
 - The `share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that

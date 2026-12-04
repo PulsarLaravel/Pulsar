@@ -1,5 +1,7 @@
+mod field;
 mod inertia;
 mod login;
+mod pages;
 mod resource;
 pub mod skills;
 mod share;
@@ -18,8 +20,9 @@ use laravel::inertia::{Page, render};
 use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
+pub use field::{Field, SelectOption, View};
 pub use inertia::{PanelInertia, asset_version};
-pub use resource::{Field, Resource, read, update};
+pub use resource::{ErasedResource, Erased, Registry, Resource, read, update};
 pub use share::Share;
 
 use share::{Describe, Shared};
@@ -41,6 +44,7 @@ pub struct PanelServiceProvider<U> {
     gate: Option<Check<U>>,
     describe: Option<Describe<U>>,
     share: Option<Share>,
+    resources: Vec<Arc<dyn ErasedResource<U>>>,
     exclude_app_inertia: Exclude,
     replaced_inertia: bool,
     user: PhantomData<fn() -> U>,
@@ -54,6 +58,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             gate: None,
             describe: None,
             share: None,
+            resources: Vec::new(),
             exclude_app_inertia: |group| group,
             replaced_inertia: false,
             user: PhantomData,
@@ -88,6 +93,14 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             + 'static,
     {
         self.share = Some(Arc::new(share));
+        self
+    }
+
+    pub fn resource<R: Resource<User = U>>(mut self) -> Self
+    where
+        u64: laravel::model::ComparableTo<<R::Model as laravel::model::Model>::Key>,
+    {
+        self.resources.push(Arc::new(Erased::<R>::default()));
         self
     }
 
@@ -127,11 +140,13 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
 
     fn register(&self, app: &mut Registrar) {
         let path = normalize_path(&app.config().section::<PanelConfig>().path);
+        let registry = Registry::new(self.resources.clone());
         let shared = Arc::new(Shared {
             name: self.name.clone().unwrap_or_else(|| "Admin".to_owned()),
             path: path.clone(),
             describe: self.describe.clone(),
             share: self.share.clone(),
+            resources: registry.clone(),
         });
         let exclude = self.exclude_app_inertia;
         let gate = Gate::<U> {
@@ -142,6 +157,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.views()
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.discover(env!("CARGO_CRATE_NAME"));
+        app.instance(registry);
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
                 .middleware(laravel::inertia::middleware(PanelInertia::new(shared.clone())))
@@ -157,19 +173,33 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                         .middleware(gate.clone())
                         .group(|route| {
                             route.get("/", dashboard);
+                            route.get("/resources/{key}", pages::index::<U>);
+                            route.get("/resources/{key}/{id}", pages::show::<U>);
                         });
                 });
         });
     }
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
-        if self.replaced_inertia {
-            return Ok(());
+        if !self.replaced_inertia {
+            return Err(laravel::Error::msg(
+                "panel: call .replacing_inertia::<HandleInertiaRequests>() on PanelServiceProvider so panel routes skip the app's Inertia middleware",
+            ));
         }
 
-        Err(laravel::Error::msg(
-            "panel: call .replacing_inertia::<HandleInertiaRequests>() on PanelServiceProvider so panel routes skip the app's Inertia middleware",
-        ))
+        let mut keys = Vec::new();
+        for resource in &self.resources {
+            resource.validate().map_err(laravel::Error::msg)?;
+            if keys.contains(&resource.key()) {
+                return Err(laravel::Error::msg(format!(
+                    "panel: two resources use the key {:?}",
+                    resource.key()
+                )));
+            }
+            keys.push(resource.key());
+        }
+
+        Ok(())
     }
 }
 
