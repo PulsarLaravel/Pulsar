@@ -197,6 +197,12 @@ The contract is a versioned JSON description of everything that crosses between 
 It is written as JSON Schema. The TypeScript types for `pulsar-ui` are generated from it. Go and Rust each have
 golden-file tests against it.
 
+- **Timestamps (user decision, 2026-12-04).** Every timestamp is RFC 3339 in UTC with a `Z` suffix, to the second
+  (`2026-12-07T09:00:00Z`). Dates without a time are `YYYY-MM-DD`. Backends format these themselves and never pass a
+  database string through.
+- **Conformance compares parsed JSON values**, never raw bytes, because the frameworks escape differently (for
+  example, Rust writes `\/`).
+
 ### `pulsar-ui`
 
 - A standalone Vite + React + TypeScript + shadcn/ui + `@inertiajs/react` app. It is a fixed set of generic pages
@@ -210,7 +216,9 @@ golden-file tests against it.
 
 - **Registration.**
   - Go: `panel.New(panel.Options{...})` goes in `Packages`.
-  - Rust: `panel::PanelServiceProvider::new(...)` goes in `with_providers`.
+  - Rust: `panel::PanelServiceProvider::new(...)` goes in `with_providers`. It must also be told the app's Inertia
+    middleware, `.replacing_inertia::<HandleInertiaRequests>()`, so the panel's routes can drop it. The provider
+    fails at boot with a message naming that call when it's missing (user decision, 2026-12-04).
   - The options take the resources, dashboards, tools, the access gate and the AI provider.
 - **Routes.** Mounted under a configurable prefix (default `/admin`, set via the package options or `ADMIN_PATH`; user decision) in the web group, behind the app's session
   auth. A **gate** supplied by the app decides who can enter Pulsar. The demo uses `user.is_admin`.
@@ -224,6 +232,17 @@ golden-file tests against it.
   - A signed-in user who fails the gate gets a 403. They are not sent back to the login page.
 - **Inertia.** Pulsar renders its own pages. The packages' Inertia setup must point component resolution and the
   root view at Pulsar's bundle, not the app's. See the risks section.
+- **Shared props (user decision, 2026-12-04).** Panel pages don't receive the app's Inertia shared props. Pulsar
+  shares its own on every page:
+  - the signed-in user
+  - their abilities
+  - navigation
+  - panel config (path, name)
+  - flash
+  - validation errors
+
+  Apps add to these through a Pulsar hook (Go: an option; Rust: a provider method), not through their own Inertia
+  middleware.
 - **Resources.**
   - Go: `panel.Resource[models.Car]`. Fields reference columns by name, and the column names are **validated at
     startup** against the model's `db` tags via reflection, so typos fail at boot.
