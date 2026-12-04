@@ -135,5 +135,83 @@
       "rust"
     ],
     "schema": "resource-form"
+  },
+  {
+    "name": "car-store-valid",
+    "method": "POST",
+    "path": "/admin/resources/cars",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "year": 2024,
+      "make": "Volvo",
+      "model": "XC90",
+      "vin": "VOLVO000000000001",
+      "license_plate": "NEW-0001",
+      "location_id": 1,
+      "color": "Blue",
+      "mileage": 120,
+      "fuel_type": "hybrid",
+      "seats": 7
+    },
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-store-duplicate-vin",
+    "method": "POST",
+    "path": "/admin/resources/cars",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "year": 2024,
+      "make": "Volvo",
+      "model": "XC90",
+      "vin": "WDDUG8FB1LA000001",
+      "license_plate": "NEW-0002",
+      "location_id": 1,
+      "color": "Blue",
+      "mileage": 120,
+      "fuel_type": "hybrid",
+      "seats": 7
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-update-valid",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "vin": "WDDUG8FB1LA000001",
+      "license_plate": "FLT-0001",
+      "mileage": 9000
+    },
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-delete-refused",
+    "method": "DELETE",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "headers": {
+      "accept": "application/json"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

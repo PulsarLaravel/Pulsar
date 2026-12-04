@@ -27,6 +27,7 @@ type conformanceScenario struct {
 	Form      map[string]string `json:"form"`
 	JSON      any               `json:"json"`
 	Referer   string            `json:"referer"`
+	Headers   map[string]string `json:"headers"`
 	Follow    bool              `json:"follow"`
 	Languages []string          `json:"languages"`
 }
@@ -73,13 +74,19 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 	if scenario.Referer != "" {
 		client = client.From(scenario.Referer)
 	}
+	if scenario.Inertia {
+		client = withInertia(client)
+	}
+	for name, value := range scenario.Headers {
+		client = client.WithHeader(name, value)
+	}
 
 	response := sendConformanceRequest(client, scenario)
 	capture := conformanceCapture{Status: response.Status, Location: normalizeLocation(response.Header.Get("Location"))}
 	if scenario.Follow && capture.Location != nil {
 		response = withInertia(client).Get(*capture.Location)
 	}
-	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia {
+	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia || scenario.Follow {
 		capture.Component, capture.Props = readConformancePage(response.Body)
 	}
 
@@ -102,10 +109,6 @@ func sendConformanceRequest(client *laraveltest.Client, scenario conformanceScen
 		}
 
 		return client.Post(scenario.Path, formValues(scenario.Form))
-	}
-
-	if scenario.Inertia {
-		return withInertia(client).Get(scenario.Path)
 	}
 
 	return client.Get(scenario.Path)
@@ -149,6 +152,9 @@ func readConformancePage(body string) (*string, map[string]any) {
 		props = map[string]any{}
 		if errors, ok := payload["errors"]; ok {
 			props["errors"] = errors
+		}
+		if message, ok := payload["message"]; ok {
+			props["message"] = message
 		}
 	}
 	if _, ok := props["errors"]; !ok {

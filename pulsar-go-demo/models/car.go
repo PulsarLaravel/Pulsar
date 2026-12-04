@@ -10,12 +10,12 @@ type Car struct {
 	Model        string    `json:"model"`
 	VIN          string    `json:"vin" db:"vin"`
 	LicensePlate string    `json:"license_plate"`
-	Color        string    `json:"color"`
-	Mileage      int64     `json:"mileage"`
+	Color        string    `json:"color" db:",default"`
+	Mileage      int64     `json:"mileage" db:",default"`
 	FuelType     string    `json:"fuel_type"`
-	Seats        int64     `json:"seats"`
-	Status       string    `json:"status"`
-	Notes        string    `json:"notes"`
+	Seats        int64     `json:"seats" db:",default"`
+	Status       string    `json:"status" db:",default"`
+	Notes        string    `json:"notes" db:",default"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 

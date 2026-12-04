@@ -23,20 +23,23 @@ struct Scenario {
     #[serde(default)]
     referer: Option<String>,
     #[serde(default)]
+    headers: Option<std::collections::BTreeMap<String, String>>,
+    #[serde(default)]
     follow: bool,
     languages: Vec<String>,
 }
 
 #[laravel::test]
-async fn conformance(app: Application) -> laravel::Result<()> {
-    app.seed(seeders::fleet).await;
+async fn conformance() -> laravel::Result<()> {
     let directory = capture_directory();
 
     for scenario in scenarios() {
         if !scenario.languages.iter().any(|language| language == "rust") {
             continue;
         }
-        let capture = capture(&app, &scenario).await?;
+        let app = app::testing::create();
+        app.seed(seeders::fleet).await;
+        let capture = app.scope(async || capture(&app, &scenario).await).await?;
         fs::write(directory.join(format!("{}.json", scenario.name)), capture.to_string())
             .expect("the capture is written");
     }
@@ -67,11 +70,14 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
     let location = response.header("location").map(path_of);
     let mut page = (None, Value::Null);
 
-    if scenario.inertia {
+    let is_json = response
+        .header("content-type")
+        .is_some_and(|content_type| content_type.contains("application/json"));
+    if scenario.inertia || is_json {
         page = read_page(&response.text());
     }
     if let (true, Some(target)) = (scenario.follow, &location) {
-        let followed = visit(app, target, &response).await;
+        let followed = visit(app, target, &response, scenario.as_user.as_deref()).await;
         page = read_page(&followed.text());
     }
 
@@ -86,8 +92,13 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
 async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel::testing::TestResponse> {
     let mut request = match scenario.method.as_str() {
         "POST" => app.post(&scenario.path),
+        "PUT" => app.put(&scenario.path),
+        "DELETE" => app.delete(&scenario.path),
         _ => app.get(&scenario.path),
     };
+    for (name, value) in scenario.headers.iter().flatten() {
+        request = request.header(name, value);
+    }
     if let Some(email) = &scenario.as_user {
         let user = user(email).await?;
         request = request.acting_as(&user);
@@ -113,12 +124,19 @@ async fn visit(
     app: &Application,
     path: &str,
     previous: &laravel::testing::TestResponse,
+    as_user: Option<&str>,
 ) -> laravel::testing::TestResponse {
-    app.get(path)
+    let mut request = app
+        .get(path)
         .with_cookies_from(previous)
         .header("x-inertia", "true")
-        .header("x-inertia-version", panel::asset_version())
-        .await
+        .header("x-inertia-version", panel::asset_version());
+    if let Some(email) = as_user {
+        let user = user(email).await.expect("the signed-in user exists");
+        request = request.acting_as(&user);
+    }
+
+    request.await
 }
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -169,6 +187,10 @@ fn read_page(body: &str) -> (Option<String>, Value) {
     props.entry("errors").or_insert_with(|| json!({}));
     let flash = payload.get("flash").cloned().unwrap_or_else(|| json!({}));
     props.insert("flash".to_owned(), flash);
+
+    if let (None, Some(message)) = (payload.get("props"), payload.get("message")) {
+        props.insert("message".to_owned(), message.clone());
+    }
 
     let component = payload["component"].as_str().map(str::to_owned);
 
