@@ -8,6 +8,7 @@
         "auth",
         "navigation"
     ],
+    "additionalProperties": true,
     "properties": {
         "panel": {
             "title": "PanelInfo",

@@ -66,13 +66,15 @@ Error responses:
   label,
   component: "text" | "number" | "select" | "datetime",
   required: bool,
-  min?, max?, suffix?,
+  min?, max?, suffix?, grouped?,
   options?: [{value, label}],
   visibility: {index, detail, form}
 }
 ```
 
 - `max` on a text field is a length limit.
+- Numbers display as plain digits (a year reads `2026`). `grouped: true` adds the reader's thousands separators
+  (`8,250 mi`).
 - `datetime` fields are read-only (`visibility.form == false`). Their values are contract timestamps.
 
 **Page props:**

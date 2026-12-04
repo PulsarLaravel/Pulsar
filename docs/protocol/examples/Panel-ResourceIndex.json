@@ -126,6 +126,7 @@
             "required": true,
             "min": 0,
             "suffix": "mi",
+            "grouped": true,
             "visibility": {
                 "index": true,
                 "detail": true,

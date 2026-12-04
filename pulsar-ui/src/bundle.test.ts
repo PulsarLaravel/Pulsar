@@ -10,8 +10,24 @@ test('both packages ship the same bundle', () => {
     expect(readFileSync(shipped('pulsar-rust'))).toEqual(readFileSync(shipped('pulsar-go')));
 });
 
-test('the shipped bundle mounts the Hello page in a browser', () => {
-    const mounted = execFileSync('node', ['scripts/mount-bundle.mjs', shipped('pulsar-go')], { encoding: 'utf8' });
+const example = (component: string) => resolve(process.cwd(), '../docs/protocol/examples', `${component.replace('/', '-')}.json`);
 
-    expect(mounted).toContain('Admin panel is alive');
+test.each(['Panel/Login', 'Panel/Dashboard', 'Panel/ResourceIndex', 'Panel/ResourceDetail', 'Panel/ResourceForm'])(
+    'the shipped bundle mounts %s from its example in a browser',
+    (component) => {
+        const mounted = execFileSync('node', ['scripts/mount-bundle.mjs', shipped('pulsar-go'), component, example(component)], {
+            encoding: 'utf8',
+        });
+
+        expect(mounted).not.toMatch(/^error:/);
+        expect(mounted).toContain('Admin');
+    },
+);
+
+test('the shipped login page asks the admin to sign in', () => {
+    const mounted = execFileSync('node', ['scripts/mount-bundle.mjs', shipped('pulsar-go'), 'Panel/Login', example('Panel/Login')], {
+        encoding: 'utf8',
+    });
+
+    expect(mounted).toContain('Sign in');
 });

@@ -1,0 +1,51 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import type { ResourceDetailProps } from '@/protocol';
+import { example, renderPage } from '@/test/renderPage';
+
+import ResourceDetail from './ResourceDetail';
+
+afterEach(() => vi.restoreAllMocks());
+
+const props = () => example<ResourceDetailProps>('Panel/ResourceDetail');
+
+test('shows each label with its value', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, props());
+
+    expect(screen.getByText('VIN')).toBeInTheDocument();
+    expect(screen.getByText('WDDUG8FB1LA000001')).toBeInTheDocument();
+    expect(screen.getByText('Gas')).toBeInTheDocument();
+});
+
+test('timestamps are shown localized, not raw', () => {
+    const { container } = renderPage('Panel/ResourceDetail', ResourceDetail, props());
+
+    const updated = container.querySelector('time[datetime="2026-12-04T09:00:00Z"]');
+    expect(updated).not.toBeNull();
+    expect(updated?.textContent).not.toBe('2026-12-04T09:00:00Z');
+    expect(updated?.textContent).toMatch(/2026/);
+});
+
+test('delete asks for confirmation, then deletes the record', async () => {
+    const allowed = props();
+    allowed.record.can.delete = true;
+    const { visits } = renderPage('Panel/ResourceDetail', ResourceDetail, allowed);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(visits).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Delete this car?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete car' }));
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars/1', expect.objectContaining({ method: 'delete' }));
+});
+
+test('delete and edit are hidden when not allowed', () => {
+    const denied = props();
+    denied.record.can.update = false;
+    renderPage('Panel/ResourceDetail', ResourceDetail, denied);
+
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+});

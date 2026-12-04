@@ -34,6 +34,7 @@ export interface SharedProps {
     auth: Auth;
     navigation: NavigationItem[];
     errors?: ValidationErrors;
+    [k: string]: unknown;
 }
 export interface PanelInfo {
     name: string;
@@ -69,6 +70,7 @@ export interface FieldDescriptor {
     min?: number;
     max?: number;
     suffix?: string;
+    grouped?: boolean;
     options?: FieldOption[];
     visibility: {
         index: boolean;

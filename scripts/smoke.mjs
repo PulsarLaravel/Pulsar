@@ -100,6 +100,9 @@ async function check(app) {
     if (bundle.status !== 200) {
         throw new Error(`/vendor/panel/app.js answered ${bundle.status}`);
     }
+    if (!(await bundle.text()).includes(`./pages/${page.component}.tsx`)) {
+        throw new Error(`the panel bundle has no ${page.component} page`);
+    }
 
     return `signed in at ${loginPath}, /admin renders ${page.component}`;
 }

@@ -40,6 +40,9 @@
         "suffix": {
             "type": "string"
         },
+        "grouped": {
+            "type": "boolean"
+        },
         "options": {
             "type": "array",
             "items": {

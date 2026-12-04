@@ -1,0 +1,36 @@
+import type { FieldDescriptor, FieldValues } from '@/protocol';
+
+import { DateTimeField } from './DateTimeField';
+import { NumberField } from './NumberField';
+import { SelectField } from './SelectField';
+import { TextField } from './TextField';
+
+export const fields = {
+    text: TextField,
+    number: NumberField,
+    select: SelectField,
+    datetime: DateTimeField,
+};
+
+export function typedValues(descriptors: FieldDescriptor[], submitted: Record<string, unknown>): FieldValues {
+    return Object.fromEntries(
+        descriptors
+            .filter((field) => field.visibility.form)
+            .map((field) => [field.attribute, typedValue(field, submitted[field.attribute])]),
+    );
+}
+
+function typedValue(field: FieldDescriptor, submitted: unknown) {
+    if (submitted === undefined || submitted === '') {
+        return null;
+    }
+    if (field.component === 'number') {
+        return Number(submitted);
+    }
+    const numericOptions = field.options?.some((option) => typeof option.value === 'number');
+    if (field.component === 'select' && numericOptions) {
+        return Number(submitted);
+    }
+
+    return String(submitted);
+}

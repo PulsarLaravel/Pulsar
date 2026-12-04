@@ -119,13 +119,14 @@ Error responses:
   label,
   component: "text" | "number" | "select" | "datetime",
   required: bool,
-  min?, max?, suffix?,
+  min?, max?, suffix?, grouped?,
   options?: [{value, label}],
   visibility: {index, detail, form}
 }
 ```
 
 - `max` on a text field is a length limit.
+- Numbers display as plain digits unless `grouped` is true (Task 2 ruling).
 - `datetime` fields are read-only (`visibility.form == false`). Their values are contract timestamps.
 
 **Page props:**
@@ -381,7 +382,7 @@ lower case.
     - `panel.Number(label, attribute string) Field`
     - `panel.Select(label, attribute string, options func(ctx context.Context) ([]Option, error)) Field`
     - `panel.DateTime(label, attribute string) Field`
-    - `.Required()`, `.Min(n int64)`, `.Max(n int64)`, `.Suffix(s string)`, `.Unique()`, `.Searchable()`,
+    - `.Required()`, `.Min(n int64)`, `.Max(n int64)`, `.Suffix(s string)`, `.Grouped()`, `.Unique()`, `.Searchable()`,
       `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()`
     - `type Option struct{ Value any; Label string }`
     - `DateTime` is hidden from forms implicitly.
@@ -410,7 +411,7 @@ lower case.
     - Location (select of the admin's company's locations, or all locations for an admin without a company;
       required)
     - Color (text, max 30)
-    - Mileage (number, min 0, suffix `mi`, required)
+    - Mileage (number, min 0, suffix `mi`, grouped, required)
     - Fuel type (select gas/diesel/hybrid/ev, required)
     - Seats (number, min 1, max 9, required)
     - Status (text, hidden from form)
