@@ -15,7 +15,11 @@ static ASSET_VERSION: LazyLock<String> = LazyLock::new(|| {
         .chain_update(STYLE_CSS)
         .finalize();
 
-    digest.iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+    digest
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 });
 
 pub fn asset_version() -> String {

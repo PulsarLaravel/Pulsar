@@ -1,4 +1,5 @@
 mod inertia;
+mod resource;
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use laravel::routing::RouteGroup;
 use serde_json::Value;
 
 pub use inertia::{asset_version, render};
+pub use resource::{Field, Resource, read, update};
 
 pub const NAMESPACE: &str = "panel";
 
@@ -98,7 +100,8 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         };
 
         app.routing().assets(NAMESPACE, laravel::embed!("dist"));
-        app.views().namespace(NAMESPACE, laravel::embed!("resources/views"));
+        app.views()
+            .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
                 .middleware(Authenticate)
@@ -137,7 +140,10 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
         let allowed = self.allows.as_ref().is_some_and(|allows| allows(&user));
         laravel::abort_unless(allowed, 403)?;
 
-        let described = self.describe.as_ref().map_or(Value::Null, |describe| describe(&user));
+        let described = self
+            .describe
+            .as_ref()
+            .map_or(Value::Null, |describe| describe(&user));
         request.extensions_mut().insert(PanelUser(described));
 
         Ok(next.run(request).await)
@@ -145,7 +151,9 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
 }
 
 pub async fn hello(request: Request) -> Page {
-    let user = request.extension::<PanelUser>().map_or(Value::Null, |panel_user| panel_user.0.clone());
+    let user = request
+        .extension::<PanelUser>()
+        .map_or(Value::Null, |panel_user| panel_user.0.clone());
 
     render(
         "Panel/Hello",
@@ -155,4 +163,3 @@ pub async fn hello(request: Request) -> Page {
         },
     )
 }
-

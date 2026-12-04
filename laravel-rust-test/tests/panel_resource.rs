@@ -1,0 +1,109 @@
+use laravel::testing::prelude::*;
+use laravel::validation::InvalidInput;
+use serde_json::{Map, json};
+
+use app::admin::{CarIdentity, CarResource};
+use app::models::{Car, User};
+use app::policies::CarPolicy;
+use app::seeders;
+
+const ACME_CAR: u64 = 1;
+const GLOBEX_CAR: u64 = 6;
+
+async fn user(email: &str) -> laravel::Result<User> {
+    User::query().filter(User::email.eq(email)).first_or_fail().await
+}
+
+fn values(value: serde_json::Value) -> Map<String, serde_json::Value> {
+    value.as_object().cloned().expect("an object of attribute values")
+}
+
+#[laravel::test]
+async fn generic_read_returns_declared_fields_only(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+
+    let read = panel::read::<CarIdentity>(&super_admin, ACME_CAR).await?;
+
+    assert_eq!(
+        read,
+        json!({
+            "year": 2026,
+            "make": "Mercedes-Benz",
+            "model": "S-Class",
+            "vin": "WDDUG8FB1LA000001",
+            "license_plate": "FLT-0001",
+        })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn generic_update_writes_declared_fields(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+
+    panel::update::<CarResource>(
+        &super_admin,
+        ACME_CAR,
+        values(json!({ "license_plate": "NEW-0001", "mileage": 999 })),
+    )
+    .await?;
+
+    let read = panel::read::<CarResource>(&super_admin, ACME_CAR).await?;
+    assert_eq!(read["license_plate"], "NEW-0001");
+    assert_eq!(read["mileage"], 999);
+    Ok(())
+}
+
+#[laravel::test]
+async fn update_ignores_undeclared_attributes(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+
+    let error = panel::update::<CarResource>(&super_admin, ACME_CAR, values(json!({ "status": "out" })))
+        .await
+        .expect_err("an undeclared attribute is rejected");
+    let invalid = error.downcast_ref::<InvalidInput>().expect("a validation error");
+    assert!(
+        invalid.errors().contains_key("status"),
+        "errors {:?} have nothing on status",
+        invalid.errors()
+    );
+
+    assert_eq!(Car::find_or_fail(ACME_CAR).await?.status, "available");
+    Ok(())
+}
+
+#[laravel::test]
+async fn explicit_user_no_session(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+
+    let denied = panel::read::<CarResource>(&coordinator, GLOBEX_CAR)
+        .await
+        .expect_err("the Acme coordinator can't read a Globex car");
+    assert!(
+        matches!(denied.status().as_u16(), 403 | 404),
+        "coordinator reading a Globex car got {denied:?}, want a 403 or 404"
+    );
+
+    panel::read::<CarResource>(&super_admin, GLOBEX_CAR).await?;
+    panel::read::<CarResource>(&coordinator, ACME_CAR).await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn before_hook_applies_with_explicit_user(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let super_admin = user("admin@fleet.test").await?;
+    let globex_car = Car::find_or_fail(GLOBEX_CAR).await?;
+
+    assert!(
+        !CarPolicy::manages(&super_admin, &globex_car).await?,
+        "the ability itself must refuse the super-admin, so only before can let them through"
+    );
+    panel::read::<CarResource>(&super_admin, GLOBEX_CAR).await?;
+    Ok(())
+}
