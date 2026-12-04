@@ -94,7 +94,7 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 	if err := res.Validate(); err != nil {
 		return err
 	}
-	typed, err := res.coerce(values)
+	typed, err := res.validateForm(ctx, values, &id, true)
 	if err != nil {
 		return err
 	}
@@ -112,6 +112,123 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 	return err
 }
 
+func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]any) (int64, error) {
+	if err := res.Validate(); err != nil {
+		return 0, err
+	}
+	if err := authorizeAbility(ctx, res.Policy.Create); err != nil {
+		return 0, err
+	}
+	typed, err := res.validateForm(ctx, values, nil, false)
+	if err != nil {
+		return 0, err
+	}
+
+	var record M
+	fields := reflect.ValueOf(&record).Elem()
+	columns := columnsOf[M]()
+	for attribute, value := range typed {
+		fields.FieldByIndex(columns[attribute]).Set(reflect.ValueOf(value))
+	}
+	if err := model.Create(ctx, &record); err != nil {
+		return 0, err
+	}
+
+	return reflect.ValueOf(record).FieldByIndex(columns["id"]).Int(), nil
+}
+
+func (res Resource[M, U]) Delete(ctx context.Context, as *U, id int64) error {
+	if err := res.Validate(); err != nil {
+		return err
+	}
+	record, err := res.find(ctx, as, id)
+	if err != nil {
+		return err
+	}
+	if err := res.authorize(ctx, as, res.Policy.Delete, &record); err != nil {
+		return err
+	}
+
+	_, err = model.Query[M]().WhereEq("id", id).Delete(ctx)
+
+	return err
+}
+
+func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]any, id *int64, partial bool) (db.Values, error) {
+	declared := make(map[string]Field, len(res.Fields))
+	for _, field := range res.Fields {
+		if field.editable() {
+			declared[field.attribute] = field
+		}
+	}
+	columns := columnsOf[M]()
+	model := reflect.TypeFor[M]()
+
+	var invalid validation.Errors
+	for attribute := range values {
+		if _, ok := declared[attribute]; !ok {
+			invalid.Add(attribute, fmt.Sprintf("%s has no editable field %q.", res.Name, attribute))
+		}
+	}
+
+	typed := make(db.Values, len(values))
+	for _, field := range res.Fields {
+		if !field.editable() {
+			continue
+		}
+		value, present := values[field.attribute]
+		if !present || value == nil || value == "" {
+			if field.required && (!partial || present) {
+				invalid.Add(field.attribute, field.requiredMessage())
+			}
+			continue
+		}
+		converted, err := convert(value, model.FieldByIndex(columns[field.attribute]).Type)
+		if err != nil {
+			invalid.Add(field.attribute, fmt.Sprintf("The %s field %s.", field.lowerLabel(), err.Error()))
+			continue
+		}
+		if message := field.boundsMessage(converted); message != "" {
+			invalid.Add(field.attribute, message)
+			continue
+		}
+		allowed, err := field.allowsOption(ctx, converted)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			invalid.Add(field.attribute, field.selectedMessage())
+			continue
+		}
+		taken, err := res.valueTaken(ctx, field, converted, id)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			invalid.Add(field.attribute, field.takenMessage())
+			continue
+		}
+		typed[field.attribute] = converted
+	}
+	if len(invalid) > 0 {
+		return nil, &web.InputError{Fields: invalid}
+	}
+
+	return typed, nil
+}
+
+func (res Resource[M, U]) valueTaken(ctx context.Context, field Field, value any, id *int64) (bool, error) {
+	if !field.unique {
+		return false, nil
+	}
+	query := model.Query[M]().WhereEq(field.attribute, value)
+	if id != nil {
+		query = query.WhereNe("id", *id)
+	}
+
+	return query.Exists(ctx)
+}
+
 func (res Resource[M, U]) find(ctx context.Context, as *U, id int64) (M, error) {
 	query := model.Query[M]()
 	if res.Scope != nil {
@@ -125,38 +242,6 @@ func (res Resource[M, U]) find(ctx context.Context, as *U, id int64) (M, error) 
 	}
 
 	return query.Find(ctx, id)
-}
-
-func (res Resource[M, U]) coerce(values map[string]any) (db.Values, error) {
-	declared := make(map[string]Field, len(res.Fields))
-	for _, field := range res.Fields {
-		if field.editable() {
-			declared[field.attribute] = field
-		}
-	}
-	columns := columnsOf[M]()
-	model := reflect.TypeFor[M]()
-
-	var invalid validation.Errors
-	typed := make(db.Values, len(values))
-	for attribute, value := range values {
-		field, ok := declared[attribute]
-		if !ok {
-			invalid.Add(attribute, fmt.Sprintf("%s has no editable field %q.", res.Name, attribute))
-			continue
-		}
-		converted, err := convert(value, model.FieldByIndex(columns[attribute]).Type)
-		if err != nil {
-			invalid.Add(attribute, fmt.Sprintf("The %s field %s.", fieldLabel(field), err.Error()))
-			continue
-		}
-		typed[attribute] = converted
-	}
-	if len(invalid) > 0 {
-		return nil, &web.InputError{Fields: invalid}
-	}
-
-	return typed, nil
 }
 
 func convert(value any, target reflect.Type) (any, error) {

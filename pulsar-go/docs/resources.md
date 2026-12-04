@@ -67,7 +67,7 @@ Chainable settings:
 - `.Min(n)`, `.Max(n)`: limits. On text fields, `Max` is the length.
 - `.Suffix("mi")`: a unit shown after the value.
 - `.Grouped()`: adds thousands separators to numbers, so `8250` shows as `8,250`.
-- `.Unique()`: the value must not match another record. The create and edit forms check it, and they arrive with the next pages, so until then it is only recorded.
+- `.Unique()`: the value must not match another record. The create and edit forms check it, so a duplicate gets a `422` on that field.
 - `.Searchable()`: the list's search box matches this field (see [The list page](#the-list-page)).
 - `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()`: hide the field on that page. A hidden form field can't be written, even by a crafted request.
 
@@ -126,6 +126,23 @@ what the user can see.
 
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags tell the page which
 actions to offer, and they are computed from the same policies the server enforces.
+
+## Creating, editing and deleting
+
+The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at
+`/admin/resources/{key}/{id}/edit` sends `PUT` to the record. Both use the same validation:
+
+- A required field that is missing or empty gets `The {label} field is required.`
+- Text longer than `Max`, and numbers outside `Min` or `Max`, get the messages in the contract.
+- A select value must be one of its options, which are scoped to the user, so a company admin can't pick another
+  company's location. A bad choice gets `The selected {label} is invalid.`
+- A unique field that another record already has gets `The {label} has already been taken.`
+- A value of the wrong type, such as `lots` for mileage, gets `The {label} field must be a whole number.`
+- A field that isn't on the form, such as `status`, is refused.
+
+A failed save returns `422` with the first message per field. A successful save redirects to the record with a
+`toast` flash. Delete refuses with the policy's message, such as `This car has reservations and can't be deleted.`,
+as a `403`.
 
 ## Reading and writing through code
 

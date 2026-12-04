@@ -86,7 +86,12 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin := signedIn.Middleware(gate{allows: p.options.Gate})
 		admin.Get("/", p.dashboard).Name("panel.home")
 		admin.Get("/resources/{key}", p.index).Name("panel.index")
+		admin.Get("/resources/{key}/new", p.createForm).Name("panel.create")
+		admin.Post("/resources/{key}", p.store).Name("panel.store")
 		admin.Get("/resources/{key}/{id}", p.show).Name("panel.show")
+		admin.Get("/resources/{key}/{id}/edit", p.editForm).Name("panel.edit")
+		admin.Put("/resources/{key}/{id}", p.update).Name("panel.update")
+		admin.Delete("/resources/{key}/{id}", p.destroy).Name("panel.destroy")
 	})
 
 	return nil

@@ -1,6 +1,11 @@
 package panel
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
 
 type Option struct {
 	Value any
@@ -148,6 +153,63 @@ func (f Field) visibleIn(view string) bool {
 	}
 
 	return !f.hideForm
+}
+
+func (f Field) lowerLabel() string {
+	return strings.ToLower(fieldLabel(f))
+}
+
+func (f Field) requiredMessage() string {
+	return fmt.Sprintf("The %s field is required.", f.lowerLabel())
+}
+
+func (f Field) selectedMessage() string {
+	return fmt.Sprintf("The selected %s is invalid.", f.lowerLabel())
+}
+
+func (f Field) takenMessage() string {
+	return fmt.Sprintf("The %s has already been taken.", f.lowerLabel())
+}
+
+func (f Field) boundsMessage(value any) string {
+	label := f.lowerLabel()
+	if text, ok := value.(string); ok {
+		length := utf8.RuneCountInString(text)
+		if f.max != nil && int64(length) > *f.max {
+			return fmt.Sprintf("The %s field must not be longer than %d characters.", label, *f.max)
+		}
+
+		return ""
+	}
+	number, ok := value.(int64)
+	if !ok {
+		return ""
+	}
+	if f.min != nil && number < *f.min {
+		return fmt.Sprintf("The %s field must be at least %d.", label, *f.min)
+	}
+	if f.max != nil && number > *f.max {
+		return fmt.Sprintf("The %s field must not be greater than %d.", label, *f.max)
+	}
+
+	return ""
+}
+
+func (f Field) allowsOption(ctx context.Context, value any) (bool, error) {
+	if f.options == nil {
+		return true, nil
+	}
+	options, err := f.options(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, option := range options {
+		if option.Value == value {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 func optionMaps(options []Option) []map[string]any {

@@ -14,6 +14,10 @@ type ResourceDefinition interface {
 	listed(ctx context.Context) (bool, error)
 	index(ctx context.Context, search string, page pagination.Page) (map[string]any, error)
 	show(ctx context.Context, id int64) (map[string]any, error)
+	form(ctx context.Context, path string, id *int64) (map[string]any, error)
+	store(ctx context.Context, values map[string]any) (int64, error)
+	replace(ctx context.Context, id int64, values map[string]any) error
+	remove(ctx context.Context, id int64) error
 }
 
 func validateResources(definitions []ResourceDefinition) error {

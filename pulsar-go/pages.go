@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
@@ -46,6 +48,96 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	}
 
 	return p.Render(r, "Panel/ResourceDetail", props)
+}
+
+func (p *Panel) createForm(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	props, err := definition.form(r.Context(), p.options.Path, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return p.Render(r, "Panel/ResourceForm", props)
+}
+
+func (p *Panel) editForm(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	props, err := definition.form(r.Context(), p.options.Path, &id)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return p.Render(r, "Panel/ResourceForm", props)
+}
+
+func (p *Panel) store(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	values, err := r.JSON[map[string]any]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	id, err := definition.store(r.Context(), values)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Created.")
+
+	return web.Redirect(p.resourceURL(r.PathValue("key"), id))
+}
+
+func (p *Panel) update(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	values, err := r.JSON[map[string]any]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := definition.replace(r.Context(), id, values); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Saved.")
+
+	return web.Redirect(p.resourceURL(r.PathValue("key"), id))
+}
+
+func (p *Panel) destroy(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := definition.remove(r.Context(), id); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Deleted.")
+
+	return web.Redirect(p.options.Path + "/resources/" + r.PathValue("key"))
+}
+
+func (p *Panel) resourceURL(key string, id int64) string {
+	return fmt.Sprintf("%s/resources/%s/%d", p.options.Path, key, id)
 }
 
 func (p *Panel) resource(r *web.Request) (ResourceDefinition, bool) {
@@ -142,6 +234,78 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 			"can":    map[string]bool{"update": update, "delete": deletable},
 		},
 	}, nil
+}
+
+func (res Resource[M, U]) form(ctx context.Context, path string, id *int64) (map[string]any, error) {
+	if err := res.Validate(); err != nil {
+		return nil, err
+	}
+	as := auth.User[U](ctx)
+	fields, err := res.describe(ctx, "form")
+	if err != nil {
+		return nil, err
+	}
+	resource, err := res.describeResource(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if id == nil {
+		if err := authorizeAbility(ctx, res.Policy.Create); err != nil {
+			return nil, err
+		}
+		values := map[string]any{}
+		for _, field := range res.Fields {
+			if field.visibleIn("form") {
+				values[field.attribute] = nil
+			}
+		}
+
+		return map[string]any{
+			"resource": resource,
+			"mode":     "create",
+			"fields":   fields,
+			"values":   values,
+			"action":   map[string]any{"method": "post", "url": formURL(path, res.Key, nil)},
+		}, nil
+	}
+
+	record, err := res.find(ctx, as, *id)
+	if err != nil {
+		return nil, err
+	}
+	if err := res.authorize(ctx, as, res.Policy.Update, &record); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"resource": resource,
+		"mode":     "edit",
+		"fields":   fields,
+		"values":   res.values(record, "form"),
+		"action":   map[string]any{"method": "put", "url": formURL(path, res.Key, id)},
+	}, nil
+}
+
+func (res Resource[M, U]) store(ctx context.Context, values map[string]any) (int64, error) {
+	return res.Store(ctx, auth.User[U](ctx), values)
+}
+
+func (res Resource[M, U]) replace(ctx context.Context, id int64, values map[string]any) error {
+	return res.Update(ctx, auth.User[U](ctx), id, values)
+}
+
+func (res Resource[M, U]) remove(ctx context.Context, id int64) error {
+	return res.Delete(ctx, auth.User[U](ctx), id)
+}
+
+func formURL(path, key string, id *int64) string {
+	base := path + "/resources/" + key
+	if id == nil {
+		return base
+	}
+
+	return fmt.Sprintf("%s/%d", base, *id)
 }
 
 func (res Resource[M, U]) scoped(ctx context.Context) (*model.Builder[M], error) {
