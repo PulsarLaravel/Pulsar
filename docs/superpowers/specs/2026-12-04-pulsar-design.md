@@ -405,20 +405,22 @@ A difference between Go and Rust is a failing test.
 
 ## Risks to tackle first
 
-1. **Serving Pulsar's own Inertia app from a package.** The docs only show the app's root view and `resources/js/pages`
-   resolution. Spike first:
-   - Can a package use a separate root view and component set (Rust's `root_view` hook, Go's `RootView` option)?
-   - If not, Pulsar speaks the Inertia protocol itself (page object JSON, `X-Inertia` headers, version) on its own
-     routes. This is a small protocol.
-2. **Generic CRUD on Rust's compile-time columns.** Confirm that a resource can read and write arbitrary declared
-   fields through the model API, or through `db::table` with string keys, without per-model handwritten
-   SQL. This decides how much a Rust macro must generate.
-3. **Polymorphic relations (`MorphTo`) in both model layers.** The docs summary mentions `morph_to` for Rust only.
-   If Go lacks it, Unavailability falls back to two nullable foreign keys with the same UI.
-4. **Explicit-user authorization end to end.** Confirm that an app policy (including Rust's `before` hook) behaves
-   the same when called with an explicitly passed user on a request with no session. If it doesn't, MCP on that
-   language needs the app to add a token guard at install. That would be a documented one-time step, and the
-   user would be told.
+All four are resolved. Details, file references and the spec changes they propose are in
+[the spike findings](../spikes/2026-12-04-findings.md).
+
+1. **Serving Pulsar's own Inertia app from a package.** **Resolved:** the framework's Inertia works in both
+   languages, with Pulsar's root view (`panel::app`) and its own asset version. The panel's route group drops the
+   app's Inertia middleware. On Rust, the app names that middleware once at install
+   (`.replacing_inertia::<HandleInertiaRequests>()`). Pulsar doesn't need its own protocol implementation.
+2. **Generic CRUD on Rust's compile-time columns.** **Resolved:** each field binds a typed `Column`, and writes go
+   through the model query's `update_values(Values::set(..))`. No `db::table` and no handwritten SQL. A macro only
+   needs to generate a resource's name, fields, query and authorization hooks.
+3. **Polymorphic relations (`MorphTo`) in both model layers.** **Resolved:** both support them natively (Go:
+   `model:"morph_to"` plus `Morphs`; Rust: `#[morph]` and `#[morph_to]`), so the two-foreign-keys fallback isn't
+   needed.
+4. **Explicit-user authorization end to end.** **Resolved:** `auth.AuthorizeFor` (Go) and
+   `user.authorize(Policy::ability, &model)` (Rust) work with no session, and Rust's `before` hook applies. MCP
+   needs no token guard to authorize.
 
 ## Left to the builder
 
