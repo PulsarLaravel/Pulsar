@@ -23,11 +23,12 @@ var dist embed.FS
 var views embed.FS
 
 type Options struct {
-	Path  string
-	Name  string
-	Gate  func(r *web.Request) (bool, error)
-	User  func(r *web.Request) (any, error)
-	Share func(r *web.Request) (map[string]any, error)
+	Path      string
+	Name      string
+	Gate      func(r *web.Request) (bool, error)
+	User      func(r *web.Request) (any, error)
+	Share     func(r *web.Request) (map[string]any, error)
+	Resources []ResourceDefinition
 }
 
 type Panel struct {
@@ -54,6 +55,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		change(&p.options)
 	}
 	p.options.Path = NormalizePath(p.options.Path)
+	if err := validateResources(p.options.Resources); err != nil {
+		return err
+	}
 
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {
@@ -81,6 +85,8 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 
 		admin := signedIn.Middleware(gate{allows: p.options.Gate})
 		admin.Get("/", p.dashboard).Name("panel.home")
+		admin.Get("/resources/{key}", p.index).Name("panel.index")
+		admin.Get("/resources/{key}/{id}", p.show).Name("panel.show")
 	})
 
 	return nil

@@ -1,0 +1,212 @@
+package feature_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os/exec"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"panel.local/panel"
+
+	"app/models"
+	"app/tests"
+)
+
+var timestampPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
+
+func fleetUser(t *testing.T, ctx context.Context, email string) models.User {
+	t.Helper()
+	user, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return user
+}
+
+func visitPanelPage(t *testing.T, client *laraveltest.Client, path string) inertiaPage {
+	t.Helper()
+	var page inertiaPage
+	body := client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", panel.AssetVersion()).
+		Get(path).AssertOK().Body
+	if err := json.Unmarshal([]byte(body), &page); err != nil {
+		t.Fatalf("%s is not a page object: %v\n%s", path, err, body)
+	}
+
+	return page
+}
+
+func rowsOf(t *testing.T, page inertiaPage) []map[string]any {
+	t.Helper()
+	raw, ok := page.Props["rows"].([]any)
+	if !ok {
+		t.Fatalf("rows = %#v, want a list", page.Props["rows"])
+	}
+	rows := make([]map[string]any, 0, len(raw))
+	for _, item := range raw {
+		rows = append(rows, item.(map[string]any))
+	}
+
+	return rows
+}
+
+func validatePageProps(t *testing.T, schema string, props map[string]any) {
+	t.Helper()
+	body, err := json.Marshal(props)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("node", "testdata/validate.cjs", "../../..", schema)
+	cmd.Stdin = strings.NewReader(string(body))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("validating %s: %v\n%s", schema, err, stderr.String())
+	}
+	var result struct {
+		OK     bool
+		Errors []map[string]any
+	}
+	if err := json.Unmarshal(out, &result); err != nil {
+		t.Fatal(err)
+	}
+	if !result.OK {
+		t.Fatalf("props do not match %s: %v", schema, result.Errors)
+	}
+}
+
+func TestIndexListsCarsNewestFirst(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+
+	rows := rowsOf(t, page)
+	if len(rows) == 0 || rows[0]["id"] != float64(12) {
+		t.Fatalf("first row = %v, want car 12", rows[0]["id"])
+	}
+	want := map[string]any{"page": float64(1), "per_page": float64(25), "total": float64(12), "last_page": float64(1)}
+	if !reflect.DeepEqual(page.Props["pagination"], want) {
+		t.Fatalf("pagination = %#v, want %#v", page.Props["pagination"], want)
+	}
+	for _, field := range page.Props["fields"].([]any) {
+		if field.(map[string]any)["attribute"] == "vin" {
+			t.Fatal("the VIN is hidden from the index but was listed")
+		}
+	}
+}
+
+func TestCompanyAdminSeesOnlyTheirCompanysCars(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	ctx := client.Context()
+	coordinator := fleetUser(t, ctx, "coordinator@acme.test")
+	acmeLocations := []int64{1, 2, 3}
+
+	acmeCars, err := model.Query[models.Car]().WhereIn("location_id", acmeLocations).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars")
+
+	if got := page.Props["pagination"].(map[string]any)["total"]; got != float64(acmeCars) {
+		t.Fatalf("total = %v, want Acme's %d cars", got, acmeCars)
+	}
+	for _, row := range rowsOf(t, page) {
+		location := row["values"].(map[string]any)["location_id"].(float64)
+		if location < 1 || location > 3 {
+			t.Fatalf("car %v is at location %v, which is not Acme's", row["id"], location)
+		}
+	}
+}
+
+func TestSearchMatchesPlate(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?search=FLT-0001"))
+	if len(rows) != 1 || rows[0]["id"] != float64(1) {
+		t.Fatalf("search FLT-0001 gave %d rows, want exactly car 1", len(rows))
+	}
+}
+
+func TestSearchTreatsWildcardsLiterally(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	for _, term := range []string{"%", "_"} {
+		rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?search="+url.QueryEscape(term)))
+		if len(rows) != 0 {
+			t.Fatalf("search %q matched %d rows; it must match literally", term, len(rows))
+		}
+	}
+}
+
+func TestPageParameterIsForgiving(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	for _, query := range []string{"0", "-3", "abc"} {
+		page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page="+query)
+		if len(rowsOf(t, page)) != 12 || page.Props["pagination"].(map[string]any)["page"] != float64(1) {
+			t.Fatalf("page=%s did not fall back to page 1 with 12 rows", query)
+		}
+	}
+
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page=999")
+	if len(rowsOf(t, page)) != 0 || page.Props["pagination"].(map[string]any)["page"] != float64(999) {
+		t.Fatal("page=999 should be an empty page 999")
+	}
+}
+
+func TestDetailShowsCar(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
+
+	record := page.Props["record"].(map[string]any)
+	values := record["values"].(map[string]any)
+	if values["license_plate"] != "FLT-0001" || values["mileage"] != float64(8250) {
+		t.Fatalf("values = %v, want plate FLT-0001 and mileage 8250", values)
+	}
+	if updated, _ := values["updated_at"].(string); !timestampPattern.MatchString(updated) {
+		t.Fatalf("updated_at = %q, want a UTC timestamp", updated)
+	}
+	if record["can"].(map[string]any)["delete"] != false {
+		t.Fatal("car 1 has reservations, so it must not be deletable")
+	}
+}
+
+func TestDetailOfAnotherCompanysCarIsNotFound(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+
+	client.ActingAs(&coordinator).Get("/admin/resources/cars/6").AssertStatus(http.StatusNotFound)
+}
+
+func TestUnknownResourceIsNotFound(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	client.ActingAs(&admin).Get("/admin/resources/planes").AssertStatus(http.StatusNotFound)
+}
+
+func TestIndexAndDetailMatchSchemas(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	index := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	validatePageProps(t, "resource-index", index.Props)
+
+	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
+	validatePageProps(t, "resource-detail", detail.Props)
+}

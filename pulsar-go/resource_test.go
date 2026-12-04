@@ -17,7 +17,7 @@ type gadget struct {
 type operator struct{ ID int64 }
 
 func TestUnknownAttributeFailsValidation(t *testing.T) {
-	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "vinn"}}}
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Text("VIN", "vinn")}}
 
 	err := resource.Validate()
 	if err == nil || !strings.Contains(err.Error(), `has no column "vinn"`) {
@@ -26,7 +26,7 @@ func TestUnknownAttributeFailsValidation(t *testing.T) {
 }
 
 func TestDeclaredColumnsValidate(t *testing.T) {
-	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "vin"}, {Attribute: "id"}}}
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Text("VIN", "vin"), panel.Number("ID", "id")}}
 
 	if err := resource.Validate(); err != nil {
 		t.Fatalf("Validate() = %v, want nil for real columns", err)
@@ -34,15 +34,32 @@ func TestDeclaredColumnsValidate(t *testing.T) {
 }
 
 func TestRelationshipIsNotAColumn(t *testing.T) {
-	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "owner"}}}
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Text("Owner", "owner")}}
 
 	if err := resource.Validate(); err == nil {
 		t.Fatal("Validate() accepted a relationship field as a column")
 	}
 }
 
+func TestKeyMustBeURLSafe(t *testing.T) {
+	for _, key := range []string{"", "Cars", "fleet cars", "1cars", "cars/"} {
+		resource := panel.Resource[gadget, operator]{Key: key, Name: "Car", Fields: []panel.Field{panel.Text("VIN", "vin")}}
+		if err := resource.Validate(); err == nil {
+			t.Fatalf("Validate() accepted the key %q", key)
+		}
+	}
+}
+
+func TestSelectNeedsOptions(t *testing.T) {
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Select("Fuel", "vin", nil)}}
+
+	if err := resource.Validate(); err == nil {
+		t.Fatal("Validate() accepted a select with nil options")
+	}
+}
+
 func TestReadRefusesUnknownAttributes(t *testing.T) {
-	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "licence_plate"}}}
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Text("Plate", "licence_plate")}}
 
 	values, err := resource.Read(context.Background(), &operator{}, 1)
 	if err == nil || !strings.Contains(err.Error(), `has no column "licence_plate"`) {
@@ -51,7 +68,7 @@ func TestReadRefusesUnknownAttributes(t *testing.T) {
 }
 
 func TestUpdateRefusesUnknownAttributes(t *testing.T) {
-	resource := panel.Resource[gadget, operator]{Name: "Car", Fields: []panel.Field{{Attribute: "licence_plate"}}}
+	resource := panel.Resource[gadget, operator]{Key: "gadgets", Name: "Car", Fields: []panel.Field{panel.Text("Plate", "licence_plate")}}
 
 	err := resource.Update(context.Background(), &operator{}, 1, map[string]any{"licence_plate": "X"})
 	if err == nil || !strings.Contains(err.Error(), `has no column "licence_plate"`) {

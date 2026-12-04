@@ -23,6 +23,7 @@ for the task:
 | --- | --- |
 | Adding the package, configuring it in `bootstrap/app.go`, removing the app's own login | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `Share` hook | `login.md` |
+| Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -36,6 +37,12 @@ the installed version.
 - The `Share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that
   skips them, and must not do what an admin couldn't do by clicking.
+- Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.DateTime`).
+  Nothing is readable or writable through the panel unless it is declared.
+- Every resource needs a policy. `ViewAny` controls navigation and the list, `View`, `Update` and `Delete` control a
+  record, and `Create` controls the create form.
+- Tenant limits go in the resource's `Scope`, so every query carries them. Don't filter in handlers.
+- Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 
 ## 3. Verify

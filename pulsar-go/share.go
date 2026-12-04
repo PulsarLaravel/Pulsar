@@ -46,6 +46,23 @@ func (p *Panel) presentUser(r *web.Request) (any, error) {
 	return p.options.User(r)
 }
 
-func (p *Panel) navigation(*web.Request) ([]map[string]any, error) {
-	return []map[string]any{}, nil
+func (p *Panel) navigation(r *web.Request) ([]map[string]any, error) {
+	items := []map[string]any{}
+	for _, definition := range p.options.Resources {
+		listed, err := definition.listed(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		if !listed {
+			continue
+		}
+		key := definition.ResourceKey()
+		items = append(items, map[string]any{
+			"key":   key,
+			"label": definition.navLabel(),
+			"href":  p.options.Path + "/resources/" + key,
+		})
+	}
+
+	return items, nil
 }

@@ -20,7 +20,7 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: false,
-            detectTls: false,
+            detectTls: 'pulsar-go-demo.test',
         }),
         inertia(),
         react(),
@@ -28,7 +28,7 @@ export default defineConfig({
         wgslVitePlugin(),
     ]),
     server: {
-        host: 'localhost',
+        host: 'pulsar-go-demo.test',
         watch: { ignored: ['**/storage/**'] },
     },
 });

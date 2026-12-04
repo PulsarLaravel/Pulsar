@@ -1,0 +1,33 @@
+package panel
+
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/pagination"
+)
+
+type ResourceDefinition interface {
+	ResourceKey() string
+	Validate() error
+	navLabel() string
+	listed(ctx context.Context) (bool, error)
+	index(ctx context.Context, search string, page pagination.Page) (map[string]any, error)
+	show(ctx context.Context, id int64) (map[string]any, error)
+}
+
+func validateResources(definitions []ResourceDefinition) error {
+	seen := make(map[string]bool, len(definitions))
+	for _, definition := range definitions {
+		if err := definition.Validate(); err != nil {
+			return err
+		}
+		key := definition.ResourceKey()
+		if seen[key] {
+			return fmt.Errorf("panel: two resources use the key %q", key)
+		}
+		seen[key] = true
+	}
+
+	return nil
+}

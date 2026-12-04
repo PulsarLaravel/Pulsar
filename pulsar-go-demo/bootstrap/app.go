@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 	"panel.local/panel"
 
+	"app/admin"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -32,6 +33,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Proxies = []string{"127.0.0.1/32", "::1/128"}
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -75,4 +77,5 @@ func configurePanel(options *panel.Options) {
 	options.Share = func(*web.Request) (map[string]any, error) {
 		return map[string]any{"support_email": "help@fleet.test"}, nil
 	}
+	options.Resources = []panel.ResourceDefinition{admin.Cars}
 }

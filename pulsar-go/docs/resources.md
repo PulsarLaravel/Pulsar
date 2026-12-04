@@ -1,0 +1,140 @@
+# Resources
+
+A resource is one admin screen for one model: its list, its detail page, and eventually its create and edit forms.
+You describe a resource with a value of `panel.Resource`, and Pulsar builds every page from that description.
+Nothing in the panel knows about your models in advance.
+
+The worked example is the fleet demo's Cars resource, in `admin/cars.go`.
+
+## Declaring a resource
+
+```go
+var Cars = panel.Resource[models.Car, models.User]{
+	Key:   "cars",
+	Label: "Cars",
+	Name:  "Car",
+	Fields: []panel.Field{
+		panel.Number("Year", "year").Required().Min(1990).Max(2100),
+		panel.Text("VIN", "vin").Required().Max(17).Unique().Searchable(),
+		panel.Select("Location", "location_id", locationOptions).Required(),
+		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
+		panel.Text("Status", "status").HideFromForm(),
+		panel.DateTime("Updated", "updated_at"),
+	},
+	Policy: panel.Policy[models.Car, models.User]{
+		ViewAny: policies.ViewAnyCar(),
+		Create:  policies.CreateCar(),
+		View:    policies.ViewCar,
+		Update:  policies.UpdateCar,
+		Delete:  policies.DeleteCar,
+	},
+	Scope: carScope,
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `Key` | The URL segment, so `Key: "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
+| `Label` | The name in the navigation. |
+| `Name` | The singular name used in error messages, such as `Car has no editable field "status".` |
+| `Fields` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
+| `Policy` | Who may see the list, open a record, create, change, or delete one. |
+| `Scope` | Limits which records a user can reach at all. |
+
+Register resources in `configurePanel` in `bootstrap/app.go`:
+
+```go
+options.Resources = []panel.ResourceDefinition{admin.Cars}
+```
+
+Pulsar checks each resource when the app starts. A misspelled column, a `Select` without options, a key with
+uppercase letters or spaces, or two resources with the same key stop the app with an error that names the problem.
+
+## Fields
+
+Each field has a constructor that names the component the form and list use:
+
+| Constructor | Component | Notes |
+| --- | --- | --- |
+| `panel.Text(label, attribute)` | text | `Max` limits the length. |
+| `panel.Number(label, attribute)` | number | `Min` and `Max` limit the value. |
+| `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. |
+| `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
+
+Chainable settings:
+
+- `.Required()`: the form requires a value.
+- `.Min(n)`, `.Max(n)`: limits. On text fields, `Max` is the length.
+- `.Suffix("mi")`: a unit shown after the value.
+- `.Grouped()`: adds thousands separators to numbers, so `8250` shows as `8,250`.
+- `.Unique()`: the value must not match another record. The create and edit forms check it, and they arrive with the next pages, so until then it is only recorded.
+- `.Searchable()`: the list's search box matches this field (see [The list page](#the-list-page)).
+- `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()`: hide the field on that page. A hidden form field can't be written, even by a crafted request.
+
+## Policies
+
+Every resource needs a policy. An ability is a function that returns `nil` to allow an action, or an error to refuse
+it. Use `auth.Deny` for a message, and `auth.DenyAsNotFound` to hide that the record exists.
+
+- `ViewAny` decides whether the resource appears in navigation and whether its list opens.
+- `Create` decides whether the create form opens and saves.
+- `View`, `Update` and `Delete` take the record, so they can compare its data with the user's.
+
+For example, the Cars delete rule refuses a car that has reservations:
+
+```go
+return auth.Deny("This car has reservations and can't be deleted.")
+```
+
+Policies run on the server for every request, including requests that don't come from the panel's own pages.
+
+## Scope
+
+`Scope` narrows every query for a resource. Use it for tenant limits, so a company admin only sees their own
+company's records:
+
+```go
+func carScope(ctx context.Context, as *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
+	if as.CompanyID == nil {
+		return query, nil
+	}
+
+	locations, err := companyLocations(ctx, *as.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(locations))
+	for _, location := range locations {
+		ids = append(ids, location.ID)
+	}
+
+	return query.WhereIn("location_id", ids), nil
+}
+```
+
+A record outside the scope returns `404`, the same as a record that doesn't exist, so the panel doesn't reveal that
+it's there.
+
+## The list page
+
+The list at `/admin/resources/{key}` shows 25 records per page, newest first (by `id`). The search box matches any
+searchable field, case-insensitively, as a substring. `%` and `_` in the search match themselves, not wildcards.
+
+A bad page number (`0`, `-3`, `abc`) shows page 1. A page past the end shows an empty list with the real page
+number, not an error. Records the user's `ViewAny` or `Scope` doesn't allow never appear, and the total counts only
+what the user can see.
+
+The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags tell the page which
+actions to offer, and they are computed from the same policies the server enforces.
+
+## Reading and writing through code
+
+`Read`, `Update` and `Validate` are available for code outside the panel. They use the same fields, policies and scope
+as the panel, so custom code can't do what the panel refuses:
+
+```go
+values, err := admin.Cars.Read(ctx, &user, carID)
+err = admin.Cars.Update(ctx, &user, carID, map[string]any{"mileage": 9000})
+```
+
+Attributes that aren't declared, and fields hidden from the form, are rejected with a field error.

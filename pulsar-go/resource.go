@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -14,28 +15,53 @@ import (
 	"go.laravel.com/web"
 )
 
-type Field struct {
-	Attribute string
-	Label     string
-	Kind      string
-}
+var resourceKey = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 type Policy[M, U any] struct {
-	View   func(record *M) auth.Ability[U]
-	Update func(record *M) auth.Ability[U]
+	ViewAny auth.Ability[U]
+	Create  auth.Ability[U]
+	View    func(record *M) auth.Ability[U]
+	Update  func(record *M) auth.Ability[U]
+	Delete  func(record *M) auth.Ability[U]
 }
 
 type Resource[M, U any] struct {
+	Key    string
+	Label  string
 	Name   string
 	Fields []Field
 	Policy Policy[M, U]
+	Scope  func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
+}
+
+func (res Resource[M, U]) ResourceKey() string {
+	return res.Key
+}
+
+func (res Resource[M, U]) navLabel() string {
+	return res.Label
+}
+
+func (res Resource[M, U]) listed(ctx context.Context) (bool, error) {
+	if res.Policy.ViewAny == nil {
+		return false, nil
+	}
+
+	return auth.Can(ctx, res.Policy.ViewAny)
 }
 
 func (res Resource[M, U]) Validate() error {
+	if !resourceKey.MatchString(res.Key) {
+		return fmt.Errorf("panel: resource key %q must start with a lowercase letter and use only lowercase letters, digits and dashes", res.Key)
+	}
+
 	columns := columnsOf[M]()
 	for _, field := range res.Fields {
-		if _, ok := columns[field.Attribute]; !ok {
-			return fmt.Errorf("panel: %s has no column %q", res.Name, field.Attribute)
+		if _, ok := columns[field.attribute]; !ok {
+			return fmt.Errorf("panel: %s has no column %q", res.Name, field.attribute)
+		}
+		if field.component == "select" && field.options == nil {
+			return fmt.Errorf("panel: %s select %q has no options", res.Name, field.attribute)
 		}
 	}
 
@@ -46,7 +72,7 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 	if err := res.Validate(); err != nil {
 		return nil, err
 	}
-	record, err := model.Find[M](ctx, id)
+	record, err := res.find(ctx, as, id)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +84,7 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 	values := reflect.ValueOf(record)
 	read := make(map[string]any, len(res.Fields))
 	for _, field := range res.Fields {
-		read[field.Attribute] = values.FieldByIndex(columns[field.Attribute]).Interface()
+		read[field.attribute] = values.FieldByIndex(columns[field.attribute]).Interface()
 	}
 
 	return read, nil
@@ -73,7 +99,7 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 		return err
 	}
 
-	record, err := model.Find[M](ctx, id)
+	record, err := res.find(ctx, as, id)
 	if err != nil {
 		return err
 	}
@@ -86,10 +112,27 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 	return err
 }
 
+func (res Resource[M, U]) find(ctx context.Context, as *U, id int64) (M, error) {
+	query := model.Query[M]()
+	if res.Scope != nil {
+		scoped, err := res.Scope(ctx, as, query)
+		if err != nil {
+			var zero M
+
+			return zero, err
+		}
+		query = scoped
+	}
+
+	return query.Find(ctx, id)
+}
+
 func (res Resource[M, U]) coerce(values map[string]any) (db.Values, error) {
 	declared := make(map[string]Field, len(res.Fields))
 	for _, field := range res.Fields {
-		declared[field.Attribute] = field
+		if field.editable() {
+			declared[field.attribute] = field
+		}
 	}
 	columns := columnsOf[M]()
 	model := reflect.TypeFor[M]()
@@ -154,11 +197,11 @@ func describe(target reflect.Type) string {
 }
 
 func fieldLabel(field Field) string {
-	if field.Label != "" {
-		return field.Label
+	if field.label != "" {
+		return field.label
 	}
 
-	return field.Attribute
+	return field.attribute
 }
 
 func (res Resource[M, U]) authorize(ctx context.Context, as *U, ability func(*M) auth.Ability[U], record *M) error {
