@@ -97,8 +97,9 @@ impl<M: Model, U> Field<M, U> {
             lookup: None,
             read: Arc::new(move |model: &M| serde_json::to_value(column.get(model)).unwrap_or(Value::Null)),
             write: Arc::new(move |values: Values, value: Value| {
-                let typed: T = serde_json::from_value(value)
-                    .map_err(|_| format!("The {} field must be {component}.", label.to_lowercase()))?;
+                let typed: T = serde_json::from_value(value).map_err(|_| {
+                    format!("The {} field must be {}.", label.to_lowercase(), expected_kind(component))
+                })?;
 
                 Ok(values.set(attribute, typed))
             }),
@@ -169,6 +170,58 @@ impl<M: Model, U> Field<M, U> {
         self.searchable
     }
 
+    pub fn is_required(&self) -> bool {
+        self.required
+    }
+
+    pub fn is_unique(&self) -> bool {
+        self.unique
+    }
+
+    pub fn is_select(&self) -> bool {
+        self.component == "select"
+    }
+
+    pub fn required_message(&self) -> String {
+        format!("The {} field is required.", self.label.to_lowercase())
+    }
+
+    pub fn bounds_message(&self, value: &Value) -> Option<String> {
+        let label = self.label.to_lowercase();
+        if self.component == "text" {
+            let length = value.as_str()?.chars().count() as i64;
+
+            return self
+                .max
+                .filter(|max| length > *max)
+                .map(|max| format!("The {label} field must not be longer than {max} characters."));
+        }
+        let number = value.as_i64()?;
+        if let Some(min) = self.min.filter(|min| number < *min) {
+            return Some(format!("The {label} field must be at least {min}."));
+        }
+
+        self.max
+            .filter(|max| number > *max)
+            .map(|max| format!("The {label} field must not be greater than {max}."))
+    }
+
+    pub async fn allows_option(&self, user: &U, value: &Value) -> laravel::Result<bool> {
+        let Some(lookup) = self.lookup else {
+            return Ok(true);
+        };
+
+        Ok(lookup(user).await?.iter().any(|option| option.value == *value))
+    }
+
+    pub fn selected_message(&self) -> String {
+        format!("The selected {} is invalid.", self.label.to_lowercase())
+    }
+
+    pub fn taken_message(&self) -> String {
+        format!("The {} has already been taken.", self.label.to_lowercase())
+    }
+
     pub fn is_editable(&self) -> bool {
         !self.hide_form && self.component != "datetime"
     }
@@ -227,6 +280,13 @@ impl<M: Model, U> Field<M, U> {
         Ok(descriptor)
     }
 
+}
+
+fn expected_kind(component: &str) -> &'static str {
+    match component {
+        "number" => "a whole number",
+        _ => "a text value",
+    }
 }
 
 #[derive(Clone, Copy)]

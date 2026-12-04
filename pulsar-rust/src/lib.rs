@@ -174,7 +174,12 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                         .group(|route| {
                             route.get("/", dashboard);
                             route.get("/resources/{key}", pages::index::<U>);
+                            route.get("/resources/{key}/new", pages::create_form::<U>);
+                            route.post("/resources/{key}", pages::store::<U>);
                             route.get("/resources/{key}/{id}", pages::show::<U>);
+                            route.get("/resources/{key}/{id}/edit", pages::edit_form::<U>);
+                            route.put("/resources/{key}/{id}", pages::update::<U>);
+                            route.delete("/resources/{key}/{id}", pages::destroy::<U>);
                         });
                 });
         });

@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use serde::Deserialize;
 
 use crate::resource::Registry;
+use serde_json::{Map, Value};
 
 #[derive(Deserialize)]
 pub struct ResourceParams {
@@ -57,6 +58,95 @@ pub async fn show<U: Authenticatable>(
     let props = resource.show(&user, id).await?;
 
     Ok(inertia::render("Panel/ResourceDetail", props))
+}
+
+pub async fn create_form<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<ResourceParams>,
+) -> laravel::Result<Page> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+
+    let props = resource.form(&user, None).await?;
+
+    Ok(inertia::render("Panel/ResourceForm", props))
+}
+
+pub async fn edit_form<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<RecordParams>,
+) -> laravel::Result<Page> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let Ok(id) = params.id.parse::<u64>() else {
+        laravel::abort!(404);
+    };
+
+    let props = resource.form(&user, Some(id)).await?;
+
+    Ok(inertia::render("Panel/ResourceForm", props))
+}
+
+pub async fn store<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<ResourceParams>,
+    Json(values): Json<Map<String, Value>>,
+) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+
+    let id = resource.store(&user, values).await?;
+    inertia::flash("toast", "Created.")?;
+
+    Ok(Redirect::to(format!("{}/resources/{}/{id}", crate::panel_path(), params.key)))
+}
+
+pub async fn update<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<RecordParams>,
+    Json(values): Json<Map<String, Value>>,
+) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let Ok(id) = params.id.parse::<u64>() else {
+        laravel::abort!(404);
+    };
+
+    resource.replace(&user, id, values).await?;
+    inertia::flash("toast", "Saved.")?;
+
+    Ok(Redirect::to(format!("{}/resources/{}/{id}", crate::panel_path(), params.key)))
+}
+
+pub async fn destroy<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<RecordParams>,
+) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let Ok(id) = params.id.parse::<u64>() else {
+        laravel::abort!(404);
+    };
+
+    resource.remove(&user, id).await?;
+    inertia::flash("toast", "Deleted.")?;
+
+    Ok(Redirect::to(format!("{}/resources/{}", crate::panel_path(), params.key)))
 }
 
 async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {

@@ -59,6 +59,14 @@ pub trait ErasedResource<U>: Send + Sync {
     fn index<'a>(&'a self, user: &'a U, search: &'a str, page: u64) -> BoxFuture<'a, laravel::Result<Value>>;
 
     fn show<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<Value>>;
+
+    fn form<'a>(&'a self, user: &'a U, record: Option<u64>) -> BoxFuture<'a, laravel::Result<Value>>;
+
+    fn store<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<u64>>;
+
+    fn replace<'a>(&'a self, user: &'a U, id: u64, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<()>>;
+
+    fn remove<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<()>>;
 }
 
 pub struct Erased<R>(PhantomData<fn() -> R>);
@@ -102,6 +110,22 @@ where
 
     fn show<'a>(&'a self, user: &'a R::User, id: u64) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(show_record::<R>(user, id))
+    }
+
+    fn form<'a>(&'a self, user: &'a R::User, record: Option<u64>) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(form_props::<R>(user, record))
+    }
+
+    fn store<'a>(&'a self, user: &'a R::User, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<u64>> {
+        Box::pin(store_record::<R>(user, values))
+    }
+
+    fn replace<'a>(&'a self, user: &'a R::User, id: u64, values: Map<String, Value>) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(update::<R>(user, id, values))
+    }
+
+    fn remove<'a>(&'a self, user: &'a R::User, id: u64) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(destroy::<R>(user, id))
     }
 }
 
@@ -271,31 +295,7 @@ pub async fn update<R: Resource>(user: &R::User, id: u64, values: Map<String, Va
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
-    let fields = R::fields();
-    let mut errors = InvalidInput::new();
-    let mut assignments = Values::new();
-
-    for (attribute, value) in values {
-        let Some(field) = fields
-            .iter()
-            .find(|field| field.attribute == attribute && field.is_editable())
-        else {
-            errors.add(
-                attribute.clone(),
-                format!("{} has no editable field \"{attribute}\".", R::NAME),
-            );
-            continue;
-        };
-        match field.write(assignments.clone(), value) {
-            Ok(next) => assignments = next,
-            Err(message) => {
-                errors.add(attribute, message);
-            }
-        }
-    }
-    if !errors.is_empty() {
-        return Err(errors.into());
-    }
+    let assignments = validate_form::<R>(user, &values, Some(id), true).await?;
 
     let record = find_scoped::<R>(user, id).await?;
     R::update(user, &record).await?.authorize()?;
@@ -306,4 +306,164 @@ where
         .await?;
 
     Ok(())
+}
+
+async fn store_record<R: Resource>(user: &R::User, values: Map<String, Value>) -> laravel::Result<u64>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    R::create(user).await?.authorize()?;
+
+    let now = laravel::now().timestamp();
+    let assignments = validate_form::<R>(user, &values, None, false)
+        .await?
+        .set("created_at", now)
+        .set("updated_at", now);
+
+    let id = laravel::db::table(<R::Model as Model>::META.table)
+        .insert_get_id(assignments, <R::Model as Model>::META.key.name())
+        .await?;
+
+    Ok(id as u64)
+}
+
+async fn destroy<R: Resource>(user: &R::User, id: u64) -> laravel::Result<()>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let record = find_scoped::<R>(user, id).await?;
+    R::delete(user, &record).await?.authorize()?;
+
+    R::query()
+        .filter(<R::Model as Model>::META.key.eq(id))
+        .delete()
+        .await?;
+
+    Ok(())
+}
+
+async fn form_props<R: Resource>(user: &R::User, record: Option<u64>) -> laravel::Result<Value>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let fields = R::fields();
+    let (mode, values, action) = match record {
+        None => {
+            R::create(user).await?.authorize()?;
+            let values: Map<String, Value> = fields
+                .iter()
+                .filter(|field| field.shows_on(View::Form))
+                .map(|field| (field.attribute.to_owned(), Value::Null))
+                .collect();
+
+            ("create", values, json!({ "method": "post", "url": form_url::<R>(None) }))
+        }
+        Some(id) => {
+            let record = find_scoped::<R>(user, id).await?;
+            R::update(user, &record).await?.authorize()?;
+
+            (
+                "edit",
+                values_of(&fields, &record, View::Form),
+                json!({ "method": "put", "url": form_url::<R>(Some(id)) }),
+            )
+        }
+    };
+
+    Ok(json!({
+        "resource": describe_resource::<R>(user).await?,
+        "mode": mode,
+        "fields": describe_fields(user, &fields, View::Form).await?,
+        "values": values,
+        "action": action,
+    }))
+}
+
+fn form_url<R: Resource>(id: Option<u64>) -> String {
+    let base = format!("{}/resources/{}", crate::panel_path(), R::KEY);
+
+    match id {
+        None => base,
+        Some(id) => format!("{base}/{id}"),
+    }
+}
+
+async fn validate_form<R: Resource>(
+    user: &R::User,
+    values: &Map<String, Value>,
+    record: Option<u64>,
+    partial: bool,
+) -> laravel::Result<Values>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let fields = R::fields();
+    let mut errors = InvalidInput::new();
+    let mut assignments = Values::new();
+
+    for attribute in values.keys() {
+        if !fields
+            .iter()
+            .any(|field| field.attribute == attribute && field.is_editable())
+        {
+            errors.add(
+                attribute.clone(),
+                format!("{} has no editable field \"{attribute}\".", R::NAME),
+            );
+        }
+    }
+
+    for field in fields.iter().filter(|field| field.is_editable()) {
+        let attribute = field.attribute.to_owned();
+        let value = match values.get(&attribute) {
+            Some(value) if !value.is_null() && value.as_str() != Some("") => value,
+            _ => {
+                if field.is_required() && (!partial || values.contains_key(&attribute)) {
+                    errors.add(attribute, field.required_message());
+                }
+                continue;
+            }
+        };
+
+        if let Some(message) = field.bounds_message(value) {
+            errors.add(attribute, message);
+            continue;
+        }
+        if !field.allows_option(user, value).await? {
+            errors.add(attribute, field.selected_message());
+            continue;
+        }
+        if field.is_unique() && value_taken::<R>(&attribute, value, record).await? {
+            errors.add(attribute, field.taken_message());
+            continue;
+        }
+
+        match field.write(assignments.clone(), value.clone()) {
+            Ok(next) => assignments = next,
+            Err(message) => {
+                errors.add(attribute, message);
+            }
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+
+    Ok(assignments)
+}
+
+async fn value_taken<R: Resource>(attribute: &str, value: &Value, record: Option<u64>) -> laravel::Result<bool>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let Some(text) = value.as_str() else {
+        return Ok(false);
+    };
+    let mut query = R::query().filter(laravel::db::col(attribute).eq(text.to_owned()));
+    if let Some(id) = record {
+        query = query.filter(<R::Model as Model>::META.key.ne(id));
+    }
+
+    query.exists().await
 }
