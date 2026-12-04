@@ -62,7 +62,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
-    pub fn replacing_inertia<M: 'static>(mut self) -> Self {
+    pub fn replacing_inertia<M: laravel::inertia::Middleware>(mut self) -> Self {
         self.exclude_app_inertia = |group| group.without_middleware::<M>();
         self
     }
