@@ -7,6 +7,8 @@ mod filter;
 mod inertia;
 mod lens;
 mod login;
+#[cfg(feature = "spatie-markdown")]
+mod markdown;
 mod pages;
 #[cfg(feature = "spatie-permission")]
 pub mod permission;
@@ -14,6 +16,8 @@ mod relations;
 mod resource;
 mod share;
 pub mod skills;
+#[cfg(feature = "spatie-tags")]
+pub mod tags;
 mod teams;
 
 use std::future::Future;
@@ -171,6 +175,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self.markdown = Some(Arc::new(move |source| Box::pin(render(source))));
 
         self
+    }
+
+    #[cfg(feature = "spatie-markdown")]
+    pub fn markdown(self) -> Self {
+        self.markdown_renderer(|source: String| async move { markdown::render(&source) })
     }
 
     pub fn action_ran<F, Fut>(mut self, ran: F) -> Self

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	spatietags "github.com/spatie/laravel-tags-go"
 	"go.laravel.com/laraveltest"
 
 	"app/models"
@@ -92,8 +93,14 @@ func TestFilteringCarsByFeatureKeepsTheScope(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	everything := sortedRowIDs(t, client.ActingAs(&admin), "/admin/resources/cars?filter_feature=Wi-Fi")
-	acme := sortedRowIDs(t, actingAsFleetUser(t, client, "coordinator@acme.test"), "/admin/resources/cars?filter_feature=Wi-Fi")
+	wifi, err := spatietags.From(client.Context()).Find(client.Context(), "Wi-Fi", spatietags.Selection{Type: ptr("features")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/admin/resources/cars?filter_feature=" + itoa(wifi.ID)
+
+	everything := sortedRowIDs(t, client.ActingAs(&admin), path)
+	acme := sortedRowIDs(t, actingAsFleetUser(t, client, "coordinator@acme.test"), path)
 
 	if !slices.Equal(everything, []float64{1, 2, 6}) {
 		t.Fatalf("admin rows = %v", everything)
@@ -101,6 +108,10 @@ func TestFilteringCarsByFeatureKeepsTheScope(t *testing.T) {
 	if !slices.Equal(acme, []float64{1, 2}) {
 		t.Fatalf("coordinator rows = %v", acme)
 	}
+}
+
+func ptr[T any](value T) *T {
+	return &value
 }
 
 func TestDriverDetailShowsLanguages(t *testing.T) {

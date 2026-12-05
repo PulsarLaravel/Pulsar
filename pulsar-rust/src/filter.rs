@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::Arc;
 
 use laravel::db::Builder;
@@ -37,6 +38,29 @@ impl<M: 'static, U: 'static> Filter<M, U> {
             label,
             kind: "select",
             options: Some(Arc::new(move |user| options(user))),
+            apply: Arc::new(move |user, query, input| {
+                let selected = input.selected.as_ref().map(value_text).unwrap_or_default();
+
+                apply(user, query, &selected)
+            }),
+        }
+    }
+
+    pub fn select_from<Options, Listed>(
+        key: &'static str,
+        label: &'static str,
+        options: Options,
+        apply: impl Fn(&U, Builder<M>, &str) -> Builder<M> + Send + Sync + 'static,
+    ) -> Self
+    where
+        Options: Fn() -> Listed + Send + Sync + 'static,
+        Listed: Future<Output = laravel::Result<Vec<SelectOption>>> + Send + 'static,
+    {
+        Self {
+            key,
+            label,
+            kind: "select",
+            options: Some(Arc::new(move |_user| Box::pin(options()))),
             apply: Arc::new(move |user, query, input| {
                 let selected = input.selected.as_ref().map(value_text).unwrap_or_default();
 
