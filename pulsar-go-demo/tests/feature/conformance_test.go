@@ -29,6 +29,7 @@ type conformanceScenario struct {
 	Referer   string            `json:"referer"`
 	Headers   map[string]string `json:"headers"`
 	Follow    bool              `json:"follow"`
+	Partial   []string          `json:"partial"`
 	Languages []string          `json:"languages"`
 }
 
@@ -79,6 +80,11 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 	}
 	for name, value := range scenario.Headers {
 		client = client.WithHeader(name, value)
+	}
+	if len(scenario.Partial) > 0 {
+		client = client.
+			WithHeader("X-Inertia-Partial-Data", strings.Join(scenario.Partial, ",")).
+			WithHeader("X-Inertia-Partial-Component", "Panel/ResourceDetail")
 	}
 
 	response := sendConformanceRequest(client, scenario)

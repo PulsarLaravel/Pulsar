@@ -26,6 +26,8 @@ struct Scenario {
     headers: Option<std::collections::BTreeMap<String, String>>,
     #[serde(default)]
     follow: bool,
+    #[serde(default)]
+    partial: Vec<String>,
     languages: Vec<String>,
 }
 
@@ -107,6 +109,11 @@ async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel
         request = request
             .header("x-inertia", "true")
             .header("x-inertia-version", panel::asset_version());
+    }
+    if !scenario.partial.is_empty() {
+        request = request
+            .header("x-inertia-partial-data", scenario.partial.join(","))
+            .header("x-inertia-partial-component", "Panel/ResourceDetail");
     }
     if let Some(referer) = &scenario.referer {
         request = request.from(referer);

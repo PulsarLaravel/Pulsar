@@ -8,8 +8,11 @@ contract in `docs/protocol/`.
 - Each backend's test (`TestConformance` in `pulsar-go-demo`, `conformance` in `pulsar-rust-demo`) runs its
   scenarios on the seeded fleet and writes `{status, location, component, props}` to
   `captures/<language>/<name>.json`. `props` always includes `errors` and `flash`.
-- `conformance.test.ts` checks two things: every capture with a `schema` validates against it, and the Go and Rust
-  captures of a scenario in both languages are equal once parsed.
+- A scenario with `partial` (for example `["relations.cars"]`) is sent as an Inertia partial reload of
+  `Panel/ResourceDetail` asking for only those props, the way a detail page loads its deferred relations.
+- `conformance.test.ts` checks three things: every capture with a `schema` validates against it, every `partial`
+  capture holds the props it asked for, and the Go and Rust captures of a scenario in both languages are equal once
+  parsed. `panel.name` is left out of that comparison, since each app names its own panel.
 
 Run everything with:
 

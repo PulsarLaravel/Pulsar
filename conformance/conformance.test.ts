@@ -8,6 +8,7 @@ import addFormats from "ajv-formats";
 type Scenario = {
   name: string;
   schema?: string;
+  partial?: string[];
   languages: string[];
 };
 
@@ -56,6 +57,16 @@ describe("conformance captures", () => {
       it(`${language} captured ${scenario.name}`, () => {
         expect(capture(language, scenario.name)).toBeTruthy();
       });
+
+      if (scenario.partial) {
+        it(`${language} ${scenario.name} loads ${scenario.partial.join(", ")}`, () => {
+          const props = capture(language, scenario.name).props ?? {};
+          for (const path of scenario.partial!) {
+            const loaded = path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], props);
+            expect(loaded, path).toBeTruthy();
+          }
+        });
+      }
 
       if (scenario.schema) {
         it(`${language} ${scenario.name} matches the ${scenario.schema} schema`, () => {

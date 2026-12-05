@@ -213,5 +213,107 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "location-detail",
+    "method": "GET",
+    "path": "/admin/resources/locations/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "location-detail-cars",
+    "method": "GET",
+    "path": "/admin/resources/locations/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.cars"
+    ]
+  },
+  {
+    "name": "location-detail-cars-page-2",
+    "method": "GET",
+    "path": "/admin/resources/locations/1?cars_page=2",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.cars"
+    ]
+  },
+  {
+    "name": "car-index-belongs-to-badge-color",
+    "method": "GET",
+    "path": "/admin/resources/cars",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "driver-detail-decimal",
+    "method": "GET",
+    "path": "/admin/resources/drivers/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "unavailability-index-morph-to",
+    "method": "GET",
+    "path": "/admin/resources/unavailabilities",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "car-detail-unavailabilities",
+    "method": "GET",
+    "path": "/admin/resources/cars/4",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.unavailabilities"
+    ]
+  },
+  {
+    "name": "car-create-from-location",
+    "method": "GET",
+    "path": "/admin/resources/cars/new?via=locations&via_id=1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-form"
   }
 ]
