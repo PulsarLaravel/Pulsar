@@ -225,6 +225,7 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
             { "key": "companies", "label": "Companies", "href": "/admin/resources/companies" },
             { "key": DriversResource::KEY, "label": "Drivers", "href": "/admin/resources/drivers" },
             { "key": "locations", "label": "Locations", "href": "/admin/resources/locations" },
+            { "key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations" },
             { "key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities" },
         ])
     );

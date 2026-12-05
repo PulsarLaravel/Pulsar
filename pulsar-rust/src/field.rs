@@ -65,8 +65,17 @@ pub struct Field<M, U> {
     equals: Equals,
 }
 
+pub trait TextValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {}
+
+impl TextValue for String {}
+
+impl TextValue for Option<String> {}
+
 impl<M: Model, U> Field<M, U> {
-    pub fn text(label: &'static str, column: Column<M, String>) -> Self {
+    pub fn text<T: TextValue>(label: &'static str, column: Column<M, T>) -> Self
+    where
+        Column<M, T>: Copy + Send + Sync + 'static,
+    {
         Self::bind(label, "text", column)
     }
 

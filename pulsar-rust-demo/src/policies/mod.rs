@@ -1,11 +1,13 @@
 mod car;
 mod company;
 mod driver;
+mod reservation;
 mod unavailability;
 
 pub use car::CarPolicy;
 pub use company::{CompanyPolicy, LocationPolicy};
 pub use driver::DriverPolicy;
+pub use reservation::ReservationPolicy;
 pub use unavailability::UnavailabilityPolicy;
 
 use crate::models::{Location, User};

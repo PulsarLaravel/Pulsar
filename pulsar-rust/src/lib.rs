@@ -23,7 +23,7 @@ use laravel::inertia::{Page, render};
 use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
-pub use field::{Field, SelectOption, View};
+pub use field::{Field, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
