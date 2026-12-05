@@ -40,6 +40,9 @@ pub(crate) type ActionGate<U> = Arc<
         + Sync,
 >;
 
+pub(crate) type RequestHook =
+    Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
+
 pub(crate) struct Hooks<U> {
     pub teams: Option<TeamsHook<U>>,
     pub action_gate: Option<ActionGate<U>>,
@@ -117,11 +120,12 @@ fn describe(current: Option<&Team>, teams: &[Team]) -> Value {
 
 pub struct PanelContext<U> {
     hooks: Hooks<U>,
+    before: Vec<RequestHook>,
 }
 
 impl<U> PanelContext<U> {
-    pub(crate) fn new(hooks: Hooks<U>) -> Self {
-        Self { hooks }
+    pub(crate) fn new(hooks: Hooks<U>, before: Vec<RequestHook>) -> Self {
+        Self { hooks, before }
     }
 }
 
@@ -129,12 +133,16 @@ impl<U> Clone for PanelContext<U> {
     fn clone(&self) -> Self {
         Self {
             hooks: self.hooks.clone(),
+            before: self.before.clone(),
         }
     }
 }
 
 impl<U: Authenticatable> laravel::http::Middleware for PanelContext<U> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        for hook in &self.before {
+            hook().await?;
+        }
         let Some(teams) = &self.hooks.teams else {
             return Ok(next.run(request).await);
         };

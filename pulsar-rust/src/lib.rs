@@ -6,6 +6,8 @@ mod inertia;
 mod lens;
 mod login;
 mod pages;
+#[cfg(feature = "spatie-permission")]
+pub mod permission;
 mod relations;
 mod resource;
 mod share;
@@ -62,6 +64,9 @@ pub struct PanelServiceProvider<U> {
     replaced_inertia: bool,
     teams: Option<teams::TeamsHook<U>>,
     action_gate: Option<teams::ActionGate<U>>,
+    before_request: Vec<teams::RequestHook>,
+    permission_names: Vec<String>,
+    permission_error: Option<String>,
     user: PhantomData<fn() -> U>,
 }
 
@@ -79,6 +84,9 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             replaced_inertia: false,
             teams: None,
             action_gate: None,
+            before_request: Vec::new(),
+            permission_names: Vec::new(),
+            permission_error: None,
             user: PhantomData,
         }
     }
@@ -143,6 +151,27 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
+    #[cfg(feature = "spatie-permission")]
+    pub fn permissions<C: permission::Permissions<User = U>>(mut self) -> Self {
+        self = self
+            .resource::<permission::RolesResource<C>>()
+            .resource::<permission::PermissionsResource<C>>();
+        let catalog = permission::Catalog::new(&self.resources);
+        self.permission_error = permission::check(&C::config(), &catalog.generated).err();
+        self.permission_names = catalog.generated.clone();
+        self.action_gate = Some(teams::action_gate(
+            |user: U, resource: &'static str, action: &'static str| async move {
+                permission::can::<C>(&user, &format!("run {action} on {resource}")).await
+            },
+        ));
+        self.before_request.push(permission::hook::<C>(catalog));
+        self
+    }
+
+    pub fn permission_names(&self) -> Vec<String> {
+        self.permission_names.clone()
+    }
+
     pub fn dashboard(mut self, dashboard: Dashboard<U>) -> Self {
         self.dashboards.push(dashboard);
         self
@@ -197,7 +226,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             teams: self.teams.clone(),
             action_gate: self.action_gate.clone(),
         };
-        let context = PanelContext::new(hooks.clone());
+        let context = PanelContext::new(hooks.clone(), self.before_request.clone());
         let gate = Gate::<U> {
             allows: self.gate.clone(),
         };
@@ -247,6 +276,9 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     }
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        if let Some(error) = &self.permission_error {
+            return Err(laravel::Error::msg(error.clone()));
+        }
         if !self.replaced_inertia {
             return Err(laravel::Error::msg(
                 "panel: call .replacing_inertia::<HandleInertiaRequests>() on PanelServiceProvider so panel routes skip the app's Inertia middleware",
