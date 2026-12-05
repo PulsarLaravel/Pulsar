@@ -39,6 +39,8 @@ type Resource[M, U any] struct {
 	Lenses   []Lens[M, U]
 	Actions  []Action[M, U]
 	Defaults func(ctx context.Context, as *U) (map[string]any, error)
+
+	HideFromGlobalSearch bool
 }
 
 func (res Resource[M, U]) title(record M) string {

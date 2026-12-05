@@ -125,6 +125,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/{id}/media/{media}", p.media)
 		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
+		admin.Get("/search", p.globalSearch)
 		if p.options.AI != nil {
 			admin.Get("/ai/conversation", p.aiConversation)
 			admin.Post("/ai/messages", p.aiSend)

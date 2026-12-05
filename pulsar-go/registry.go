@@ -48,6 +48,7 @@ type ResourceDefinition interface {
 	importRows(ctx context.Context, headers []string, rows [][]any, format string) (int, []string, error)
 	tools(singular func(key string) string) []tool
 	recordTitle(ctx context.Context, id int64) (string, bool, error)
+	globalSearch(ctx context.Context, term string) ([]map[string]any, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {

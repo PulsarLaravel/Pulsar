@@ -1,0 +1,180 @@
+package feature_test
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"panel.local/panel"
+
+	"app/admin"
+	"app/models"
+	"app/policies"
+)
+
+type searchGroup struct {
+	Resource struct {
+		Key   string `json:"key"`
+		Label string `json:"label"`
+	} `json:"resource"`
+	Results []struct {
+		ID    int64  `json:"id"`
+		Title string `json:"title"`
+		Href  string `json:"href"`
+	} `json:"results"`
+}
+
+func searchFor(t *testing.T, client *laraveltest.Client, user *models.User, query string) []searchGroup {
+	t.Helper()
+	response := client.ActingAs(user).Get("/admin/search?q=" + query).AssertOK()
+	var answer struct {
+		Query  string        `json:"query"`
+		Groups []searchGroup `json:"groups"`
+	}
+	if err := json.Unmarshal([]byte(response.Body), &answer); err != nil {
+		t.Fatal(err)
+	}
+
+	return answer.Groups
+}
+
+func groupKeys(groups []searchGroup) []string {
+	keys := []string{}
+	for _, group := range groups {
+		keys = append(keys, group.Resource.Key)
+	}
+
+	return keys
+}
+
+func groupIDs(groups []searchGroup, key string) []int64 {
+	for _, group := range groups {
+		if group.Resource.Key != key {
+			continue
+		}
+		ids := []int64{}
+		for _, result := range group.Results {
+			ids = append(ids, result.ID)
+		}
+
+		return ids
+	}
+
+	return nil
+}
+
+func listedIDs(t *testing.T, client *laraveltest.Client, user *models.User, path string) []int64 {
+	t.Helper()
+	ids := []int64{}
+	for _, row := range rowsOf(t, visitPanelPage(t, client.ActingAs(user), path)) {
+		ids = append(ids, int64(row["id"].(float64)))
+	}
+
+	return ids
+}
+
+func TestGlobalSearchGroupsUpToFiveResultsPerResource(t *testing.T) {
+	client := clientWithPanel(t, func(*panel.Options) {})
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	groups := searchFor(t, client, &admin, "FLT-000")
+
+	listed := listedIDs(t, client, &admin, "/admin/resources/cars?search=FLT-000")
+	if !slices.Equal(groupKeys(groups), []string{"cars"}) || !slices.Equal(groupIDs(groups, "cars"), listed[:5]) {
+		t.Fatalf("groups = %+v, want cars %v", groups, listed[:5])
+	}
+	first := groups[0]
+	if first.Resource.Label != "Cars" || first.Results[0].Href != "/admin/resources/cars/9" || first.Results[0].Title == "" {
+		t.Fatalf("first = %+v", first)
+	}
+}
+
+func TestGlobalSearchSpansResourcesInNavigationOrder(t *testing.T) {
+	client := clientWithPanel(t, func(*panel.Options) {})
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	groups := searchFor(t, client, &admin, "acme")
+
+	keys := groupKeys(groups)
+	if len(keys) < 2 || !slices.Contains(keys, "companies") || !slices.Contains(keys, "locations") {
+		t.Fatalf("keys = %v", keys)
+	}
+	if slices.Index(keys, "companies") > slices.Index(keys, "locations") {
+		t.Fatalf("keys = %v, want navigation order", keys)
+	}
+}
+
+func TestGlobalSearchKeepsToTheScope(t *testing.T) {
+	client := clientWithPanel(t, func(*panel.Options) {})
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+
+	groups := searchFor(t, client, &coordinator, "FLT")
+
+	listed := listedIDs(t, client, &coordinator, "/admin/resources/cars?search=FLT")
+	want := listed[:min(5, len(listed))]
+	if !slices.Equal(groupIDs(groups, "cars"), want) {
+		t.Fatalf("cars = %v, want %v", groupIDs(groups, "cars"), want)
+	}
+}
+
+func TestGlobalSearchLeavesOutRecordsTheViewPolicyRefuses(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) {
+		resources := slices.Clone(options.Resources)
+		for index, definition := range resources {
+			if definition.ResourceKey() != "cars" {
+				continue
+			}
+			cars := admin.Cars
+			cars.Policy.View = func(car *models.Car) auth.Ability[models.User] {
+				if car.ID == 9 || car.ID == 8 {
+					return func(context.Context, *models.User) error { return auth.Deny("hidden") }
+				}
+
+				return policies.ViewCar(car)
+			}
+			resources[index] = cars
+		}
+		options.Resources = resources
+	})
+	user := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	ids := groupIDs(searchFor(t, client, &user, "FLT-000"), "cars")
+
+	if !slices.Equal(ids, []int64{7, 6, 5, 4, 3}) {
+		t.Fatalf("ids = %v, want five visible cars", ids)
+	}
+}
+
+func TestGlobalSearchCanBeTurnedOffPerResource(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) {
+		resources := slices.Clone(options.Resources)
+		for index, definition := range resources {
+			if definition.ResourceKey() == "cars" {
+				cars := admin.Cars
+				cars.HideFromGlobalSearch = true
+				resources[index] = cars
+			}
+		}
+		options.Resources = resources
+	})
+	user := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	if keys := groupKeys(searchFor(t, client, &user, "FLT")); slices.Contains(keys, "cars") {
+		t.Fatalf("keys = %v", keys)
+	}
+}
+
+func TestGlobalSearchNeedsTwoCharactersAndTreatsWildcardsLiterally(t *testing.T) {
+	client := clientWithPanel(t, func(*panel.Options) {})
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	short := searchFor(t, client, &admin, "F")
+	wild := searchFor(t, client, &admin, "%25%25")
+
+	if len(short) != 0 || len(wild) != 0 {
+		t.Fatalf("short = %v, wild = %v", short, wild)
+	}
+}
