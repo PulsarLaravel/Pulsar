@@ -18,6 +18,7 @@ pub mod permission;
 mod relations;
 mod resource;
 pub mod schema;
+mod search;
 mod share;
 pub mod skills;
 pub mod spreadsheet;
@@ -486,6 +487,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             );
                             route.post("/uploads/{key}/{field}", media::upload::<U>);
                             route.post("/team", teams::switch::<U>);
+                            route.get("/search", search::search::<U>);
                             if ai_routes {
                                 route.get("/ai/conversation", ai::conversation::<U>);
                                 route.post("/ai/messages", ai::send::<U>);

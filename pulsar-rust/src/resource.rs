@@ -44,6 +44,7 @@ pub trait Resource: Send + Sync + 'static {
     const KEY: &'static str;
     const LABEL: &'static str;
     const NAME: &'static str;
+    const GLOBALLY_SEARCHABLE: bool = true;
 
     fn fields() -> Vec<Field<Self::Model, Self::User>>;
 
@@ -199,6 +200,12 @@ pub trait ErasedResource<U>: Send + Sync {
         id: u64,
     ) -> BoxFuture<'a, laravel::Result<Option<String>>>;
 
+    fn global_search<'a>(
+        &'a self,
+        user: &'a U,
+        term: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<Value>>>;
+
     fn tool_listed<'a>(
         &'a self,
         user: &'a U,
@@ -342,6 +349,14 @@ where
 
     fn tools(&self) -> Vec<ToolSpec> {
         tools::specs::<R>()
+    }
+
+    fn global_search<'a>(
+        &'a self,
+        user: &'a R::User,
+        term: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<Value>>> {
+        Box::pin(global_search::<R>(user, term))
     }
 
     fn record_title<'a>(
@@ -835,6 +850,53 @@ where
         403 => Ok(vec!["This action is unauthorized.".to_owned()]),
         _ => Err(error),
     }
+}
+
+const GLOBAL_SEARCH_LIMIT: usize = 5;
+const GLOBAL_SEARCH_BATCH: u64 = 25;
+const GLOBAL_SEARCH_SCAN: u64 = 200;
+
+async fn global_search<R: Resource>(user: &R::User, term: &str) -> laravel::Result<Vec<Value>> {
+    let fields = R::fields();
+    let Some(condition) = searchable_condition(&fields, term).filter(|_| R::GLOBALLY_SEARCHABLE)
+    else {
+        return Ok(Vec::new());
+    };
+    if !R::view_any(user).await?.allowed() {
+        return Ok(Vec::new());
+    }
+    let mut results = Vec::new();
+    let mut offset = 0;
+    while offset < GLOBAL_SEARCH_SCAN {
+        let records = R::scope(user, R::query())
+            .await?
+            .filter(condition.clone())
+            .order_by(<R::Model as Model>::META.key.desc())
+            .limit(GLOBAL_SEARCH_BATCH)
+            .offset(offset)
+            .get()
+            .await?;
+        for record in &records {
+            if !R::view(user, record).await?.allowed() {
+                continue;
+            }
+            let id = R::record_id(record);
+            results.push(json!({
+                "id": id,
+                "title": R::title(record),
+                "href": format!("{}/resources/{}/{id}", crate::panel_path(), R::KEY),
+            }));
+            if results.len() == GLOBAL_SEARCH_LIMIT {
+                return Ok(results);
+            }
+        }
+        if (records.len() as u64) < GLOBAL_SEARCH_BATCH {
+            break;
+        }
+        offset += GLOBAL_SEARCH_BATCH;
+    }
+
+    Ok(results)
 }
 
 async fn export_rows<R: Resource>(
