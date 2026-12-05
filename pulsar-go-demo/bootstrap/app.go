@@ -66,6 +66,7 @@ func share(r *web.Request) (inertia.Props, error) {
 }
 
 func configurePanel(options *panel.Options) {
+	options.Name = "Fleet Go"
 	options.Gate = func(r *web.Request) (bool, error) {
 		return models.CurrentUser(r.Context()).IsAdmin, nil
 	}

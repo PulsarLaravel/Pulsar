@@ -15,6 +15,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(
                 panel::PanelServiceProvider::new()
+                    .name("Fleet Rust")
                     .replacing_inertia::<HandleInertiaRequests>()
                     .resource::<CarsResource>()
                     .resource::<DriversResource>()

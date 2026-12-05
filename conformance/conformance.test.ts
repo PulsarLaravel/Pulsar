@@ -31,6 +31,16 @@ for (const name of schemaFiles) {
   ajv.addSchema(JSON.parse(readFileSync(resolve(protocol, `${name}.schema.json`), "utf8")));
 }
 
+function comparable(captured: Capture): Capture {
+  const panel = captured.props?.panel as Record<string, unknown> | undefined;
+  if (!panel) {
+    return captured;
+  }
+  const { name: _name, ...rest } = panel;
+
+  return { ...captured, props: { ...captured.props, panel: rest } };
+}
+
 function capture(language: string, name: string): Capture {
   const file = resolve(captures, language, `${name}.json`);
   if (!existsSync(file)) {
@@ -61,7 +71,7 @@ describe("conformance captures", () => {
       it(`${scenario.name} is identical in go and rust`, () => {
         const [first, ...rest] = scenario.languages;
         for (const language of rest) {
-          expect(capture(language, scenario.name)).toEqual(capture(first, scenario.name));
+          expect(comparable(capture(language, scenario.name))).toEqual(comparable(capture(first, scenario.name)));
         }
       });
     }

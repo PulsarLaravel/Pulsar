@@ -33,7 +33,7 @@ async fn login_page_renders_with_shared_props(app: Application) -> laravel::Resu
     assert_eq!(page["component"], "Panel/Login");
     assert_eq!(
         page["props"]["panel"],
-        serde_json::json!({ "name": "Admin", "path": "/admin" })
+        serde_json::json!({ "name": "Fleet Rust", "path": "/admin" })
     );
     assert_eq!(page["props"]["auth"]["user"], Value::Null);
     assert_eq!(page["props"]["navigation"], serde_json::json!([]));
