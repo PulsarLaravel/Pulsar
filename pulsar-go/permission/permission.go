@@ -359,6 +359,20 @@ func checkGrant[U any](ctx context.Context, config Config, field string, wanted 
 	return nil
 }
 
+func checkSuperAdminChange[U any](ctx context.Context, config Config, field string, before, after bool) error {
+	if before == after {
+		return nil
+	}
+	unrestricted, err := isSuperAdmin(ctx, config, auth.User[U](ctx))
+	if err != nil || unrestricted {
+		return err
+	}
+	var invalid validation.Errors
+	invalid.Add(field, escalationMessage)
+
+	return &web.InputError{Fields: invalid}
+}
+
 func added(chosen []any, existing []string) []string {
 	fresh := []string{}
 	for _, value := range chosen {

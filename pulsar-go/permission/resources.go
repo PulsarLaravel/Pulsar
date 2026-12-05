@@ -292,6 +292,13 @@ func RolesField[M, U any](config Config) panel.Field {
 		if err != nil {
 			return err
 		}
+		chosen := []string{}
+		for _, value := range values {
+			chosen = append(chosen, fmt.Sprint(value))
+		}
+		if err := checkSuperAdminChange[U](ctx, config, "roles", slices.Contains(existing, config.SuperAdmin), slices.Contains(chosen, config.SuperAdmin)); err != nil {
+			return err
+		}
 		wanted := []string{}
 		for _, name := range added(values, existing) {
 			granted, err := spatie.From(ctx).RolePermissions(ctx, spatie.Name(name), config.Guard)

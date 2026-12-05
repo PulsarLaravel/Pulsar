@@ -223,7 +223,10 @@ impl<M: Model, U> Field<M, U> {
         field
     }
 
-    pub fn rule(mut self, check: impl Fn(&Value) -> Option<String> + Send + Sync + 'static) -> Self {
+    pub fn rule(
+        mut self,
+        check: impl Fn(&Value) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
         self.rules.push(Arc::new(check));
 
         self

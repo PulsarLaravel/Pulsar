@@ -425,6 +425,14 @@ async fn save_roles<C: Permissions>(
 ) -> laravel::Result<()> {
     let chosen = printed(values);
     let existing = held_roles::<C>(record).await?;
+    let super_admin = C::config().super_admin;
+    if existing.contains(&super_admin) != chosen.contains(&super_admin)
+        && !super::super_admin::<C>(editor).await?
+    {
+        return Err(laravel::validation::InvalidInput::new()
+            .with("roles", super::ESCALATION)
+            .into());
+    }
     let registrar = laravel::resolve::<Registrar<C::Role>>().await?;
     let team = match registrar.config().teams {
         true => team_id(),
