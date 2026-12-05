@@ -1,4 +1,6 @@
 mod action;
+#[cfg(feature = "spatie-activitylog")]
+pub mod activity;
 mod dashboard;
 mod field;
 mod filter;
@@ -168,6 +170,33 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             self.action_ran.take(),
             teams::action_ran(ran),
         ));
+        self
+    }
+
+    #[cfg(feature = "spatie-activitylog")]
+    pub fn activity<C: activity::Activity<User = U>>(mut self) -> Self
+    where
+        u64: laravel::model::ComparableTo<
+                <<C::Users as Resource>::Model as laravel::model::Model>::Key,
+            >,
+    {
+        let labels: Vec<(&'static str, Vec<(&'static str, &'static str)>)> = self
+            .resources
+            .iter()
+            .map(|resource| (resource.key(), resource.action_list()))
+            .collect();
+        self = self.resource::<activity::ActivityResource<C>>();
+        let logged = teams::action_ran(
+            move |user: U, resource: &'static str, action: &'static str, id: u64| {
+                let label = labels
+                    .iter()
+                    .find(|(key, _)| *key == resource)
+                    .and_then(|(_, actions)| actions.iter().find(|(key, _)| *key == action))
+                    .map_or(action, |(_, label)| *label);
+                activity::log_action::<C>(user, resource, label, action, id)
+            },
+        );
+        self.action_ran = Some(teams::chained(self.action_ran.take(), logged));
         self
     }
 

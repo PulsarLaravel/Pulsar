@@ -834,6 +834,15 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
         field
     }
 
+    #[cfg(feature = "spatie-activitylog")]
+    pub(crate) fn morph_target(mut self, target: crate::relations::MorphTarget<U>) -> Self {
+        if let Some(morph) = &mut self.morph {
+            morph.targets.push(target);
+        }
+
+        self
+    }
+
     pub fn type_of<R: Resource<User = U>>(mut self, value: &'static str) -> Self
     where
         u64: ComparableTo<<R::Model as Model>::Key>,

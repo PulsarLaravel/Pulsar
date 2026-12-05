@@ -77,7 +77,7 @@ func (doc *document) Scan(src any) error {
 
 var Migration = db.Migration{Name: "2026_12_04_100000_create_panel_activity_view", Run: func(ctx context.Context) error {
 	_, err := db.Unprepared(ctx, `CREATE VIEW panel_activity AS
-SELECT id, log_name, description, event,
+SELECT id, log_name, description, COALESCE(event, '') AS event,
        COALESCE(subject_type, '') AS subject_type,
        COALESCE(CAST(subject_id AS INTEGER), 0) AS subject_id,
        COALESCE(causer_type, '') AS causer_type,
