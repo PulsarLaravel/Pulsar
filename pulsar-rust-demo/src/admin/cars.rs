@@ -116,8 +116,8 @@ impl Resource for CarsResource {
         format!("{} {} {} · {}", car.year, car.make, car.model, car.license_plate)
     }
 
-    async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
-        let Some(ids) = company_location_ids(user).await? else {
+    async fn scope(_user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
+        let Some(ids) = company_location_ids().await? else {
             return Ok(query);
         };
 

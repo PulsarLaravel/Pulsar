@@ -13,4 +13,4 @@ pub mod routes;
 pub mod seeders;
 pub mod testing;
 
-pub use app::{configure, configure_with, create, panel};
+pub use app::{configure, configure_with, create, panel, panel_with};

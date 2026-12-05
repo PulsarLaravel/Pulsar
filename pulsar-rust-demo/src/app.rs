@@ -1,9 +1,12 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use panel::permission::Permissions;
+use spatie_permission::{PermissionConfig, TeamRole};
+
 use crate::admin::{
-    CarsResource, CompaniesResource, DriversResource, LocationsResource, ReservationsResource,
-    UnavailabilitiesResource, fleet,
+    CarsResource, CompaniesResource, DriversResource, FleetPermissions, LocationsResource, ReservationsResource,
+    UnavailabilitiesResource, UsersResource, fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -12,6 +15,10 @@ use crate::routes;
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn panel() -> panel::PanelServiceProvider<User> {
+    panel_with::<FleetPermissions>()
+}
+
+pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<User> {
     panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<HandleInertiaRequests>()
@@ -21,6 +28,10 @@ pub fn panel() -> panel::PanelServiceProvider<User> {
         .resource::<LocationsResource>()
         .resource::<ReservationsResource>()
         .resource::<UnavailabilitiesResource>()
+        .resource::<UsersResource<C>>()
+        .permissions::<C>()
+        .teams(teams)
+        .gate(|_user: &User| panel::team_id().is_some())
         .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
         .share(|_request| {
             Box::pin(async {
@@ -32,14 +43,18 @@ pub fn panel() -> panel::PanelServiceProvider<User> {
 }
 
 pub fn configure() -> ApplicationBuilder {
-    configure_with(panel().gate(|user: &User| user.is_admin).dashboard(fleet()))
+    configure_with(panel().dashboard(fleet()))
 }
 
 pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_config(|config, _| {
+            config.section_mut::<PermissionConfig>().teams = true;
+        })
         .with_providers(move |providers| {
+            providers.add(spatie_permission::service_provider::<User, TeamRole>());
             providers.add(panel);
         })
         .with_auth(|auth, _| {

@@ -1,37 +1,31 @@
-use laravel::auth::{Access, policy};
+use laravel::auth::Access;
 
-use super::manages_location;
+use super::{allowed, at_location};
 use crate::models::{Car, Reservation, User};
 
 pub struct CarPolicy;
 
-#[policy]
-impl CarPolicy {
-    fn before(user: &User) -> Option<bool> {
-        (user.is_admin && user.company_id.is_none()).then_some(true)
-    }
-
-    pub async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
-        Self::access(user, car).await
-    }
-
-    pub async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
-        Self::access(user, car).await
-    }
-}
-
 impl CarPolicy {
     pub async fn view_any(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(user.is_admin))
+        allowed(user, "view cars").await
     }
 
     pub async fn create(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(user.is_admin))
+        allowed(user, "create cars").await
+    }
+
+    pub async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
+        at_location(user, car.location_id, "view cars").await
+    }
+
+    pub async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
+        at_location(user, car.location_id, "update cars").await
     }
 
     pub async fn delete(user: &User, car: &Car) -> laravel::Result<Access> {
-        if !Self::super_admin(user) && !Self::manages(user, car).await? {
-            return Ok(Access::deny_as_not_found());
+        let access = at_location(user, car.location_id, "delete cars").await?;
+        if !access.allowed() {
+            return Ok(access);
         }
         let reserved = Reservation::query()
             .filter(Reservation::car_id.eq(car.id))
@@ -42,21 +36,5 @@ impl CarPolicy {
         }
 
         Ok(Access::allow())
-    }
-
-    fn super_admin(user: &User) -> bool {
-        user.is_admin && user.company_id.is_none()
-    }
-
-    pub async fn manages(user: &User, car: &Car) -> laravel::Result<bool> {
-        manages_location(user, car.location_id).await
-    }
-
-    async fn access(user: &User, car: &Car) -> laravel::Result<Access> {
-        if Self::manages(user, car).await? {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny_as_not_found())
     }
 }

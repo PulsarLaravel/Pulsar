@@ -76,8 +76,8 @@ impl Resource for DriversResource {
         driver.name.clone()
     }
 
-    async fn scope(user: &User, query: Builder<Driver>) -> laravel::Result<Builder<Driver>> {
-        let Some(ids) = company_location_ids(user).await? else {
+    async fn scope(_user: &User, query: Builder<Driver>) -> laravel::Result<Builder<Driver>> {
+        let Some(ids) = company_location_ids().await? else {
             return Ok(query);
         };
 

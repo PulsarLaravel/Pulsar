@@ -29,7 +29,7 @@ use serde_json::{Map, Value};
 
 pub use action::{Action, ActionInput};
 pub use dashboard::{Bar, Dashboard, Day, Metric, Period};
-pub use field::{Field, SelectOption, TextValue, View};
+pub use field::{Field, ForeignKey, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
@@ -67,8 +67,11 @@ pub struct PanelServiceProvider<U> {
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
+    registrations: Vec<Registration>,
     user: PhantomData<fn() -> U>,
 }
+
+type Registration = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 
 impl<U: Authenticatable> PanelServiceProvider<U> {
     pub fn new() -> Self {
@@ -87,6 +90,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
+            registrations: Vec::new(),
             user: PhantomData,
         }
     }
@@ -165,6 +169,15 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             },
         ));
         self.before_request.push(permission::hook::<C>(catalog));
+        self.registrations.push(Arc::new(|app: &mut Registrar| {
+            app.singleton(|app| async move {
+                permission::registrar::<C>(
+                    app.config()
+                        .section::<spatie_permission::PermissionConfig>()
+                        .clone(),
+                )
+            });
+        }));
         self
     }
 
@@ -237,6 +250,9 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(registry);
         app.instance(hooks);
+        for registration in &self.registrations {
+            registration(app);
+        }
         app.instance(dashboard::Dashboards::new(
             self.dashboards.clone(),
             path.clone(),

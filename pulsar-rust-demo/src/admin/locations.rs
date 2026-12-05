@@ -4,7 +4,7 @@ use panel::{Field, Resource};
 
 use super::{CarsResource, CompaniesResource, DriversResource};
 use crate::models::{Car, Driver, Location, User};
-use crate::policies::{CompanyPolicy, LocationPolicy};
+use crate::policies::{LocationPolicy, team_company};
 
 pub struct LocationsResource;
 
@@ -48,8 +48,8 @@ impl Resource for LocationsResource {
         location.name.clone()
     }
 
-    async fn scope(user: &User, query: Builder<Location>) -> laravel::Result<Builder<Location>> {
-        let Some(company_id) = user.company_id else {
+    async fn scope(_user: &User, query: Builder<Location>) -> laravel::Result<Builder<Location>> {
+        let Some(company_id) = team_company() else {
             return Ok(query);
         };
 
@@ -57,29 +57,28 @@ impl Resource for LocationsResource {
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(user.is_admin))
+        LocationPolicy::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(CompanyPolicy::super_admin(user)))
+        LocationPolicy::create(user).await
     }
 
     async fn view(user: &User, location: &Location) -> laravel::Result<Access> {
-        Ok(CompanyPolicy::manages(user, location.company_id))
+        LocationPolicy::view(user, location).await
     }
 
     async fn update(user: &User, location: &Location) -> laravel::Result<Access> {
-        Ok(CompanyPolicy::manages(user, location.company_id))
+        LocationPolicy::update(user, location).await
     }
 
     async fn delete(user: &User, location: &Location) -> laravel::Result<Access> {
-        LocationPolicy::delete(user, location.id, location.company_id).await
+        LocationPolicy::delete(user, location).await
     }
 }
 
-/// The ids of the locations a company admin may work with; `None` for a super admin, who sees all of them.
-pub async fn company_location_ids(user: &User) -> laravel::Result<Option<Vec<u64>>> {
-    let Some(company_id) = user.company_id else {
+pub async fn company_location_ids() -> laravel::Result<Option<Vec<u64>>> {
+    let Some(company_id) = team_company() else {
         return Ok(None);
     };
     let locations = Location::query()

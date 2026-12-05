@@ -772,10 +772,18 @@ fn expected_kind(component: &str) -> &'static str {
     }
 }
 
+pub trait ForeignKey: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {}
+
+impl ForeignKey for u64 {}
+
+impl ForeignKey for Option<u64> {}
+
 impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
-    pub fn belongs_to<R: Resource<User = U>>(label: &'static str, column: Column<M, u64>) -> Self
+    pub fn belongs_to<R: Resource<User = U>>(
+        label: &'static str,
+        column: Column<M, impl ForeignKey>,
+    ) -> Self
     where
-        Column<M, u64>: Copy + Send + Sync + 'static,
         u64: ComparableTo<<R::Model as Model>::Key>,
     {
         let mut field = Self::bind(label, "belongs_to", column);

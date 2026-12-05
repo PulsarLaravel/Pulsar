@@ -4,7 +4,7 @@ use panel::{Field, Resource};
 
 use super::LocationsResource;
 use crate::models::{Company, Location, User};
-use crate::policies::CompanyPolicy;
+use crate::policies::{CompanyPolicy, team_company};
 
 pub struct CompaniesResource;
 
@@ -43,8 +43,8 @@ impl Resource for CompaniesResource {
         company.name.clone()
     }
 
-    async fn scope(user: &User, query: Builder<Company>) -> laravel::Result<Builder<Company>> {
-        let Some(company_id) = user.company_id else {
+    async fn scope(_user: &User, query: Builder<Company>) -> laravel::Result<Builder<Company>> {
+        let Some(company_id) = team_company() else {
             return Ok(query);
         };
 
@@ -52,22 +52,22 @@ impl Resource for CompaniesResource {
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(user.is_admin))
+        CompanyPolicy::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(CompanyPolicy::super_admin(user)))
+        CompanyPolicy::create(user).await
     }
 
     async fn view(user: &User, company: &Company) -> laravel::Result<Access> {
-        Ok(CompanyPolicy::manages(user, company.id))
+        CompanyPolicy::view(user, company).await
     }
 
     async fn update(user: &User, company: &Company) -> laravel::Result<Access> {
-        Ok(CompanyPolicy::manages(user, company.id))
+        CompanyPolicy::update(user, company).await
     }
 
     async fn delete(user: &User, _company: &Company) -> laravel::Result<Access> {
-        Ok(Access::from(CompanyPolicy::super_admin(user)))
+        CompanyPolicy::delete(user).await
     }
 }

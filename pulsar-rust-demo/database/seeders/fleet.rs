@@ -78,7 +78,6 @@ struct SeedUser {
     company_id: Option<u64>,
     name: String,
     email: String,
-    is_admin: bool,
     title: String,
     phone: String,
 }
@@ -192,7 +191,6 @@ pub async fn fleet() -> laravel::Result<()> {
             email: user.email,
             email_verified_at: Some(seed.seed_now),
             password: "password",
-            is_admin: user.is_admin,
             title: user.title,
             phone: user.phone,
         })
@@ -206,6 +204,8 @@ pub async fn fleet() -> laravel::Result<()> {
     for reservation in seed.reservations {
         seed_reservation(reservation).await?;
     }
+    super::roles::seed_roles().await?;
+
     Ok(())
 }
 

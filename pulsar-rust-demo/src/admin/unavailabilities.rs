@@ -59,8 +59,8 @@ impl Resource for UnavailabilitiesResource {
         format!("{capitalized} {}", unavailability.starts_at.format("%Y-%m-%d"))
     }
 
-    async fn scope(user: &User, query: Builder<Unavailability>) -> laravel::Result<Builder<Unavailability>> {
-        let Some(locations) = company_location_ids(user).await? else {
+    async fn scope(_user: &User, query: Builder<Unavailability>) -> laravel::Result<Builder<Unavailability>> {
+        let Some(locations) = company_location_ids().await? else {
             return Ok(query);
         };
         let cars: Vec<u64> = Car::query()
@@ -86,7 +86,7 @@ impl Resource for UnavailabilitiesResource {
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        Ok(Access::from(user.is_admin))
+        UnavailabilityPolicy::view_any(user).await
     }
 
     async fn create(_user: &User) -> laravel::Result<Access> {

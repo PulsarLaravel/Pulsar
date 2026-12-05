@@ -112,12 +112,7 @@ impl Resource for TaggedCompanies {
     }
 
     async fn scope(user: &User, query: Builder<Company>) -> laravel::Result<Builder<Company>> {
-        let Some(team) = panel::team_id() else {
-            return CompaniesResource::scope(user, query).await;
-        };
-        let id: u64 = team.parse().unwrap_or_default();
-
-        Ok(query.filter(Company::id.eq(id)))
+        CompaniesResource::scope(user, query).await
     }
 
     async fn defaults(_user: &User, values: Values) -> laravel::Result<Values> {
@@ -155,7 +150,10 @@ fn tagged_panel() -> panel::PanelServiceProvider<User> {
         .resource::<app::admin::LocationsResource>()
         .resource::<app::admin::ReservationsResource>()
         .resource::<app::admin::UnavailabilitiesResource>()
-        .gate(|user: &User| user.is_admin)
+        .resource::<app::admin::UsersResource>()
+        .permissions::<app::admin::FleetPermissions>()
+        .teams(app::admin::teams)
+        .gate(|_user: &User| panel::team_id().is_some())
         .share(|_request| {
             Box::pin(async {
                 let mut shared = serde_json::Map::new();
@@ -187,7 +185,7 @@ fn app_with_teams() -> Application {
 }
 
 fn app_with_an_action_gate() -> Application {
-    app::testing::configure_with(app::panel().gate(|user: &User| user.is_admin).action_gate(
+    app::testing::configure_with(app::panel().action_gate(
         |_user: User, resource: &'static str, action: &'static str| async move {
             Ok(!(resource == "reservations" && action == "check-in"))
         },
@@ -374,7 +372,17 @@ async fn a_stale_team_falls_back_to_the_first(app: Application) -> laravel::Resu
     Ok(())
 }
 
-#[laravel::test]
+fn app_without_teams() -> Application {
+    app::testing::configure_with(
+        panel::PanelServiceProvider::new()
+            .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
+            .resource::<app::admin::CarsResource>()
+            .gate(|_user: &User| true),
+    )
+    .create()
+}
+
+#[laravel::test(app = app_without_teams)]
 async fn a_panel_without_teams_shares_null(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;

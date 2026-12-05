@@ -4,7 +4,6 @@ use serde_json::{Map, json};
 
 use app::admin::CarsResource;
 use app::models::{Car, User};
-use app::policies::CarPolicy;
 use app::seeders;
 use panel::Resource;
 
@@ -22,6 +21,7 @@ fn values(value: serde_json::Value) -> Map<String, serde_json::Value> {
 #[laravel::test]
 async fn generic_read_returns_declared_fields_only(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
+    panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
     let read = panel::read::<CarsResource>(&super_admin, ACME_CAR).await?;
@@ -45,6 +45,7 @@ async fn generic_read_returns_declared_fields_only(app: Application) -> laravel:
 #[laravel::test]
 async fn generic_update_writes_declared_fields(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
+    panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
     panel::update::<CarsResource>(
@@ -63,6 +64,7 @@ async fn generic_update_writes_declared_fields(app: Application) -> laravel::Res
 #[laravel::test]
 async fn update_ignores_undeclared_attributes(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
+    panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
     let error = panel::update::<CarsResource>(&super_admin, ACME_CAR, values(json!({ "status": "out" })))
@@ -82,9 +84,11 @@ async fn update_ignores_undeclared_attributes(app: Application) -> laravel::Resu
 #[laravel::test]
 async fn explicit_user_no_session(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
+    panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
 
+    panel::set_team("1");
     let denied = panel::read::<CarsResource>(&coordinator, GLOBEX_CAR)
         .await
         .expect_err("the Acme coordinator can't read a Globex car");
@@ -93,21 +97,8 @@ async fn explicit_user_no_session(app: Application) -> laravel::Result<()> {
         "coordinator reading a Globex car got {denied:?}, want a 403 or 404"
     );
 
-    panel::read::<CarsResource>(&super_admin, GLOBEX_CAR).await?;
     panel::read::<CarsResource>(&coordinator, ACME_CAR).await?;
-    Ok(())
-}
-
-#[laravel::test]
-async fn before_hook_applies_with_explicit_user(app: Application) -> laravel::Result<()> {
-    app.seed(seeders::fleet).await;
-    let super_admin = user("admin@fleet.test").await?;
-    let globex_car = Car::find_or_fail(GLOBEX_CAR).await?;
-
-    assert!(
-        !CarPolicy::manages(&super_admin, &globex_car).await?,
-        "the ability itself must refuse the super-admin, so only before can let them through"
-    );
+    panel::set_team("0");
     panel::read::<CarsResource>(&super_admin, GLOBEX_CAR).await?;
     Ok(())
 }
@@ -115,6 +106,7 @@ async fn before_hook_applies_with_explicit_user(app: Application) -> laravel::Re
 #[laravel::test]
 async fn update_rejects_values_of_the_wrong_type(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
+    panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
     for (attribute, value) in [("mileage", json!("lots")), ("license_plate", serde_json::Value::Null)] {

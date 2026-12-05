@@ -342,7 +342,7 @@ fn app_letting_everyone_in() -> Application {
 }
 
 fn app_without_dashboards() -> Application {
-    app::testing::configure_with(app::panel().gate(|user: &User| user.is_admin)).create()
+    app::testing::configure_with(app::panel()).create()
 }
 
 #[laravel::test(app = app_letting_everyone_in)]

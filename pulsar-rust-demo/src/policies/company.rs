@@ -1,34 +1,59 @@
 use laravel::auth::Access;
 
-use crate::models::{Car, Driver, User};
+use super::{allowed, in_system_team, of_company};
+use crate::models::{Car, Company, Driver, Location, User};
 
 pub struct CompanyPolicy;
 
 impl CompanyPolicy {
-    pub fn super_admin(user: &User) -> bool {
-        user.is_admin && user.company_id.is_none()
+    pub async fn view_any(user: &User) -> laravel::Result<Access> {
+        allowed(user, "view companies").await
     }
 
-    pub fn manages(user: &User, company_id: u64) -> Access {
-        if Self::super_admin(user) || (user.is_admin && user.company_id == Some(company_id)) {
-            return Access::allow();
-        }
+    pub async fn create(user: &User) -> laravel::Result<Access> {
+        in_system_team(user, "create companies").await
+    }
 
-        Access::deny_as_not_found()
+    pub async fn view(user: &User, company: &Company) -> laravel::Result<Access> {
+        of_company(user, company.id, "view companies").await
+    }
+
+    pub async fn update(user: &User, company: &Company) -> laravel::Result<Access> {
+        of_company(user, company.id, "update companies").await
+    }
+
+    pub async fn delete(user: &User) -> laravel::Result<Access> {
+        in_system_team(user, "delete companies").await
     }
 }
 
 pub struct LocationPolicy;
 
 impl LocationPolicy {
-    pub async fn delete(user: &User, location_id: u64, company_id: u64) -> laravel::Result<Access> {
-        let access = CompanyPolicy::manages(user, company_id);
+    pub async fn view_any(user: &User) -> laravel::Result<Access> {
+        allowed(user, "view locations").await
+    }
+
+    pub async fn create(user: &User) -> laravel::Result<Access> {
+        in_system_team(user, "create locations").await
+    }
+
+    pub async fn view(user: &User, location: &Location) -> laravel::Result<Access> {
+        of_company(user, location.company_id, "view locations").await
+    }
+
+    pub async fn update(user: &User, location: &Location) -> laravel::Result<Access> {
+        of_company(user, location.company_id, "update locations").await
+    }
+
+    pub async fn delete(user: &User, location: &Location) -> laravel::Result<Access> {
+        let access = of_company(user, location.company_id, "delete locations").await?;
         if !access.allowed() {
             return Ok(access);
         }
-        let stocked = Car::query().filter(Car::location_id.eq(location_id)).exists().await?;
+        let stocked = Car::query().filter(Car::location_id.eq(location.id)).exists().await?;
         let staffed = Driver::query()
-            .filter(Driver::location_id.eq(location_id))
+            .filter(Driver::location_id.eq(location.id))
             .exists()
             .await?;
         if stocked || staffed {

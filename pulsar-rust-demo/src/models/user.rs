@@ -18,8 +18,6 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub company_id: Option<u64>,
     #[default]
-    pub is_admin: bool,
-    #[default]
     pub title: String,
     #[default]
     pub phone: String,
@@ -48,7 +46,10 @@ impl UserFactory {
     }
 
     pub fn admin(self) -> Self {
-        self.state(|user, _| user.is_admin(true).title("Fleet Coordinator"))
+        self.state(|user, _| user.title("Fleet Coordinator"))
+            .after_creating(|user| async move {
+                crate::admin::assign_role(&user, crate::policies::SYSTEM_TEAM, "super-admin").await
+            })
     }
 
     pub fn unverified(self) -> Self {

@@ -3,6 +3,7 @@ use laravel::time::Timestamp;
 
 use app::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
 use app::seeders;
+use spatie_permission::{Registrar, TeamRole};
 
 #[laravel::test]
 async fn fleet_seed_shape(app: Application) -> laravel::Result<()> {
@@ -12,8 +13,8 @@ async fn fleet_seed_shape(app: Application) -> laravel::Result<()> {
     assert_eq!(Location::query().count().await?, 8);
     assert_eq!(Car::query().count().await?, 12);
     assert_eq!(Driver::query().count().await?, 6);
-    assert_eq!(User::query().filter(User::is_admin.eq(false)).count().await?, 9);
-    assert_eq!(User::query().filter(User::is_admin.eq(true)).count().await?, 2);
+    assert_eq!(User::query().count().await?, 11);
+    assert_eq!(laravel::db::table("model_has_roles").count().await?, 3);
     assert_eq!(Reservation::query().count().await?, 20);
     assert_eq!(Unavailability::query().count().await?, 5);
 
@@ -25,7 +26,14 @@ async fn fleet_seed_shape(app: Application) -> laravel::Result<()> {
         .filter(User::email.eq("admin@fleet.test"))
         .first_or_fail()
         .await?;
-    assert!(admin.is_admin);
+    let registrar: laravel::container::Inject<Registrar<TeamRole>> = laravel::resolve().await?;
+    assert!(
+        registrar
+            .for_model(&admin)?
+            .for_team("0")?
+            .has_role("super-admin")
+            .await?
+    );
     assert_eq!(admin.company_id, None);
 
     let seed_now: Timestamp = "2026-12-07T09:00:00Z".parse().expect("valid timestamp");

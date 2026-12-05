@@ -39,17 +39,17 @@
     {"id": 6, "location_id": 7, "name": "Sofia Novak", "phone": "+1 303 555 0346", "email": "sofia.novak@drivers.test", "license_number": "CO-D700-3006", "license_expiry": "2028-02-14", "rating": "4.90", "status": "active"}
   ],
   "users": [
-    {"id": 1, "company_id": null, "name": "Ada Admin", "email": "admin@fleet.test", "is_admin": true, "title": "Super Admin", "phone": ""},
-    {"id": 2, "company_id": 1, "name": "Casey Coordinator", "email": "coordinator@acme.test", "is_admin": true, "title": "Fleet Coordinator", "phone": "+1 312 555 0199"},
-    {"id": 3, "company_id": 1, "name": "Jane Cooper", "email": "jane@acme.test", "is_admin": false, "title": "CEO", "phone": "+1 312 555 0101"},
-    {"id": 4, "company_id": 1, "name": "Robert Fox", "email": "robert@acme.test", "is_admin": false, "title": "CFO", "phone": "+1 312 555 0102"},
-    {"id": 5, "company_id": 1, "name": "Leslie Alexander", "email": "leslie@acme.test", "is_admin": false, "title": "COO", "phone": "+1 312 555 0103"},
-    {"id": 6, "company_id": 2, "name": "Jacob Jones", "email": "jacob@globex.test", "is_admin": false, "title": "CEO", "phone": "+1 212 555 0201"},
-    {"id": 7, "company_id": 2, "name": "Kristin Watson", "email": "kristin@globex.test", "is_admin": false, "title": "CFO", "phone": "+1 212 555 0202"},
-    {"id": 8, "company_id": 2, "name": "Cody Fisher", "email": "cody@globex.test", "is_admin": false, "title": "CTO", "phone": "+1 212 555 0203"},
-    {"id": 9, "company_id": 3, "name": "Esther Howard", "email": "esther@initech.test", "is_admin": false, "title": "CEO", "phone": "+1 303 555 0301"},
-    {"id": 10, "company_id": 3, "name": "Cameron Williamson", "email": "cameron@initech.test", "is_admin": false, "title": "CFO", "phone": "+1 303 555 0302"},
-    {"id": 11, "company_id": 3, "name": "Brooklyn Simmons", "email": "brooklyn@initech.test", "is_admin": false, "title": "CMO", "phone": "+1 303 555 0303"}
+    {"id": 1, "company_id": null, "name": "Ada Admin", "email": "admin@fleet.test", "title": "Super Admin", "phone": ""},
+    {"id": 2, "company_id": 1, "name": "Casey Coordinator", "email": "coordinator@acme.test", "title": "Fleet Coordinator", "phone": "+1 312 555 0199"},
+    {"id": 3, "company_id": 1, "name": "Jane Cooper", "email": "jane@acme.test", "title": "CEO", "phone": "+1 312 555 0101"},
+    {"id": 4, "company_id": 1, "name": "Robert Fox", "email": "robert@acme.test", "title": "CFO", "phone": "+1 312 555 0102"},
+    {"id": 5, "company_id": 1, "name": "Leslie Alexander", "email": "leslie@acme.test", "title": "COO", "phone": "+1 312 555 0103"},
+    {"id": 6, "company_id": 2, "name": "Jacob Jones", "email": "jacob@globex.test", "title": "CEO", "phone": "+1 212 555 0201"},
+    {"id": 7, "company_id": 2, "name": "Kristin Watson", "email": "kristin@globex.test", "title": "CFO", "phone": "+1 212 555 0202"},
+    {"id": 8, "company_id": 2, "name": "Cody Fisher", "email": "cody@globex.test", "title": "CTO", "phone": "+1 212 555 0203"},
+    {"id": 9, "company_id": 3, "name": "Esther Howard", "email": "esther@initech.test", "title": "CEO", "phone": "+1 303 555 0301"},
+    {"id": 10, "company_id": 3, "name": "Cameron Williamson", "email": "cameron@initech.test", "title": "CFO", "phone": "+1 303 555 0302"},
+    {"id": 11, "company_id": 3, "name": "Brooklyn Simmons", "email": "brooklyn@initech.test", "title": "CMO", "phone": "+1 303 555 0303"}
   ],
   "unavailabilities": [
     {"id": 1, "unavailable_type": "car", "unavailable_id": 4, "starts_at": "2026-12-06T00:00:00Z", "ends_at": "2026-12-09T00:00:00Z", "reason": "maintenance", "notes": "Brake service"},
