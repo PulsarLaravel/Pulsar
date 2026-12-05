@@ -38,7 +38,8 @@ shared definitions: timestamp, field values, select options and resource metadat
 | GET | `{p}/login` | `panel.login` | `Panel/Login`; a signed-in user is redirected to `{p}` |
 | POST | `{p}/login` | | Redirect to the intended URL (only if it is under `{p}`), otherwise `{p}` |
 | POST | `{p}/logout` | `panel.logout` | Redirect to `{p}/login` |
-| GET | `{p}` | `panel.home` | `Panel/Dashboard` |
+| GET | `{p}` | `panel.home` | `Panel/Dashboard`, the first dashboard; `?range_<metric>=` |
+| GET | `{p}/dashboards/{key}` | | `Panel/Dashboard`, that dashboard; same params |
 | GET | `{p}/resources/{key}` | `panel.index` | `Panel/ResourceIndex`; `?search=&page=` and filter params |
 | GET | `{p}/resources/{key}/lenses/{lens}` | | `Panel/Lens`; same params as the index |
 | GET | `{p}/resources/{key}/new` | `panel.create` | `Panel/ResourceForm`, mode `create` |
@@ -172,3 +173,18 @@ run redirects back and flashes `toast`:
   ` {Singular} #{id}: {reason}.`, then ` And {m} more.` A failure's reason is `not found`, `not allowed`, or the
   first message of its field errors without its final full stop.
 
+**Dashboards.** `Panel/Dashboard` carries `dashboard` (`{key, label}`, or `null` when the panel has none),
+`dashboards` (`[{key, label, href}]`) and `metrics`. An unknown dashboard key is a 404. A metric belongs to a
+resource: it counts only records in that resource's scope, and it's left out when the resource's `ViewAny` denies
+the user. Every metric has `key`, `label` and `kind`:
+
+- `value`: `value` and `previous` (whole numbers), `range` and `ranges`. Without ranges, `previous` and `range` are
+  `null`, `ranges` is `[]`, and the period is today.
+- `trend`: `points` (`[{date, value}]`, one per UTC day of the range, oldest first, ending today), `total`, `range`
+  and `ranges`.
+- `partition`: `slices` (`[{value, label, count}]`), one per option of the field that has records, in option order.
+- `progress`: `bars` (`[{label, value, target}]`).
+
+`ranges` is `[{value, label}]` in days, labelled `Today` for 1 and `Last {n} days` otherwise. The param
+`range_<metric key>=<days>` picks one. Any other value is ignored, and the first range applies. A period of N days
+runs from UTC midnight N−1 days ago to UTC midnight tomorrow; the previous period is the N days before it.

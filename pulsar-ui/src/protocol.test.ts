@@ -265,3 +265,40 @@ describe('actions', () => {
         expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
     });
 });
+
+describe('dashboards', () => {
+    test('the dashboard example has one metric of each kind', () => {
+        const dashboard = example('Panel-Dashboard');
+
+        expect(dashboard.dashboard).toEqual({ key: 'fleet', label: 'Fleet overview' });
+        expect(dashboard.metrics.map((metric: { kind: string }) => metric.kind)).toEqual(['value', 'trend', 'partition', 'progress']);
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(true);
+    });
+
+    test('a dashboard without metrics is rejected', () => {
+        const dashboard = example('Panel-Dashboard');
+        delete dashboard.metrics;
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(false);
+    });
+
+    test('a trend without points is rejected', () => {
+        const dashboard = example('Panel-Dashboard');
+        delete dashboard.metrics[1].points;
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(false);
+    });
+
+    test('a metric of an unknown kind is rejected', () => {
+        const dashboard = example('Panel-Dashboard');
+        dashboard.metrics[3].kind = 'gauge';
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(false);
+    });
+
+    test('a panel without dashboards sends a null dashboard', () => {
+        const dashboard = { ...example('Panel-Dashboard'), dashboard: null, dashboards: [], metrics: [] };
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(true);
+    });
+});

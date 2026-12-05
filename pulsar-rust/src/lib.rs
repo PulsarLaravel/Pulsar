@@ -253,5 +253,8 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
 }
 
 pub async fn dashboard() -> Page {
-    render("Panel/Dashboard", ())
+    render(
+        "Panel/Dashboard",
+        serde_json::json!({ "dashboard": null, "dashboards": [], "metrics": [] }),
+    )
 }

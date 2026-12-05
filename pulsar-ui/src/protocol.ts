@@ -1,5 +1,19 @@
 export type LoginProps = SharedProps;
-export type DashboardProps = SharedProps;
+export type DashboardProps = SharedProps & {
+    dashboard: null | DashboardMeta;
+    dashboards: DashboardLink[];
+    metrics: Metric[];
+};
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "metric".
+ */
+export type Metric = ValueMetric | TrendMetric | PartitionMetric | ProgressMetric;
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "ranges".
+ */
+export type MetricRanges = MetricRange[];
 export type ResourceIndexProps = SharedProps & {
     resource: ResourceMeta;
     fields: FieldDescriptors;
@@ -113,6 +127,83 @@ export interface NavigationItem {
 }
 export interface ValidationErrors {
     [k: string]: string;
+}
+export interface DashboardMeta {
+    key: string;
+    label: string;
+}
+export interface DashboardLink {
+    key: string;
+    label: string;
+    href: string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "valueMetric".
+ */
+export interface ValueMetric {
+    key: string;
+    label: string;
+    kind: 'value';
+    value: number;
+    previous: number | null;
+    range: number | null;
+    ranges: MetricRanges;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "range".
+ */
+export interface MetricRange {
+    value: number;
+    label: string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "trendMetric".
+ */
+export interface TrendMetric {
+    key: string;
+    label: string;
+    kind: 'trend';
+    points: TrendPoint[];
+    total: number;
+    range: number;
+    ranges: MetricRanges;
+}
+export interface TrendPoint {
+    date: string;
+    value: number;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "partitionMetric".
+ */
+export interface PartitionMetric {
+    key: string;
+    label: string;
+    kind: 'partition';
+    slices: PartitionSlice[];
+}
+export interface PartitionSlice {
+    value: string | number;
+    label: string;
+    count: number;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "progressMetric".
+ */
+export interface ProgressMetric {
+    key: string;
+    label: string;
+    kind: 'progress';
+    bars: ProgressBar[];
+}
+export interface ProgressBar {
+    label: string;
+    value: number;
+    target: number;
 }
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema

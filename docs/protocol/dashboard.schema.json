@@ -5,6 +5,73 @@
     "allOf": [
         {
             "$ref": "shared.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "dashboard",
+                "dashboards",
+                "metrics"
+            ],
+            "properties": {
+                "dashboard": {
+                    "oneOf": [
+                        {
+                            "type": "null"
+                        },
+                        {
+                            "title": "DashboardMeta",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "label"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9-]*$"
+                                },
+                                "label": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "dashboards": {
+                    "type": "array",
+                    "items": {
+                        "title": "DashboardLink",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "key",
+                            "label",
+                            "href"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]*$"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "href": {
+                                "type": "string",
+                                "pattern": "^/"
+                            }
+                        }
+                    }
+                },
+                "metrics": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "field.schema.json#/$defs/metric"
+                    }
+                }
+            }
         }
     ]
 }

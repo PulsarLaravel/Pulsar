@@ -105,7 +105,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 }
 
 func (p *Panel) dashboard(r *web.Request) *web.Response {
-	return p.Render(r, "Panel/Dashboard", nil)
+	return p.Render(r, "Panel/Dashboard", map[string]any{"dashboard": nil, "dashboards": []any{}, "metrics": []any{}})
 }
 
 func signedIn(r *web.Request) bool {

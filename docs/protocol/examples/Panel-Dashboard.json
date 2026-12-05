@@ -17,5 +17,126 @@
             "href": "/admin/resources/cars"
         }
     ],
-    "errors": {}
+    "errors": {},
+    "dashboard": {
+        "key": "fleet",
+        "label": "Fleet overview"
+    },
+    "dashboards": [
+        {
+            "key": "fleet",
+            "label": "Fleet overview",
+            "href": "/admin/dashboards/fleet"
+        }
+    ],
+    "metrics": [
+        {
+            "key": "completed",
+            "label": "Completed reservations",
+            "kind": "value",
+            "value": 3,
+            "previous": 2,
+            "range": 7,
+            "ranges": [
+                {
+                    "value": 7,
+                    "label": "Last 7 days"
+                },
+                {
+                    "value": 30,
+                    "label": "Last 30 days"
+                }
+            ]
+        },
+        {
+            "key": "reservations-per-day",
+            "label": "Reservations per day",
+            "kind": "trend",
+            "points": [
+                {
+                    "date": "2026-11-28",
+                    "value": 1
+                },
+                {
+                    "date": "2026-11-29",
+                    "value": 0
+                },
+                {
+                    "date": "2026-11-30",
+                    "value": 2
+                },
+                {
+                    "date": "2026-12-01",
+                    "value": 0
+                },
+                {
+                    "date": "2026-12-02",
+                    "value": 3
+                },
+                {
+                    "date": "2026-12-03",
+                    "value": 1
+                },
+                {
+                    "date": "2026-12-04",
+                    "value": 2
+                }
+            ],
+            "total": 9,
+            "range": 7,
+            "ranges": [
+                {
+                    "value": 7,
+                    "label": "Last 7 days"
+                },
+                {
+                    "value": 14,
+                    "label": "Last 14 days"
+                },
+                {
+                    "value": 30,
+                    "label": "Last 30 days"
+                }
+            ]
+        },
+        {
+            "key": "cars-by-status",
+            "label": "Cars by status",
+            "kind": "partition",
+            "slices": [
+                {
+                    "value": "available",
+                    "label": "Available",
+                    "count": 9
+                },
+                {
+                    "value": "maintenance",
+                    "label": "Maintenance",
+                    "count": 1
+                },
+                {
+                    "value": "out",
+                    "label": "Out",
+                    "count": 2
+                }
+            ]
+        },
+        {
+            "key": "utilization",
+            "label": "Utilization per location",
+            "kind": "progress",
+            "bars": [
+                {
+                    "label": "Acme Midway Lot",
+                    "value": 1,
+                    "target": 2
+                },
+                {
+                    "label": "Acme O'Hare Garage",
+                    "value": 1,
+                    "target": 2
+                }
+            ]
+        }
+    ]
 }
