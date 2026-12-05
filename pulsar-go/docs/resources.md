@@ -163,6 +163,8 @@ don't name keep the contract's text:
 | `selected` | a select value isn't one of its options | `The selected :attribute is invalid.` |
 | `unique` | another record already has the value | `The :attribute has already been taken.` |
 | `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
+| `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
+| `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For
 example, the demo's license plate field:

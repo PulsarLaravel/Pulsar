@@ -41,7 +41,7 @@ impl Resource for CarsResource {
                     ("unique", "That plate is already registered to another car."),
                 ]),
             Field::select("Location", Car::location_id, location_options).required(),
-            Field::text("Color", Car::color).max(30).hide_from_index(),
+            Field::color("Color", Car::color).hide_from_index(),
             Field::number("Mileage", Car::mileage)
                 .required()
                 .min(0)
@@ -53,7 +53,11 @@ impl Resource for CarsResource {
                 .min(1)
                 .max(9)
                 .hide_from_index(),
-            Field::text("Status", Car::status).hide_from_form(),
+            Field::badge("Status", Car::status).map([
+                ("available", "success"),
+                ("out", "info"),
+                ("maintenance", "warning"),
+            ]),
             Field::datetime("Updated", Car::updated_at),
         ]
     }
@@ -64,6 +68,10 @@ impl Resource for CarsResource {
 
     fn record_id(car: &Car) -> u64 {
         car.id
+    }
+
+    fn title(car: &Car) -> String {
+        format!("{} {} {} · {}", car.year, car.make, car.model, car.license_plate)
     }
 
     async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {

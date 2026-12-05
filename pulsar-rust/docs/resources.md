@@ -57,6 +57,7 @@ impl Resource for CarsResource {
 | `fields()` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `view_any`, `create`, `view`, `update`, `delete` | Who may see the list, add a record, and open, change or delete one. |
 | `scope` | Limits which records a user can reach at all. |
+| `title` | Optional. Names a record wherever it's shown, such as the detail page's heading. It defaults to `"{NAME} #{id}"`, so `Car #3`. |
 
 Register resources on the provider in `src/app.rs`:
 
@@ -78,6 +79,9 @@ stop the app with an error that names the problem.
 | `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. |
 | `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
+| `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
+| `Field::color(label, column)` | color | A `#rrggbb` hex color, stored lowercase. |
+| `Field::badge(label, column)` | badge | Display-only. `.map([("out", "info")])` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 
 Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
 `hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a
@@ -123,6 +127,8 @@ don't name keep the contract's text:
 | `selected` | a select value isn't one of its options | `The selected :attribute is invalid.` |
 | `unique` | another record already has the value | `The :attribute has already been taken.` |
 | `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
+| `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
+| `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For
 example, the demo's license plate field:

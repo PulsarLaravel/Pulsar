@@ -29,6 +29,10 @@ pub trait Resource: Send + Sync + 'static {
 
     fn record_id(record: &Self::Model) -> u64;
 
+    fn title(record: &Self::Model) -> String {
+        format!("{} #{}", Self::NAME, Self::record_id(record))
+    }
+
     fn scope(
         _user: &Self::User,
         query: Builder<Self::Model>,
@@ -282,6 +286,7 @@ where
         "fields": describe_fields(user, &fields, View::Detail).await?,
         "record": {
             "id": R::record_id(&record),
+            "title": R::title(&record),
             "values": values_of(&fields, &record, View::Detail),
             "can": { "update": update, "delete": delete },
         },
@@ -491,6 +496,15 @@ where
                 continue;
             }
         };
+
+        let normalized = match field.normalize(value) {
+            Ok(normalized) => normalized,
+            Err(message) => {
+                errors.add(attribute, message);
+                continue;
+            }
+        };
+        let value = &normalized;
 
         if let Some(message) = field.bounds_message(value) {
             errors.add(attribute, message);

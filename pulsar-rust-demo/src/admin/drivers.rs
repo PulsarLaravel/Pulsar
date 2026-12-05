@@ -29,7 +29,11 @@ impl Resource for DriversResource {
                 .searchable()
                 .messages([("unique", "That license is already on file for another driver.")]),
             Field::date("License expiry", Driver::license_expiry).required(),
-            Field::text("Status", Driver::status).hide_from_form(),
+            Field::decimal("Rating", Driver::rating)
+                .places(2)
+                .min_decimal("0")
+                .max_decimal("5"),
+            Field::badge("Status", Driver::status).map([("active", "success"), ("inactive", "neutral")]),
             Field::datetime("Updated", Driver::updated_at),
         ]
     }
@@ -40,6 +44,10 @@ impl Resource for DriversResource {
 
     fn record_id(driver: &Driver) -> u64 {
         driver.id
+    }
+
+    fn title(driver: &Driver) -> String {
+        driver.name.clone()
     }
 
     async fn scope(user: &User, query: Builder<Driver>) -> laravel::Result<Builder<Driver>> {

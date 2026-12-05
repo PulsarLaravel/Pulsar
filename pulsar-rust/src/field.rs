@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laravel::db::{IntoExpr, Values};
 use laravel::model::{Column, Model};
+use laravel::numeric::Decimal;
 use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
@@ -42,6 +43,10 @@ pub struct Field<M, U> {
     hide_detail: bool,
     hide_form: bool,
     lookup: Option<Lookup<U>>,
+    variants: Vec<(&'static str, &'static str)>,
+    places: Option<u32>,
+    min_decimal: Option<Decimal>,
+    max_decimal: Option<Decimal>,
     read: Reader<M>,
     write: Writer,
     messages: Vec<(&'static str, &'static str)>,
@@ -89,6 +94,48 @@ impl<M: Model, U> Field<M, U> {
         field
     }
 
+    pub fn badge(label: &'static str, column: Column<M, String>) -> Self {
+        let mut field = Self::bind(label, "badge", column);
+        field.hide_form = true;
+
+        field
+    }
+
+    pub fn color(label: &'static str, column: Column<M, String>) -> Self {
+        Self::bind(label, "color", column)
+    }
+
+    pub fn decimal(label: &'static str, column: Column<M, Decimal>) -> Self
+    where
+        Column<M, Decimal>: Copy + Send + Sync + 'static,
+    {
+        Self::bind(label, "decimal", column)
+    }
+
+    pub fn map<const N: usize>(mut self, variants: [(&'static str, &'static str); N]) -> Self {
+        self.variants = variants.to_vec();
+
+        self
+    }
+
+    pub fn places(mut self, places: u32) -> Self {
+        self.places = Some(places);
+
+        self
+    }
+
+    pub fn min_decimal(mut self, min: &'static str) -> Self {
+        self.min_decimal = Some(min.parse().expect("min_decimal takes a decimal such as \"0\""));
+
+        self
+    }
+
+    pub fn max_decimal(mut self, max: &'static str) -> Self {
+        self.max_decimal = Some(max.parse().expect("max_decimal takes a decimal such as \"5\""));
+
+        self
+    }
+
     fn bind<T>(label: &'static str, component: &'static str, column: Column<M, T>) -> Self
     where
         T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
@@ -111,6 +158,10 @@ impl<M: Model, U> Field<M, U> {
             hide_detail: false,
             hide_form: false,
             lookup: None,
+            variants: Vec::new(),
+            places: None,
+            min_decimal: None,
+            max_decimal: None,
             read: Arc::new(move |model: &M| {
                 serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
             }),
@@ -261,6 +312,63 @@ impl<M: Model, U> Field<M, U> {
         })
     }
 
+    pub fn normalize(&self, value: &Value) -> Result<Value, String> {
+        match self.component {
+            "color" => self.normalize_color(value),
+            "decimal" => self.normalize_decimal(value),
+            _ => Ok(value.clone()),
+        }
+    }
+
+    fn normalize_color(&self, value: &Value) -> Result<Value, String> {
+        let text = value.as_str().unwrap_or_default();
+        let hex = text.strip_prefix('#').unwrap_or_default();
+        if hex.len() != 6 || !hex.chars().all(|digit| digit.is_ascii_hexdigit()) {
+            return Err(self.color_message());
+        }
+
+        Ok(json!(text.to_lowercase()))
+    }
+
+    fn normalize_decimal(&self, value: &Value) -> Result<Value, String> {
+        let number: Decimal = match value {
+            Value::String(text) => text.parse().map_err(|_| self.type_message())?,
+            Value::Number(number) => number.to_string().parse().map_err(|_| self.type_message())?,
+            _ => return Err(self.type_message()),
+        };
+        if let Some(places) = self.places.filter(|places| number.fractional_digit_count() > i64::from(*places)) {
+            return Err(self.places_message(places));
+        }
+        if let Some(min) = self.min_decimal.as_ref().filter(|min| number < **min) {
+            return Err(self.message(
+                "min",
+                "The :attribute field must be at least :min.",
+                &[(":min", min.to_string())],
+            ));
+        }
+        if let Some(max) = self.max_decimal.as_ref().filter(|max| number > **max) {
+            return Err(self.message(
+                "max",
+                "The :attribute field must not be greater than :max.",
+                &[(":max", max.to_string())],
+            ));
+        }
+
+        Ok(json!(number.to_string()))
+    }
+
+    pub fn color_message(&self) -> String {
+        self.message("color", "The :attribute field must be a hex color like #1e3a8a.", &[])
+    }
+
+    pub fn places_message(&self, places: u32) -> String {
+        self.message(
+            "places",
+            "The :attribute field may have at most :places decimal places.",
+            &[(":places", places.to_string())],
+        )
+    }
+
     pub async fn allows_option(&self, user: &U, value: &Value) -> laravel::Result<bool> {
         let Some(lookup) = self.lookup else {
             return Ok(true);
@@ -328,6 +436,23 @@ impl<M: Model, U> Field<M, U> {
         if self.grouped {
             object.insert("grouped".into(), json!(true));
         }
+        if !self.variants.is_empty() {
+            let variants: serde_json::Map<String, Value> = self
+                .variants
+                .iter()
+                .map(|(value, variant)| ((*value).to_owned(), json!(variant)))
+                .collect();
+            object.insert("map".into(), Value::Object(variants));
+        }
+        if let Some(places) = self.places {
+            object.insert("places".into(), json!(places));
+        }
+        if let Some(min) = &self.min_decimal {
+            object.insert("min".into(), json!(min.to_string()));
+        }
+        if let Some(max) = &self.max_decimal {
+            object.insert("max".into(), json!(max.to_string()));
+        }
         if let Some(lookup) = self.lookup {
             let options = lookup(user).await?;
             let options: Vec<Value> = options
@@ -345,6 +470,7 @@ fn expected_kind(component: &str) -> &'static str {
     match component {
         "number" => "whole number",
         "date" => "date",
+        "decimal" => "decimal number",
         _ => "text value",
     }
 }

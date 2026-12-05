@@ -197,7 +197,7 @@ export interface RelationIndex {
 }
 export interface ResourceRecord {
     id: number;
-    title?: string;
+    title: string;
     values: FieldValues;
     can: {
         update: boolean;
