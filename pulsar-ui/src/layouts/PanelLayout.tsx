@@ -3,12 +3,34 @@ import { type ReactNode, useEffect } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Toaster } from '@/components/ui/sonner';
-import type { SharedProps } from '@/protocol';
+import type { SharedProps, TeamContext } from '@/protocol';
+
+function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
+    if (team.options.length < 2) {
+        return <span className="mb-4 text-sm text-muted-foreground">{team.current?.label}</span>;
+    }
+
+    return (
+        <NativeSelect
+            aria-label="Team"
+            className="mb-4"
+            value={team.current?.id ?? ''}
+            onChange={(event) => router.post(`${path}/team`, { team: event.target.value })}
+        >
+            {team.options.map((option) => (
+                <option key={option.id} value={option.id}>
+                    {option.label}
+                </option>
+            ))}
+        </NativeSelect>
+    );
+}
 
 export default function PanelLayout({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const { panel, auth, navigation } = page.props;
+    const { panel, auth, navigation, team } = page.props;
     const flashed = page.flash?.toast;
 
     useEffect(() => {
@@ -24,6 +46,7 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 <Link href={panel.path} className="mb-6 text-lg font-semibold">
                     {panel.name}
                 </Link>
+                {team && <TeamSwitcher team={team} path={panel.path} />}
                 <nav className="flex flex-col gap-1">
                     {navigation.map((item) => (
                         <Link key={item.key} href={item.href} className="rounded-md px-3 py-2 text-sm hover:bg-sidebar-accent">

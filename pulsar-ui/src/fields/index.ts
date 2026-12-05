@@ -2,6 +2,7 @@ import type { FieldDescriptor } from '@/protocol';
 
 import { BadgeField } from './BadgeField';
 import { BelongsToField } from './BelongsToField';
+import { ChecklistField } from './ChecklistField';
 import { MorphToField } from './MorphToField';
 import { ColorField } from './ColorField';
 import { DateField } from './DateField';
@@ -23,6 +24,7 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     badge: BadgeField,
     belongs_to: BelongsToField,
     morph_to: MorphToField,
+    checklist: ChecklistField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {
@@ -32,7 +34,7 @@ export function fieldComponents(component: FieldDescriptor['component']): FieldC
 export function typedValues(
     descriptors: FieldDescriptor[],
     submitted: Record<string, unknown>,
-): Record<string, string | number | null> {
+): Record<string, string | number | (string | number)[] | null> {
     return Object.fromEntries(
         descriptors
             .filter((field) => field.visibility.form)
@@ -41,6 +43,9 @@ export function typedValues(
 }
 
 function typedValue(field: FieldDescriptor, submitted: unknown) {
+    if (field.component === 'checklist') {
+        return checkedValues(field, submitted);
+    }
     if (submitted === undefined || submitted === '') {
         return null;
     }
@@ -53,4 +58,14 @@ function typedValue(field: FieldDescriptor, submitted: unknown) {
     }
 
     return String(submitted);
+}
+
+function checkedValues(field: FieldDescriptor, submitted: unknown) {
+    const ticked = Array.isArray(submitted)
+        ? submitted.map(String)
+        : [];
+
+    return (field.options ?? [])
+        .filter((option) => ticked.includes(String(option.value)))
+        .map((option) => option.value);
 }

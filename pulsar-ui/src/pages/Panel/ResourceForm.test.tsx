@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -52,4 +52,31 @@ test('read-only fields are not in the form', () => {
 
     expect(screen.queryByLabelText('Updated')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Status')).not.toBeInTheDocument();
+});
+
+test('a checklist submits the ticked values as an array', async () => {
+    const checklist = {
+        attribute: 'tags',
+        label: 'Tags',
+        component: 'checklist' as const,
+        required: false,
+        options: [
+            { value: 'airport', label: 'Airport', group: 'Service' },
+            { value: 'net-30', label: 'Net 30', group: 'Billing' },
+            { value: 'vip', label: 'VIP', group: 'Billing' },
+        ],
+        visibility: { index: false, detail: true, form: true },
+    };
+    const base = props();
+    const { visits } = renderPage('Panel/ResourceForm', ResourceForm, {
+        ...base,
+        fields: [...base.fields, checklist],
+        values: { ...base.values, tags: ['airport'] },
+    });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Airport' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Billing' })).getByRole('button', { name: 'Select all' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update Car' }));
+
+    expect(visits.mock.calls[0][1]?.data).toEqual(expect.objectContaining({ tags: ['net-30', 'vip'] }));
 });
