@@ -218,3 +218,65 @@ func transition(ctx context.Context, reservationID int64, from string, apply fun
 		return model.Save(ctx, &car)
 	})
 }
+
+func AssignDriver(ctx context.Context, reservationID, driverID int64) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		reservation, err := pendingReservation(ctx, reservationID)
+		if err != nil {
+			return err
+		}
+		car, err := model.Find[models.Car](ctx, reservation.CarID)
+		if err != nil {
+			return err
+		}
+		var invalid validation.Errors
+		driver, err := findOrInvalid[models.Driver](ctx, driverID, "driver_id", "That driver does not exist.", &invalid)
+		if err != nil {
+			return err
+		}
+		if driver == nil {
+			return &web.InputError{Fields: invalid}
+		}
+		if driver.LocationID != car.LocationID {
+			invalid.Add("driver_id", "That driver is based at another location.")
+			return &web.InputError{Fields: invalid}
+		}
+		free, err := DriverAvailable(ctx, driver.ID, reservation.StartsAt, reservation.EndsAt, reservation.ID)
+		if err != nil {
+			return err
+		}
+		if !free {
+			invalid.Add("driver_id", "That driver is not available for those dates.")
+			return &web.InputError{Fields: invalid}
+		}
+
+		reservation.DriverID = &driver.ID
+		return model.Save(ctx, &reservation)
+	})
+}
+
+func RemoveDriver(ctx context.Context, reservationID int64) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		reservation, err := pendingReservation(ctx, reservationID)
+		if err != nil {
+			return err
+		}
+
+		reservation.DriverID = nil
+		return model.Save(ctx, &reservation)
+	})
+}
+
+func pendingReservation(ctx context.Context, reservationID int64) (models.Reservation, error) {
+	reservation, err := model.Find[models.Reservation](ctx, reservationID)
+	if err != nil {
+		return reservation, err
+	}
+	if reservation.Status != "pending" {
+		var invalid validation.Errors
+		invalid.Add("status", "A "+reservation.Status+" reservation can't make that change.")
+		return reservation, &web.InputError{Fields: invalid}
+	}
+
+	return reservation, nil
+}

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	calendarlinks "github.com/spatie/calendar-links-go"
@@ -25,6 +26,8 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 	Name:  "Reservation",
 	Fields: []panel.Field{
 		panel.BelongsTo("Car", "car_id", "cars"),
+		panel.BelongsTo("Executive", "user_id", "users"),
+		panel.BelongsTo("Driver", "driver_id", "drivers"),
 		panel.DateTime("Starts", "starts_at"),
 		panel.DateTime("Ends", "ends_at"),
 		panel.Badge("Status", "status").Map(map[string]string{
@@ -34,6 +37,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 			"cancelled": "danger",
 		}).Filterable(),
 		panel.Text("Flight number", "flight_number"),
+		panel.DateTime("Arrival", "arrival_at").HideFromIndex(),
 		panel.ComputedContext(panel.URL("Google Calendar", "google_calendar").LinkText("Add to Google Calendar").HideFromIndex(), func(ctx context.Context, reservation models.Reservation) (any, error) {
 			return calendarLink(ctx, reservation, (*calendarlinks.Link).Google)
 		}),
@@ -74,6 +78,21 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 			Confirm:     "Cancel the selected reservations?",
 			Can:         inStatus("pending"),
 			Run:         cancel,
+		},
+		{
+			Key:    "assign-driver",
+			Label:  "Assign driver",
+			Fields: []panel.Field{panel.Select("Driver", "driver_id", driverOptions).Required()},
+			Can:    inStatus("pending"),
+			Run:    assignDriver,
+		},
+		{
+			Key:         "remove-driver",
+			Label:       "Remove driver",
+			Destructive: true,
+			Confirm:     "Remove the driver from this reservation?",
+			Can:         pendingWithDriver,
+			Run:         removeDriver,
 		},
 	},
 	Title: func(reservation models.Reservation) string {
@@ -129,6 +148,46 @@ func checkIn(ctx context.Context, _ *models.User, reservation models.Reservation
 
 func cancel(ctx context.Context, _ *models.User, reservation models.Reservation, _ panel.Input) error {
 	return fleet.Cancel(ctx, reservation.ID)
+}
+
+func driverOptions(ctx context.Context) ([]panel.Option, error) {
+	locations := model.Query[models.Location]().OrderBy("name")
+	if company, scoped := policies.TeamCompany(ctx); scoped {
+		locations = locations.WhereEq("company_id", company)
+	}
+	listed, err := locations.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	options := []panel.Option{}
+	for _, location := range listed {
+		drivers, err := model.Query[models.Driver]().WhereEq("location_id", location.ID).OrderBy("name").Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, driver := range drivers {
+			options = append(options, panel.Option{Value: strconv.FormatInt(driver.ID, 10), Label: driver.Name, Group: location.Name})
+		}
+	}
+
+	return options, nil
+}
+
+func pendingWithDriver(_ context.Context, _ *models.User, reservation models.Reservation) (bool, error) {
+	return reservation.Status == "pending" && reservation.DriverID != nil, nil
+}
+
+func assignDriver(ctx context.Context, _ *models.User, reservation models.Reservation, input panel.Input) error {
+	driverID, err := strconv.ParseInt(input.Text("driver_id"), 10, 64)
+	if err != nil {
+		return err
+	}
+
+	return fleet.AssignDriver(ctx, reservation.ID, driverID)
+}
+
+func removeDriver(ctx context.Context, _ *models.User, reservation models.Reservation, _ panel.Input) error {
+	return fleet.RemoveDriver(ctx, reservation.ID)
 }
 
 func calendarLink(ctx context.Context, reservation models.Reservation, render func(*calendarlinks.Link, ...calendarlinks.Parameter) string) (any, error) {

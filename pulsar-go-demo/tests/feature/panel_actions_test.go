@@ -61,12 +61,12 @@ func TestDetailListsRunnableActions(t *testing.T) {
 
 	page := visitPanelPage(t, client.ActingAs(&admin), reservationPage)
 
-	if keys := actionKeys(page.Props["actions"]); !slices.Equal(keys, []string{"check-out", "check-in", "cancel"}) {
+	if keys := actionKeys(page.Props["actions"]); !slices.Equal(keys, []string{"check-out", "check-in", "cancel", "assign-driver", "remove-driver"}) {
 		t.Fatalf("actions = %v", keys)
 	}
 	can := page.Props["record"].(map[string]any)["can"].(map[string]any)
-	if runnable := can["actions"]; !slices.Equal(toStrings(runnable), []string{"check-out", "cancel"}) {
-		t.Fatalf("can.actions = %v, want check-out and cancel", runnable)
+	if runnable := can["actions"]; !slices.Equal(toStrings(runnable), []string{"check-out", "cancel", "assign-driver", "remove-driver"}) {
+		t.Fatalf("can.actions = %v, want check-out, cancel and the driver actions", runnable)
 	}
 	checkIn := page.Props["actions"].([]any)[1].(map[string]any)
 	var attributes []string
