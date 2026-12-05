@@ -266,3 +266,17 @@ Only when MCP is enabled. See `mcp.md` for the MCP endpoint itself.
 | POST | `{p}/tokens` | `{name}` (required, at most 60 characters); redirect back, flash `token` with the plain token |
 | DELETE | `{p}/tokens/{id}` | revoke one of the admin's own tokens (another admin's is a `404`); redirect back |
 | POST | `{p}/mcp` | MCP over Streamable HTTP, authenticated by `Authorization: Bearer <token>` |
+
+## Global search
+
+`GET {p}/search?q=...` answers JSON for signed-in admins:
+
+```json
+{"query": "flt-0004", "groups": [{"resource": {"key": "cars", "label": "Cars"},
+  "results": [{"id": 4, "title": "2024 Tesla Model 3 · FLT-0004", "href": "/admin/resources/cars/4"}]}]}
+```
+
+- `q` is trimmed; under two characters the answer has no groups.
+- A resource takes part when the admin passes its `view_any`, it has searchable fields and it doesn't opt out. Its
+  scope applies, and a record appears only if its `view` policy allows.
+- At most 5 results per resource, newest first; groups in navigation order; empty groups are left out.

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { type AssistantContext, AssistantPanel } from '@/components/AssistantPanel';
 import { filterParams } from '@/components/FilterBar';
+import { GlobalSearch } from '@/components/GlobalSearch';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Toaster } from '@/components/ui/sonner';
@@ -67,6 +68,7 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 <Link href={panel.path} className="mb-6 text-lg font-semibold">
                     {panel.name}
                 </Link>
+                {auth.user && <GlobalSearch panelPath={panel.path} />}
                 {team && <TeamSwitcher team={team} path={panel.path} />}
                 <nav className="flex flex-col gap-1">
                     {navigation.map((item) => (
