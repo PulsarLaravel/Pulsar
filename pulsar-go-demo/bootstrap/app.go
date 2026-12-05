@@ -78,5 +78,5 @@ func ConfigurePanel(options *panel.Options) {
 	options.Share = func(*web.Request) (map[string]any, error) {
 		return map[string]any{"support_email": "help@fleet.test"}, nil
 	}
-	options.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, admin.Locations, admin.Unavailabilities}
+	options.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, admin.Locations, admin.Reservations, admin.Unavailabilities}
 }

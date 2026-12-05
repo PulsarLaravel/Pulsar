@@ -89,6 +89,7 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		map[string]any{"key": "companies", "label": "Companies", "href": "/admin/resources/companies"},
 		map[string]any{"key": "drivers", "label": "Drivers", "href": "/admin/resources/drivers"},
 		map[string]any{"key": "locations", "label": "Locations", "href": "/admin/resources/locations"},
+		map[string]any{"key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations"},
 		map[string]any{"key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities"},
 	}
 	if !reflect.DeepEqual(page.Props["navigation"], want) {
