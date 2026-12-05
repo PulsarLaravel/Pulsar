@@ -2,7 +2,8 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use crate::models::{Company, User};
+use super::LocationsResource;
+use crate::models::{Company, Location, User};
 use crate::policies::CompanyPolicy;
 
 pub struct CompaniesResource;
@@ -26,6 +27,7 @@ impl Resource for CompaniesResource {
             Field::text("Phone", Company::phone).max(30).hide_from_index(),
             Field::text("Website", Company::website).max(200).hide_from_index(),
             Field::datetime("Updated", Company::updated_at),
+            Field::has_many::<LocationsResource>("Locations", Location::company_id),
         ]
     }
 

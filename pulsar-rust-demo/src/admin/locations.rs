@@ -2,8 +2,8 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use super::CompaniesResource;
-use crate::models::{Location, User};
+use super::{CarsResource, CompaniesResource, DriversResource};
+use crate::models::{Car, Driver, Location, User};
 use crate::policies::{CompanyPolicy, LocationPolicy};
 
 pub struct LocationsResource;
@@ -31,6 +31,8 @@ impl Resource for LocationsResource {
                 .hide_from_index(),
             Field::text("Phone", Location::phone).max(30).hide_from_index(),
             Field::datetime("Updated", Location::updated_at),
+            Field::has_many::<CarsResource>("Cars", Car::location_id),
+            Field::has_many::<DriversResource>("Drivers", Driver::location_id),
         ]
     }
 

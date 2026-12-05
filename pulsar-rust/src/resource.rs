@@ -10,11 +10,15 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::field::{Field, View, searchable_condition};
-use crate::relations::related_value;
+use crate::relations::{RelationParams, RelationQuery, Via, has_many_error, related_value};
+use laravel::inertia::{self, Props};
+use laravel::model::Column;
 
 type RelatedValues = std::collections::HashMap<&'static str, std::collections::HashMap<u64, Value>>;
 
 pub const PAGE_SIZE: u64 = 25;
+
+pub const RELATION_PAGE_SIZE: u64 = 10;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -79,12 +83,18 @@ pub trait ErasedResource<U>: Send + Sync {
         page: u64,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
 
-    fn show<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<Value>>;
+    fn show<'a>(
+        &'a self,
+        user: &'a U,
+        id: u64,
+        params: RelationParams,
+    ) -> BoxFuture<'a, laravel::Result<Props>>;
 
     fn form<'a>(
         &'a self,
         user: &'a U,
         record: Option<u64>,
+        via: Option<Via>,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
 
     fn store<'a>(
@@ -124,14 +134,27 @@ where
     }
 
     fn validate(&self) -> Result<(), String> {
-        if valid_key(R::KEY) {
-            return Ok(());
+        if !valid_key(R::KEY) {
+            return Err(format!(
+                "panel: resource key {:?} must start with a lowercase letter and use only lowercase letters, digits and dashes",
+                R::KEY
+            ));
+        }
+        for field in R::fields() {
+            let Some(children) = field.children() else {
+                continue;
+            };
+            if !(children.points_back)(R::KEY) {
+                return Err(has_many_error(
+                    R::KEY,
+                    field.attribute,
+                    children.key,
+                    children.foreign_key,
+                ));
+            }
         }
 
-        Err(format!(
-            "panel: resource key {:?} must start with a lowercase letter and use only lowercase letters, digits and dashes",
-            R::KEY
-        ))
+        Ok(())
     }
 
     fn navigable<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<bool>> {
@@ -147,16 +170,22 @@ where
         Box::pin(index_page::<R>(user, search, page))
     }
 
-    fn show<'a>(&'a self, user: &'a R::User, id: u64) -> BoxFuture<'a, laravel::Result<Value>> {
-        Box::pin(show_record::<R>(user, id))
+    fn show<'a>(
+        &'a self,
+        user: &'a R::User,
+        id: u64,
+        params: RelationParams,
+    ) -> BoxFuture<'a, laravel::Result<Props>> {
+        Box::pin(show_record::<R>(user, id, params))
     }
 
     fn form<'a>(
         &'a self,
         user: &'a R::User,
         record: Option<u64>,
+        via: Option<Via>,
     ) -> BoxFuture<'a, laravel::Result<Value>> {
-        Box::pin(form_props::<R>(user, record))
+        Box::pin(form_props::<R>(user, record, via))
     }
 
     fn store<'a>(
@@ -238,11 +267,7 @@ async fn index_page<R: Resource>(
         .get()
         .await?;
 
-    let related = related_values(user, &fields, &records, View::Index).await?;
-    let mut rows = Vec::with_capacity(records.len());
-    for record in &records {
-        rows.push(index_row::<R>(user, &fields, record, &related).await?);
-    }
+    let rows = index_rows::<R>(user, &fields, &records).await?;
 
     Ok(json!({
         "resource": describe_resource::<R>(user).await?,
@@ -255,6 +280,75 @@ async fn index_page<R: Resource>(
             "last_page": total.div_ceil(PAGE_SIZE).max(1),
         },
         "search": search,
+    }))
+}
+
+async fn index_rows<R: Resource>(
+    user: &R::User,
+    fields: &[Field<R::Model, R::User>],
+    records: &[R::Model],
+) -> laravel::Result<Vec<Value>> {
+    let related = related_values(user, fields, records, View::Index).await?;
+    let mut rows = Vec::with_capacity(records.len());
+    for record in records {
+        rows.push(index_row::<R>(user, fields, record, &related).await?);
+    }
+
+    Ok(rows)
+}
+
+pub(crate) async fn relation_index<R: Resource>(
+    user: R::User,
+    back: Column<R::Model, u64>,
+    query: RelationQuery,
+) -> laravel::Result<Value>
+where
+    Column<R::Model, u64>: Copy,
+{
+    let foreign_key = back.name();
+    let fields: Vec<_> = R::fields()
+        .into_iter()
+        .filter(|field| field.attribute != foreign_key)
+        .collect();
+    let mut scoped = R::scope(&user, R::query())
+        .await?
+        .filter(back.eq(query.parent_id));
+    if let Some(condition) = searchable_condition(&fields, &query.search) {
+        scoped = scoped.filter(condition);
+    }
+
+    let total = scoped.clone().count().await?;
+    let records = scoped
+        .order_by(<R::Model as Model>::META.key.desc())
+        .limit(RELATION_PAGE_SIZE)
+        .offset((query.page - 1) * RELATION_PAGE_SIZE)
+        .get()
+        .await?;
+    let rows = index_rows::<R>(&user, &fields, &records).await?;
+    let resource = describe_resource::<R>(&user).await?;
+    let create_href = match resource["can_create"].as_bool() {
+        Some(true) => json!(format!(
+            "{}/resources/{}/new?via={}&via_id={}",
+            crate::panel_path(),
+            R::KEY,
+            query.via,
+            query.parent_id
+        )),
+        _ => Value::Null,
+    };
+
+    Ok(json!({
+        "resource": resource,
+        "fields": describe_fields(&user, &fields, View::Index).await?,
+        "rows": rows,
+        "pagination": {
+            "page": query.page,
+            "per_page": RELATION_PAGE_SIZE,
+            "total": total,
+            "last_page": total.div_ceil(RELATION_PAGE_SIZE).max(1),
+        },
+        "search": query.search,
+        "create_href": create_href,
     }))
 }
 
@@ -275,7 +369,11 @@ async fn index_row<R: Resource>(
     }))
 }
 
-async fn show_record<R: Resource>(user: &R::User, id: u64) -> laravel::Result<Value>
+async fn show_record<R: Resource>(
+    user: &R::User,
+    id: u64,
+    params: RelationParams,
+) -> laravel::Result<Props>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -288,16 +386,49 @@ where
     let related =
         related_values(user, &fields, std::slice::from_ref(&record), View::Detail).await?;
 
-    Ok(json!({
-        "resource": describe_resource::<R>(user).await?,
-        "fields": describe_fields(user, &fields, View::Detail).await?,
-        "record": {
+    let mut relations = Props::new();
+    let mut hidden = Vec::new();
+    for field in &fields {
+        let Some(children) = field.children() else {
+            continue;
+        };
+        if !(children.listed)(user).await? {
+            hidden.push(field.attribute);
+            continue;
+        }
+        let index = children.index.clone();
+        let owner = user.clone();
+        let query = RelationQuery {
+            parent_id: id,
+            search: params.search(field.attribute),
+            page: params.page(field.attribute),
+            via: R::KEY,
+        };
+        relations.insert(
+            format!("relations.{}", field.attribute),
+            inertia::defer(move || index(owner, query)),
+        );
+    }
+    let shown: Vec<_> = fields
+        .into_iter()
+        .filter(|field| !hidden.contains(&field.attribute))
+        .collect();
+
+    let mut props = Props::new();
+    props.insert("resource", describe_resource::<R>(user).await?);
+    props.insert("fields", describe_fields(user, &shown, View::Detail).await?);
+    props.insert(
+        "record",
+        json!({
             "id": R::record_id(&record),
             "title": R::title(&record),
-            "values": values_of(&fields, &record, View::Detail, &related),
+            "values": values_of(&shown, &record, View::Detail, &related),
             "can": { "update": update, "delete": delete },
-        },
-    }))
+        }),
+    );
+    props.extend(relations);
+
+    Ok(props)
 }
 
 async fn find_scoped<R: Resource>(user: &R::User, id: u64) -> laravel::Result<R::Model>
@@ -352,7 +483,7 @@ fn values_of<M: Model, U>(
 ) -> Map<String, Value> {
     fields
         .iter()
-        .filter(|field| field.shows_on(view))
+        .filter(|field| field.shows_on(view) && field.is_column())
         .map(|field| {
             let value = field.value(record);
             let resolved = related
@@ -401,6 +532,7 @@ where
     let fields = R::fields();
     let read: Map<String, Value> = fields
         .iter()
+        .filter(|field| field.is_column())
         .map(|field| (field.attribute.to_owned(), field.value(&record)))
         .collect();
 
@@ -465,7 +597,11 @@ where
     Ok(())
 }
 
-async fn form_props<R: Resource>(user: &R::User, record: Option<u64>) -> laravel::Result<Value>
+async fn form_props<R: Resource>(
+    user: &R::User,
+    record: Option<u64>,
+    via: Option<Via>,
+) -> laravel::Result<Value>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -497,13 +633,45 @@ where
         }
     };
 
+    let mut values = values;
+    let mut descriptors = describe_fields(user, &fields, View::Form).await?;
+    if let (Some(via), "create") = (via, mode) {
+        lock_via(user, &fields, &via, &mut descriptors, &mut values).await?;
+    }
+
     Ok(json!({
         "resource": describe_resource::<R>(user).await?,
         "mode": mode,
-        "fields": describe_fields(user, &fields, View::Form).await?,
+        "fields": descriptors,
         "values": values,
         "action": action,
     }))
+}
+
+async fn lock_via<M: Model, U: laravel::auth::Authenticatable>(
+    user: &U,
+    fields: &[Field<M, U>],
+    via: &Via,
+    descriptors: &mut [Value],
+    values: &mut Map<String, Value>,
+) -> laravel::Result<()> {
+    for field in fields.iter().filter(|field| field.shows_on(View::Form)) {
+        let Some(relation) = field.relation() else {
+            continue;
+        };
+        if relation.key != via.key || !(relation.in_scope)(user, via.id).await? {
+            continue;
+        }
+        values.insert(field.attribute.to_owned(), json!(via.id));
+        for descriptor in descriptors
+            .iter_mut()
+            .filter(|descriptor| descriptor["attribute"] == field.attribute)
+        {
+            descriptor["locked"] = json!(true);
+        }
+    }
+
+    Ok(())
 }
 
 fn form_url<R: Resource>(id: Option<u64>) -> String {

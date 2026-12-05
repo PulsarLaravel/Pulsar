@@ -2,11 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
-use laravel::model::{ComparableTo, Model};
+use laravel::model::{Column, ComparableTo, Model};
 use serde_json::{Value, json};
 
 use crate::field::SelectOption;
-use crate::resource::{BoxFuture, Resource};
+use crate::resource::{BoxFuture, Resource, relation_index};
 
 #[derive(Default)]
 pub(crate) struct Related {
@@ -20,6 +20,96 @@ type ScopeCheck<U> =
     Arc<dyn for<'a> Fn(&'a U, u64) -> BoxFuture<'a, laravel::Result<bool>> + Send + Sync>;
 type OptionsLookup<U> =
     Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, laravel::Result<Vec<SelectOption>>> + Send + Sync>;
+
+type ListedCheck<U> =
+    Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, laravel::Result<bool>> + Send + Sync>;
+type RelationIndex<U> =
+    Arc<dyn Fn(U, RelationQuery) -> BoxFuture<'static, laravel::Result<Value>> + Send + Sync>;
+
+pub(crate) struct RelationQuery {
+    pub parent_id: u64,
+    pub search: String,
+    pub page: u64,
+    pub via: &'static str,
+}
+
+#[derive(Default)]
+pub struct RelationParams(HashMap<String, String>);
+
+impl RelationParams {
+    pub fn new(query: HashMap<String, String>) -> Self {
+        Self(query)
+    }
+
+    pub fn search(&self, name: &str) -> String {
+        self.0
+            .get(&format!("{name}_search"))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn page(&self, name: &str) -> u64 {
+        self.0
+            .get(&format!("{name}_page"))
+            .and_then(|text| page_number(text))
+            .unwrap_or(1)
+    }
+}
+
+pub(crate) fn page_number(text: &str) -> Option<u64> {
+    text.parse::<u64>().ok().filter(|page| *page >= 1)
+}
+
+pub struct Via {
+    pub(crate) key: String,
+    pub(crate) id: u64,
+}
+
+pub(crate) struct Children<U> {
+    pub key: &'static str,
+    pub foreign_key: &'static str,
+    pub points_back: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    pub listed: ListedCheck<U>,
+    pub index: RelationIndex<U>,
+}
+
+impl<U: Authenticatable> Children<U> {
+    pub fn of<R: Resource<User = U>>(back: Column<R::Model, u64>) -> Self
+    where
+        Column<R::Model, u64>: Copy + Send + Sync + 'static,
+        u64: ComparableTo<<R::Model as Model>::Key>,
+    {
+        let foreign_key = back.name();
+
+        Self {
+            key: R::KEY,
+            foreign_key,
+            points_back: Arc::new(move |parent| {
+                R::fields().iter().any(|field| {
+                    field.attribute == foreign_key
+                        && field
+                            .relation()
+                            .is_some_and(|relation| relation.key == parent)
+                })
+            }),
+            listed: Arc::new(|user| {
+                Box::pin(async move { Ok(R::view_any(user).await?.allowed()) })
+            }),
+            index: Arc::new(move |user, query| Box::pin(relation_index::<R>(user, back, query))),
+        }
+    }
+}
+
+pub(crate) fn has_many_error(
+    parent: &str,
+    attribute: &str,
+    target: &str,
+    foreign_key: &str,
+) -> String {
+    format!(
+        "panel: field {attribute:?} on {parent:?} needs a BelongsTo on {target:?}.{foreign_key:?} pointing back at {parent:?}"
+    )
+}
 
 pub(crate) struct Relation<U> {
     pub key: &'static str,
@@ -113,6 +203,26 @@ mod tests {
     use super::*;
 
     const HREF: &str = "/admin/resources/locations/1";
+
+    #[test]
+    fn has_many_without_a_back_pointing_belongs_to_names_both_sides() {
+        assert_eq!(
+            has_many_error("locations", "cars", "cars", "location_id"),
+            r#"panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations""#
+        );
+    }
+
+    #[test]
+    fn relation_pages_are_forgiving() {
+        let params = RelationParams::new(HashMap::from([
+            ("cars_page".to_owned(), "abc".to_owned()),
+            ("drivers_page".to_owned(), "3".to_owned()),
+        ]));
+
+        assert_eq!(params.page("cars"), 1);
+        assert_eq!(params.page("drivers"), 3);
+        assert_eq!(params.page("locations"), 1);
+    }
 
     #[test]
     fn related_value_outside_scope_has_no_title_or_link() {

@@ -4,6 +4,9 @@ use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use serde::Deserialize;
 
+use std::collections::HashMap;
+
+use crate::relations::{RelationParams, Via, page_number};
 use crate::resource::Registry;
 use serde_json::{Map, Value};
 
@@ -16,6 +19,12 @@ pub struct ResourceParams {
 pub struct RecordParams {
     key: String,
     id: String,
+}
+
+#[laravel::query]
+pub struct CreateQuery {
+    via: Option<String>,
+    via_id: Option<String>,
 }
 
 #[laravel::query]
@@ -46,6 +55,7 @@ pub async fn show<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<RecordParams>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
@@ -55,7 +65,17 @@ pub async fn show<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let props = resource.show(&user, id).await?;
+    let url = request.full_url();
+    let query: HashMap<String, String> = url
+        .split_once('?')
+        .map(|(_, query)| {
+            form_urlencoded::parse(query.as_bytes())
+                .into_owned()
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let props = resource.show(&user, id, RelationParams::new(query)).await?;
 
     Ok(inertia::render("Panel/ResourceDetail", props))
 }
@@ -64,13 +84,18 @@ pub async fn create_form<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<ResourceParams>,
+    Query(query): Query<CreateQuery>,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
         laravel::abort!(404);
     };
+    let via = query
+        .via
+        .zip(query.via_id.and_then(|id| id.parse::<u64>().ok()))
+        .map(|(key, id)| Via { key, id });
 
-    let props = resource.form(&user, None).await?;
+    let props = resource.form(&user, None, via).await?;
 
     Ok(inertia::render("Panel/ResourceForm", props))
 }
@@ -88,7 +113,7 @@ pub async fn edit_form<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let props = resource.form(&user, Some(id)).await?;
+    let props = resource.form(&user, Some(id), None).await?;
 
     Ok(inertia::render("Panel/ResourceForm", props))
 }
@@ -167,8 +192,4 @@ async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
     };
 
     Ok(user)
-}
-
-fn page_number(text: &str) -> Option<u64> {
-    text.parse::<u64>().ok().filter(|page| *page >= 1)
 }

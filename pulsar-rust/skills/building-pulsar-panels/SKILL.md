@@ -35,10 +35,11 @@ the installed version.
   compete.
 - Keep `replacing_inertia::<HandleInertiaRequests>()` on the provider, or the panel won't boot.
 - Declare every field explicitly with its constructor (`Field::text`, `Field::number`, `Field::select`,
-  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::badge`, `Field::belongs_to`). Nothing
+  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::badge`, `Field::belongs_to`, `Field::has_many`). Nothing
   is readable or writable through the panel unless it is declared.
 - Point a relation at another resource with `Field::belongs_to::<R>`, never with a `Field::select` whose lookup
   repeats the tenant filter. The related resource's `scope` and policies then decide what can be shown and picked.
+  List a record's children with `Field::has_many::<R>`, which needs that `belongs_to` pointing back.
 - Every resource implements `view_any`, `view`, `update`, `delete` and `create`. `view_any` controls navigation and
   the list, and the others control a record or the create form.
 - Tenant limits go in the resource's `scope`, so every query carries them. Don't filter in handlers.

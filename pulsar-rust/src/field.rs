@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::relations::Relation;
+use crate::relations::{Children, Relation};
 use crate::resource::Resource;
 
 pub struct SelectOption {
@@ -52,6 +52,7 @@ pub struct Field<M, U> {
     min_decimal: Option<Decimal>,
     max_decimal: Option<Decimal>,
     relation: Option<Relation<U>>,
+    children: Option<Children<U>>,
     read: Reader<M>,
     write: Writer,
     messages: Vec<(&'static str, &'static str)>,
@@ -174,6 +175,7 @@ impl<M: Model, U> Field<M, U> {
             min_decimal: None,
             max_decimal: None,
             relation: None,
+            children: None,
             read: Arc::new(move |model: &M| {
                 serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
             }),
@@ -433,6 +435,14 @@ impl<M: Model, U> Field<M, U> {
         self.relation.as_ref()
     }
 
+    pub(crate) fn children(&self) -> Option<&Children<U>> {
+        self.children.as_ref()
+    }
+
+    pub(crate) fn is_column(&self) -> bool {
+        self.children.is_none()
+    }
+
     pub fn value(&self, model: &M) -> Value {
         (self.read)(model)
     }
@@ -471,6 +481,9 @@ impl<M: Model, U> Field<M, U> {
         }
         if let Some(relation) = &self.relation {
             object.insert("resource".into(), json!(relation.key));
+        }
+        if let Some(children) = &self.children {
+            object.insert("resource".into(), json!(children.key));
         }
         if !self.variants.is_empty() {
             let variants: serde_json::Map<String, Value> = self
@@ -521,6 +534,38 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
         field.relation = Some(Relation::to::<R>());
 
         field
+    }
+
+    pub fn has_many<R: Resource<User = U>>(label: &'static str, back: Column<R::Model, u64>) -> Self
+    where
+        Column<R::Model, u64>: Copy + Send + Sync + 'static,
+        u64: ComparableTo<<R::Model as Model>::Key>,
+    {
+        Self {
+            attribute: R::KEY,
+            label,
+            component: "has_many",
+            required: false,
+            min: None,
+            max: None,
+            suffix: None,
+            grouped: false,
+            unique: false,
+            searchable: false,
+            hide_index: true,
+            hide_detail: false,
+            hide_form: true,
+            lookup: None,
+            variants: Vec::new(),
+            places: None,
+            min_decimal: None,
+            max_decimal: None,
+            relation: None,
+            children: Some(Children::of::<R>(back)),
+            read: Arc::new(|_: &M| Value::Null),
+            write: Arc::new(|_: Values, _: Value| Err(WrongType)),
+            messages: Vec::new(),
+        }
     }
 }
 

@@ -78,6 +78,7 @@ stop the app with an error that names the problem.
 | `Field::number(label, column)` | number | `min` and `max` limit the value. |
 | `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. Use it for fixed lists; for another resource's records, use `belongs_to`. |
 | `Field::belongs_to::<R>(label, column)` | belongs_to | The column holds the id of a record of resource `R`. See [Relationships](#relationships). |
+| `Field::has_many::<R>(label, back)` | has_many | Lists the records of resource `R` whose `back` column holds this record's id. Detail page only. |
 | `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
@@ -101,6 +102,19 @@ registered on the provider. The panel then:
 The related resource's `scope` and `view` policy decide everything, so you never repeat a tenant filter in a field.
 If the user can reach the location but `view` refuses them, the title shows without a link. If the location is
 outside their scope, only `#id` shows. The compiler checks that both resources share a user type.
+
+`Field::has_many::<CarsResource>("Cars", Car::location_id)` on `LocationsResource` lists a location's cars on its
+detail page, as a small index with its own search and pages of 10. It loads after the page renders. Its rows come
+from `CarsResource::scope`, narrowed to the location, and its "Create" button opens the car form with the location
+filled in and locked. The button is hidden when `CarsResource::create` refuses, and the whole list is hidden when
+`CarsResource::view_any` refuses.
+
+A `has_many` needs a matching `belongs_to` on the other side: here, `Field::belongs_to::<LocationsResource>` on
+`Car::location_id`. Without it the panel refuses to boot:
+
+```text
+panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"
+```
 
 ## The list page
 
