@@ -19,8 +19,8 @@ const fleetSeedJSON = `{
     {"id": 8, "company_id": 3, "name": "Initech LAX Garage", "address": "5959 W Century Blvd", "city": "Los Angeles", "timezone": "America/Los_Angeles", "phone": "+1 310 555 0320"}
   ],
   "cars": [
-    {"id": 1, "location_id": 1, "year": 2026, "make": "Mercedes-Benz", "model": "S-Class", "vin": "WDDUG8FB1LA000001", "license_plate": "FLT-0001", "color": "#111111", "mileage": 8250, "fuel_type": "gas", "seats": 5, "status": "available"},
-    {"id": 2, "location_id": 1, "year": 2025, "make": "Cadillac", "model": "Escalade", "vin": "1GYS4KKL0LR000002", "license_plate": "FLT-0002", "color": "#1f2937", "mileage": 21400, "fuel_type": "gas", "seats": 7, "status": "out"},
+    {"id": 1, "location_id": 1, "year": 2026, "make": "Mercedes-Benz", "model": "S-Class", "vin": "WDDUG8FB1LA000001", "license_plate": "FLT-0001", "color": "#111111", "mileage": 8250, "fuel_type": "gas", "seats": 5, "status": "available", "notes": "## Service history\n\nOil changed **Nov 2026**.\n\n- Tyres rotated\n- Wipers *replaced*"},
+    {"id": 2, "location_id": 1, "year": 2025, "make": "Cadillac", "model": "Escalade", "vin": "1GYS4KKL0LR000002", "license_plate": "FLT-0002", "color": "#1f2937", "mileage": 21400, "fuel_type": "gas", "seats": 7, "status": "out", "notes": "Keep the child seat in the boot."},
     {"id": 3, "location_id": 2, "year": 2026, "make": "Tesla", "model": "Model S", "vin": "5YJSA1E2XLF000003", "license_plate": "FLT-0003", "color": "#f5f5f5", "mileage": 5600, "fuel_type": "ev", "seats": 5, "status": "available"},
     {"id": 4, "location_id": 3, "year": 2025, "make": "BMW", "model": "7 Series", "vin": "WBA7U2C00LG000004", "license_plate": "FLT-0004", "color": "#1e3a8a", "mileage": 17300, "fuel_type": "hybrid", "seats": 5, "status": "maintenance"},
     {"id": 5, "location_id": 3, "year": 2025, "make": "Mercedes-Benz", "model": "S-Class", "vin": "WDDUG8FB1LA000005", "license_plate": "FLT-0005", "color": "#6b7280", "mileage": 19950, "fuel_type": "gas", "seats": 5, "status": "available"},
@@ -81,6 +81,13 @@ const fleetSeedJSON = `{
     {"id": 18, "user_id": 3, "car_id": 5, "driver_id": 3, "starts_at": "2026-12-15T15:00:00Z", "ends_at": "2026-12-17T15:00:00Z", "status": "pending", "flight_number": "DL 400"},
     {"id": 19, "user_id": 6, "car_id": 9, "driver_id": null, "starts_at": "2026-12-12T15:00:00Z", "ends_at": "2026-12-14T15:00:00Z", "status": "pending", "flight_number": null},
     {"id": 20, "user_id": 4, "car_id": 4, "driver_id": null, "starts_at": "2026-12-10T15:00:00Z", "ends_at": "2026-12-12T15:00:00Z", "status": "pending", "flight_number": null}
+  ],
+  "tags": [
+    {"taggable_type": "car", "taggable_id": 1, "type": "features", "names": ["Wi-Fi", "Privacy glass"]},
+    {"taggable_type": "car", "taggable_id": 2, "type": "features", "names": ["Wi-Fi", "Child seat"]},
+    {"taggable_type": "car", "taggable_id": 6, "type": "features", "names": ["Wi-Fi", "Massage seats"]},
+    {"taggable_type": "driver", "taggable_id": 1, "type": "languages", "names": ["English", "Spanish"]},
+    {"taggable_type": "driver", "taggable_id": 2, "type": "languages", "names": ["English", "French"]}
   ]
 }
 `

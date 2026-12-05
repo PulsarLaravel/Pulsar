@@ -12,6 +12,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/tags"
 
 	"app/models"
 	"app/policies"
@@ -36,6 +37,8 @@ var Cars = panel.Resource[models.Car, models.User]{
 		panel.Select("Fuel type", "fuel_type", fuelOptions).Required().Filterable(),
 		panel.Number("Seats", "seats").Required().Min(1).Max(9).HideFromIndex(),
 		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}).Filterable(),
+		tags.Field[models.Car]("Features", "features", "features"),
+		panel.Markdown("Notes", "notes"),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 		activity.Field(),
@@ -50,6 +53,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 	Scope: carScope,
 	Filters: []panel.Filter[models.Car, models.User]{
 		panel.DateRangeFilter("available", "Available between", availableBetween),
+		tags.Filter[models.Car, models.User]("feature", "Feature", "features"),
 	},
 	Lenses: []panel.Lens[models.Car, models.User]{
 		{

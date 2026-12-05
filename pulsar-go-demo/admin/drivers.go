@@ -9,6 +9,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/tags"
 
 	"app/models"
 	"app/policies"
@@ -31,6 +32,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 		panel.Badge("Status", "status").Map(map[string]string{"active": "success", "inactive": "neutral"}).Filterable(),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
+		tags.Field[models.Driver]("Languages", "languages", "languages"),
 		activity.Field(),
 	},
 	Policy: panel.Policy[models.Driver, models.User]{

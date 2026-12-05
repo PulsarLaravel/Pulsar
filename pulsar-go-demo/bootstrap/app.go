@@ -5,6 +5,7 @@ import (
 
 	activitylog "github.com/spatie/laravel-activitylog-go"
 	spatie "github.com/spatie/laravel-permission-go"
+	spatietags "github.com/spatie/laravel-tags-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/web"
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/markdown"
 	"panel.local/panel/permission"
 
 	"app/admin"
@@ -75,6 +77,7 @@ func Packages(change ...func(*panel.Options)) []laravel.Package {
 	return []laravel.Package{
 		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
 		activitylog.New(activity.Spatie[models.User]()),
+		spatietags.New(),
 		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}
 }
@@ -98,6 +101,9 @@ func ConfigurePanel(options *panel.Options) {
 }
 
 func Integrate(options *panel.Options) {
+	if err := markdown.Install(options); err != nil {
+		panic(err)
+	}
 	if err := activity.Install(options, admin.Activity); err != nil {
 		panic(err)
 	}

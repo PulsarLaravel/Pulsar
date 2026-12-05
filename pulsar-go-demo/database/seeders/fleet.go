@@ -6,6 +6,7 @@ import (
 	"time"
 
 	activitylog "github.com/spatie/laravel-activitylog-go"
+	spatietags "github.com/spatie/laravel-tags-go"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -25,6 +26,14 @@ type fleetSeed struct {
 	Users            []models.User           `json:"users"`
 	Unavailabilities []models.Unavailability `json:"unavailabilities"`
 	Reservations     []models.Reservation    `json:"reservations"`
+	Tags             []seedTags              `json:"tags"`
+}
+
+type seedTags struct {
+	TaggableType string   `json:"taggable_type"`
+	TaggableID   int64    `json:"taggable_id"`
+	Type         string   `json:"type"`
+	Names        []string `json:"names"`
 }
 
 func loadFleetSeed() (fleetSeed, error) {
@@ -33,7 +42,7 @@ func loadFleetSeed() (fleetSeed, error) {
 	return seed, err
 }
 
-var fleetTables = []string{"activity_log", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
+var fleetTables = []string{"activity_log", "taggables", "tags", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
 
 func seedFleet(ctx context.Context) error {
 	ctx = activitylog.WithoutLogging(ctx)
@@ -79,6 +88,13 @@ func seedFleet(ctx context.Context) error {
 
 	for _, reservation := range seed.Reservations {
 		if err := seedReservation(ctx, reservation); err != nil {
+			return err
+		}
+	}
+	for _, assigned := range seed.Tags {
+		owner := spatietags.Owner{Type: assigned.TaggableType, ID: assigned.TaggableID}
+		selection := spatietags.Selection{Type: &assigned.Type}
+		if err := spatietags.From(ctx).SyncWithType(ctx, owner, spatietags.Names(assigned.Names...), selection); err != nil {
 			return err
 		}
 	}

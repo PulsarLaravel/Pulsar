@@ -42,11 +42,11 @@ func TestIndexListsFilters(t *testing.T) {
 
 	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars")
 
-	if keys := filterKeys(page); !slices.Equal(keys, []string{"location_id", "fuel_type", "status", "available"}) {
+	if keys := filterKeys(page); !slices.Equal(keys, []string{"location_id", "fuel_type", "status", "available", "feature"}) {
 		t.Fatalf("filter keys = %v", keys)
 	}
 	filters := filtersOf(t, page)
-	wantKinds := map[string]string{"location_id": "select", "fuel_type": "select", "status": "select", "available": "date_range"}
+	wantKinds := map[string]string{"location_id": "select", "fuel_type": "select", "status": "select", "available": "date_range", "feature": "select"}
 	for key, kind := range wantKinds {
 		if filters[key]["kind"] != kind || filters[key]["value"] != nil {
 			t.Fatalf("filter %s = %#v, want kind %s and no value", key, filters[key], kind)
