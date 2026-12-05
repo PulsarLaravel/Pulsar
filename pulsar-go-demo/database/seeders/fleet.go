@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
+	activitylog "github.com/spatie/laravel-activitylog-go"
+
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
@@ -31,9 +33,10 @@ func loadFleetSeed() (fleetSeed, error) {
 	return seed, err
 }
 
-var fleetTables = []string{"reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
+var fleetTables = []string{"activity_log", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
 
 func seedFleet(ctx context.Context) error {
+	ctx = activitylog.WithoutLogging(ctx)
 	seed, err := loadFleetSeed()
 	if err != nil {
 		return err

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"panel.local/panel"
+	"panel.local/panel/activity"
 	"panel.local/panel/permission"
 
 	"app/admin"
@@ -297,6 +298,9 @@ func TestCodeModeLocksRolesAndPermissions(t *testing.T) {
 	config.Mode = permission.Code
 	client := clientWithPanel(t, func(options *panel.Options) {
 		options.Resources = admin.Resources()
+		if err := activity.Install(options, admin.Activity); err != nil {
+			t.Fatal(err)
+		}
 		if err := permission.Install[models.User](options, config); err != nil {
 			t.Fatal(err)
 		}
@@ -322,7 +326,7 @@ func TestSyncIsIdempotentAndNeverDeletes(t *testing.T) {
 	}
 
 	for range 2 {
-		if err := permission.Sync(ctx, admin.Permissions, admin.Resources()...); err != nil {
+		if err := permission.Sync(ctx, admin.Permissions, admin.PermissionResources()...); err != nil {
 			t.Fatal(err)
 		}
 	}

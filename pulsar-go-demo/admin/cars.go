@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"panel.local/panel"
+	"panel.local/panel/activity"
 
 	"app/models"
 	"app/policies"
@@ -37,6 +38,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}).Filterable(),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
+		activity.Field(),
 	},
 	Policy: panel.Policy[models.Car, models.User]{
 		ViewAny: policies.ViewAnyCar(),

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 
 	"panel.local/panel"
+	"panel.local/panel/activity"
 
 	"app/models"
 	"app/policies"
@@ -22,6 +23,7 @@ var Companies = panel.Resource[models.Company, models.User]{
 		panel.Text("Website", "website").Max(200).HideFromIndex(),
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Locations", "locations", "locations", "company_id"),
+		activity.Field(),
 	},
 	Policy: panel.Policy[models.Company, models.User]{
 		ViewAny: policies.ViewAnyCompany(),

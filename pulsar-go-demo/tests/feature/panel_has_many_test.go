@@ -77,8 +77,8 @@ func TestLocationDetailDefersItsRelations(t *testing.T) {
 		deferred = append(deferred, props...)
 	}
 	slices.Sort(deferred)
-	if !slices.Equal(deferred, []string{"relations.cars", "relations.drivers"}) {
-		t.Fatalf("deferred props = %v, want relations.cars and relations.drivers", deferred)
+	if !slices.Equal(deferred, []string{"relations.activity", "relations.cars", "relations.drivers"}) {
+		t.Fatalf("deferred props = %v, want relations.activity, relations.cars and relations.drivers", deferred)
 	}
 }
 

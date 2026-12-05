@@ -53,7 +53,7 @@ func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 	if _, listed := values["unavailabilities"]; listed {
 		t.Fatal("Read returned the unavailabilities relation; it reads only the car's own columns")
 	}
-	if columns := len(admin.Cars.Fields) - 1; len(values) != columns {
+	if columns := len(admin.Cars.Fields) - 2; len(values) != columns {
 		t.Fatalf("Read returned %d attributes, want the %d declared column fields", len(values), columns)
 	}
 }
@@ -92,6 +92,7 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		map[string]any{"key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations"},
 		map[string]any{"key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities"},
 		map[string]any{"key": "users", "label": "Users", "href": "/admin/resources/users"},
+		map[string]any{"key": "activity", "label": "Activity", "href": "/admin/resources/activity"},
 		map[string]any{"key": "roles", "label": "Roles", "href": "/admin/resources/roles"},
 		map[string]any{"key": "permissions", "label": "Permissions", "href": "/admin/resources/permissions"},
 	}

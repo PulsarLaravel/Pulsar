@@ -129,7 +129,7 @@ func clientWithCars(t *testing.T, cars panel.Resource[models.Car, models.User]) 
 	t.Helper()
 	options := bootstrap.Options()
 	options.Packages = bootstrap.Packages(func(panelOptions *panel.Options) {
-		panelOptions.Resources = []panel.ResourceDefinition{cars, admin.Companies, admin.Drivers, admin.Locations, admin.Unavailabilities}
+		replace(panelOptions, cars)
 	})
 
 	return tests.NewWith(t, options).Seed("fleet")

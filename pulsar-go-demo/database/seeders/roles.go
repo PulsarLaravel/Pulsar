@@ -25,7 +25,7 @@ func seedRoles(ctx context.Context) error {
 	if _, err := db.Table("roles").Where("team_id", "!=", "").Delete(ctx); err != nil {
 		return err
 	}
-	if err := permission.Sync(ctx, admin.Permissions, admin.Resources()...); err != nil {
+	if err := permission.Sync(ctx, admin.Permissions, admin.PermissionResources()...); err != nil {
 		return err
 	}
 

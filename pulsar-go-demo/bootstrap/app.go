@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"slices"
+
+	activitylog "github.com/spatie/laravel-activitylog-go"
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -10,6 +13,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 	"panel.local/panel"
+	"panel.local/panel/activity"
 	"panel.local/panel/permission"
 
 	"app/admin"
@@ -53,7 +57,7 @@ func Options() laravel.Options {
 
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
-		Listeners: listeners.All,
+		Listeners: slices.Concat(listeners.All, admin.ActivityListeners()),
 		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
@@ -70,7 +74,8 @@ func share(r *web.Request) (inertia.Props, error) {
 func Packages(change ...func(*panel.Options)) []laravel.Package {
 	return []laravel.Package{
 		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
-		panel.New(append([]func(*panel.Options){ConfigurePanel}, change...)...),
+		activitylog.New(activity.Spatie[models.User]()),
+		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}
 }
 
@@ -90,6 +95,12 @@ func ConfigurePanel(options *panel.Options) {
 	options.Teams = admin.Teams
 	options.Resources = admin.Resources()
 	options.Dashboards = []panel.Dashboard{admin.Fleet}
+}
+
+func Integrate(options *panel.Options) {
+	if err := activity.Install(options, admin.Activity); err != nil {
+		panic(err)
+	}
 	if err := permission.Install[models.User](options, admin.Permissions); err != nil {
 		panic(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 
 	"panel.local/panel"
+	"panel.local/panel/activity"
 
 	"app/models"
 	"app/policies"
@@ -25,6 +26,7 @@ var Locations = panel.Resource[models.Location, models.User]{
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Cars", "cars", "cars", "location_id"),
 		panel.HasMany("Drivers", "drivers", "drivers", "location_id"),
+		activity.Field(),
 	},
 	Policy: panel.Policy[models.Location, models.User]{
 		ViewAny: policies.ViewAnyLocation(),

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"panel.local/panel"
+	"panel.local/panel/activity"
 
 	"app/fleet"
 	"app/models"
@@ -32,6 +33,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 			"cancelled": "danger",
 		}).Filterable(),
 		panel.Text("Flight number", "flight_number"),
+		activity.Field(),
 	},
 	Policy: panel.Policy[models.Reservation, models.User]{
 		ViewAny: policies.ViewAnyReservation(),

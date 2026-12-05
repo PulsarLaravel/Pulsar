@@ -23,6 +23,8 @@ const Source = "ui"
 
 var hidden = []string{"password", "remember_token"}
 
+var bookkeeping = []string{"id", "created_at", "updated_at"}
+
 var eventBadge = map[string]string{
 	"created": "success",
 	"updated": "info",
@@ -97,7 +99,7 @@ func Install[U any](options *panel.Options, config Config[U]) error {
 	}
 
 	subjects := slices.Clone(options.Resources)
-	options.Resources = append(options.Resources, resource(config, subjects))
+	options.Resources = append(options.Resources, Resource(config, subjects...))
 	earlier := options.ActionRan
 	options.ActionRan = func(ctx context.Context, key, action string, id any) error {
 		if earlier != nil {
@@ -133,7 +135,7 @@ func Spatie[U any]() func(*activitylog.Config) {
 func Observe[M, U any](definition panel.Resource[M, U]) []laravel.Listener {
 	attributes := make([]string, 0, len(definition.Fields))
 	for attribute := range definition.ColumnLabels() {
-		if attribute != "id" && !slices.Contains(hidden, attribute) {
+		if !slices.Contains(bookkeeping, attribute) && !slices.Contains(hidden, attribute) {
 			attributes = append(attributes, attribute)
 		}
 	}
@@ -143,7 +145,7 @@ func Observe[M, U any](definition panel.Resource[M, U]) []laravel.Listener {
 		Snapshot: func(_ context.Context, record M, changes []model.Change) (activitylog.Snapshot, *activitylog.Snapshot, error) {
 			values := definition.ColumnValues(record)
 			current := activitylog.Snapshot{
-				Reference:  activitylog.Reference{Type: definition.MorphName(), ID: fmt.Sprint(values["id"])},
+				Reference:  activitylog.Reference{Type: definition.MorphName(), ID: fmt.Sprint(model.Keys([]M{record})[0])},
 				Attributes: activitylog.Attributes(values),
 			}
 			previous := current
@@ -200,7 +202,7 @@ func logAction(ctx context.Context, definition panel.ResourceDefinition, action 
 	return err
 }
 
-func resource[U any](config Config[U], subjects []panel.ResourceDefinition) panel.Resource[Record, U] {
+func Resource[U any](config Config[U], subjects ...panel.ResourceDefinition) panel.Resource[Record, U] {
 	types := make([]panel.MorphTypeMapping, 0, len(subjects))
 	labels := make(map[string]map[string]string, len(subjects))
 	for _, definition := range subjects {

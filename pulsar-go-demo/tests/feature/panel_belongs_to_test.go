@@ -146,7 +146,7 @@ func clientWithLocations(t *testing.T, locations panel.Resource[models.Location,
 	t.Helper()
 	options := bootstrap.Options()
 	options.Packages = bootstrap.Packages(func(panelOptions *panel.Options) {
-		panelOptions.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, locations, admin.Unavailabilities}
+		replace(panelOptions, locations)
 	})
 
 	return tests.NewWith(t, options).Seed("fleet")
@@ -179,5 +179,13 @@ func TestRelatedRecordTheViewerCannotOpenHasNoLink(t *testing.T) {
 	want := map[string]any{"id": float64(1), "title": "Acme O'Hare Garage", "href": nil}
 	if got := page.Props["record"].(map[string]any)["values"].(map[string]any)["location_id"]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("location_id = %#v, want %#v", got, want)
+	}
+}
+
+func replace(options *panel.Options, changed panel.ResourceDefinition) {
+	for index, definition := range options.Resources {
+		if definition.ResourceKey() == changed.ResourceKey() {
+			options.Resources[index] = changed
+		}
 	}
 }
