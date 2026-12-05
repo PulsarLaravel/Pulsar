@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -56,12 +55,6 @@ func (input Input) Date(name string) date.Date {
 	return day
 }
 
-func (input Input) Decimal(name string) numeric.Decimal {
-	number, _ := input.values[name].(numeric.Decimal)
-
-	return number
-}
-
 type actionFailure struct {
 	id     int64
 	reason string
@@ -72,11 +65,10 @@ type actionOutcome struct {
 }
 
 var actionInputTypes = map[string]reflect.Type{
-	"text":    reflect.TypeFor[string](),
-	"select":  reflect.TypeFor[string](),
-	"number":  reflect.TypeFor[int64](),
-	"date":    reflect.TypeFor[date.Date](),
-	"decimal": reflect.TypeFor[numeric.Decimal](),
+	"text":   reflect.TypeFor[string](),
+	"select": reflect.TypeFor[string](),
+	"number": reflect.TypeFor[int64](),
+	"date":   reflect.TypeFor[date.Date](),
 }
 
 func (res Resource[M, U]) validateActions() error {
@@ -97,7 +89,7 @@ func (res Resource[M, U]) validateActions() error {
 				return fmt.Errorf("panel: action %q on %q can't name a field \"ids\"", action.Key, res.Key)
 			}
 			if _, ok := actionInputTypes[field.component]; !ok {
-				return fmt.Errorf("panel: action %q on %q can't ask for %q: only text, number, select, date and decimal fields can", action.Key, res.Key, field.attribute)
+				return fmt.Errorf("panel: action %q on %q can't ask for %q: only text, number, select and date fields can", action.Key, res.Key, field.attribute)
 			}
 			if field.component == "select" && field.options == nil {
 				return fmt.Errorf("panel: action %q on %q select %q has no options", action.Key, res.Key, field.attribute)

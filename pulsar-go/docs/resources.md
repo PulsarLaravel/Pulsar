@@ -278,12 +278,12 @@ func checkIn(ctx context.Context, as *models.User, reservation models.Reservatio
 }
 ```
 
-- `Run` is called once per record, with the validated input. Read it with `input.Int`, `input.Text`, `input.Date`,
-  `input.Decimal` or `input.Value`. Return a `*web.InputError` to report a rule failure on a field. Any other error
+- `Run` is called once per record, with the validated input. Read it with `input.Int`, `input.Text`, `input.Date` or
+  `input.Value`. Return a `*web.InputError` to report a rule failure on a field. Any other error
   is a server error. Each run is the app's own: wrap it in a transaction if it writes more than one row.
 - `Can` is optional. It decides whether the action applies to a record, such as only pending reservations. Without
   it, anyone who can view the record may run the action.
-- `Fields` makes the action open a form. Action fields use `Text`, `Number`, `Select`, `Date` and `Decimal`, with the
+- `Fields` makes the action open a form. Action fields use `Text`, `Number`, `Select` and `Date`, with the
   same rules and messages as the resource form. Their names are free, except `ids`.
 - `Confirm` asks before running. `Destructive` styles the button as dangerous.
 - `Bulk` lets the action run on rows selected on the list and lens pages. Other actions run from the detail page,

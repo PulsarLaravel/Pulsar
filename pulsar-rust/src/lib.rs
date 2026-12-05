@@ -1,3 +1,4 @@
+mod action;
 mod field;
 mod filter;
 mod inertia;
@@ -23,6 +24,7 @@ use laravel::inertia::{Page, render};
 use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
+pub use action::{Action, ActionInput};
 pub use field::{Field, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
@@ -191,6 +193,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.get("/resources/{key}/{id}/edit", pages::edit_form::<U>);
                             route.put("/resources/{key}/{id}", pages::update::<U>);
                             route.delete("/resources/{key}/{id}", pages::destroy::<U>);
+                            route.post("/resources/{key}/actions/{action}", pages::run_action::<U>);
                         });
                 });
         });

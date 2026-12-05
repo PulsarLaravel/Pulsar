@@ -4,10 +4,12 @@ use std::pin::Pin;
 use laravel::auth::Access;
 use laravel::db::{self, Builder, col};
 use laravel::model::MorphType;
+use laravel::model::create;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
-use panel::{Field, Filter, Lens, Resource, SelectOption};
+use laravel::validation::InvalidInput;
+use panel::{Action, ActionInput, Field, Filter, Lens, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
@@ -72,6 +74,18 @@ impl Resource for CarsResource {
 
     fn filters() -> Vec<Filter<Car, User>> {
         vec![Filter::date_range("available", "Available between", available_between)]
+    }
+
+    fn actions() -> Vec<Action<Car, User>> {
+        vec![
+            Action::new("take-out-of-rotation", "Take out of rotation", take_out_of_rotation)
+                .bulk()
+                .fields(vec![
+                    Field::date_input("From", "from").required(),
+                    Field::date_input("Until", "until").required(),
+                    Field::select_input("Reason", "reason", rotation_reasons).required(),
+                ]),
+        ]
     }
 
     fn lenses() -> Vec<Lens<Car, User>> {
@@ -179,4 +193,43 @@ fn available_between(_user: &User, query: Builder<Car>, from: Option<Date>, to: 
     }
 
     query.filter(!db::exists(unavailable)).filter(!db::exists(reserved))
+}
+
+fn rotation_reasons(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + '_>> {
+    Box::pin(async {
+        Ok(["cleaning", "maintenance", "other"]
+            .into_iter()
+            .map(|reason| {
+                let mut label = reason.to_owned();
+                label[..1].make_ascii_uppercase();
+                SelectOption {
+                    value: json!(reason),
+                    label,
+                }
+            })
+            .collect())
+    })
+}
+
+async fn take_out_of_rotation(_user: User, car: Car, input: ActionInput) -> laravel::Result<()> {
+    let (Some(from), Some(until)) = (input.date("from"), input.date("until")) else {
+        return Err(laravel::Error::msg("take out of rotation needs both dates"));
+    };
+    if until < from {
+        return Err(InvalidInput::new()
+            .with("until", "The until date must be on or after the from date.")
+            .into());
+    }
+    let (Some(starts_at), Some(ends_at)) = (midnight(from), until.tomorrow().ok().and_then(midnight)) else {
+        return Err(laravel::Error::msg("rotation dates out of range"));
+    };
+    create!(Unavailability {
+        unavailable: &car,
+        starts_at: starts_at,
+        ends_at: ends_at,
+        reason: input.text("reason"),
+    })
+    .await?;
+
+    Ok(())
 }

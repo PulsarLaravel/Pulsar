@@ -47,7 +47,7 @@ func TestActionFieldsUseFormComponents(t *testing.T) {
 	}}
 
 	err := resource.Validate()
-	if err == nil || err.Error() != `panel: action "close" on "tickets" can't ask for "mood": only text, number, select, date and decimal fields can` {
+	if err == nil || err.Error() != `panel: action "close" on "tickets" can't ask for "mood": only text, number, select and date fields can` {
 		t.Fatalf("Validate() = %v, want the component error", err)
 	}
 }

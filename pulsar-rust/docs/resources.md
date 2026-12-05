@@ -206,6 +206,49 @@ fn lenses() -> Vec<Lens<Driver, User>> {
   a lens can't show records the user couldn't already see.
 - Keys follow the resource-key rules. A bad key and two lenses with one key fail at boot. An unknown lens is a 404.
 
+## Actions
+
+An action is a named operation on records, such as "Check in" or "Cancel". Use one when a change has its own rules
+or side effects, instead of letting admins edit the columns directly.
+
+```rust
+fn actions() -> Vec<Action<Reservation, User>> {
+    vec![
+        Action::new("check-in", "Check in", check_in)
+            .fields(vec![Field::number_input("Odometer", "odometer").required().min(0)])
+            .can(|_user, reservation| reservation.status == "active"),
+        Action::new("cancel", "Cancel", cancel)
+            .bulk()
+            .destructive()
+            .confirm("Cancel the selected reservations?")
+            .can(|_user, reservation| reservation.status == "pending"),
+    ]
+}
+
+async fn check_in(_user: User, reservation: Reservation, input: ActionInput) -> laravel::Result<()> {
+    fleet::check_in(reservation.id, input.int("odometer")).await
+}
+```
+
+- The run function is called once per record, with the signed-in user, the record and the validated input. Read the
+  input with `input.int`, `input.text`, `input.date` or `input.value`. Return an `InvalidInput` to report a rule
+  failure on a field. Any other error is a server error. Each run is the app's own: wrap it in `db::transaction` if
+  it writes more than one row.
+- `.can` is optional. It decides whether the action applies to a record, such as only pending reservations. Without
+  it, anyone who can view the record may run the action.
+- `.fields` makes the action open a form. Action fields aren't model columns, so build them with
+  `Field::text_input`, `Field::number_input`, `Field::date_input` and `Field::select_input`, which take a name
+  instead of a column and accept the same rules and messages as other fields. The name `ids` is taken.
+- `.confirm` asks before running. `.destructive()` styles the button as dangerous.
+- `.bulk()` lets the action run on rows selected on the list and lens pages. Other actions run from the detail page,
+  one record at a time.
+- Every record goes through the `scope` and `view` before `.can` and the run. A record outside them is reported as
+  not found and never runs, and the list's `view_any` is needed to run anything.
+- After a run, the page shows a toast such as `Cancel: 2 of 3 done. Reservation #9: not allowed.` For a single
+  record, field errors from the run show beside the form's fields instead.
+- Keys follow the resource-key rules. A bad key, two actions with one key, and an action field of another kind all
+  fail at boot.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

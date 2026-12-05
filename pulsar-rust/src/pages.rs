@@ -22,6 +22,12 @@ pub struct RecordParams {
 }
 
 #[derive(Deserialize)]
+pub struct ActionParams {
+    key: String,
+    action: String,
+}
+
+#[derive(Deserialize)]
 pub struct LensParams {
     key: String,
     lens: String,
@@ -229,4 +235,22 @@ async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
     };
 
     Ok(user)
+}
+
+pub async fn run_action<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<ActionParams>,
+    Json(body): Json<Map<String, Value>>,
+) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let Some(toast) = resource.run_action(&user, &params.action, body).await? else {
+        laravel::abort!(404);
+    };
+    inertia::flash("toast", toast)?;
+
+    Ok(Redirect::back())
 }

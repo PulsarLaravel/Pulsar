@@ -169,8 +169,37 @@ impl<M: Model, U> Field<M, U> {
         T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
         Column<M, T>: Copy + Send + Sync + 'static,
     {
-        let attribute = column.name();
+        let mut field = Self::named::<T>(label, component, column.name());
+        field.read = Arc::new(move |model: &M| {
+            serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
+        });
 
+        field
+    }
+
+    pub fn text_input(label: &'static str, name: &'static str) -> Self {
+        Self::named::<String>(label, "text", name)
+    }
+
+    pub fn number_input(label: &'static str, name: &'static str) -> Self {
+        Self::named::<i64>(label, "number", name)
+    }
+
+    pub fn date_input(label: &'static str, name: &'static str) -> Self {
+        Self::named::<Date>(label, "date", name)
+    }
+
+    pub fn select_input(label: &'static str, name: &'static str, lookup: Lookup<U>) -> Self {
+        let mut field = Self::named::<String>(label, "select", name);
+        field.lookup = Some(lookup);
+
+        field
+    }
+
+    fn named<T>(label: &'static str, component: &'static str, attribute: &'static str) -> Self
+    where
+        T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
+    {
         Self {
             attribute,
             label,
@@ -193,9 +222,7 @@ impl<M: Model, U> Field<M, U> {
             relation: None,
             children: None,
             morph: None,
-            read: Arc::new(move |model: &M| {
-                serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
-            }),
+            read: Arc::new(|_: &M| Value::Null),
             write: Arc::new(move |values: Values, value: Value| {
                 let typed: T = serde_json::from_value(value).map_err(|_| WrongType)?;
 
@@ -359,6 +386,14 @@ impl<M: Model, U> Field<M, U> {
 
     pub fn is_select(&self) -> bool {
         self.component == "select"
+    }
+
+    pub(crate) fn component(&self) -> &'static str {
+        self.component
+    }
+
+    pub(crate) fn has_lookup(&self) -> bool {
+        self.lookup.is_some()
     }
 
     pub fn messages<const N: usize>(mut self, messages: [(&'static str, &'static str); N]) -> Self {

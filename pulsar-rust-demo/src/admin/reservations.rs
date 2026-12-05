@@ -1,10 +1,11 @@
 use laravel::auth::Access;
 use laravel::db::{Builder, col};
 use laravel::time::{Dates, ToSpan};
-use panel::{Field, Lens, Resource};
+use panel::{Action, ActionInput, Field, Lens, Resource};
 
 use super::CarsResource;
 use super::locations::company_location_ids;
+use crate::fleet;
 use crate::models::{Car, Reservation, User};
 use crate::policies::ReservationPolicy;
 
@@ -39,6 +40,31 @@ impl Resource for ReservationsResource {
         vec![
             Lens::new("overdue", "Overdue returns", overdue_returns),
             Lens::new("airport-pickups", "Upcoming airport pickups", airport_pickups),
+        ]
+    }
+
+    fn actions() -> Vec<Action<Reservation, User>> {
+        vec![
+            Action::new("check-out", "Check out", check_out)
+                .fields(vec![
+                    odometer_field(),
+                    fuel_field(),
+                    Field::text_input("Notes", "notes").max(500),
+                ])
+                .can(in_status("pending")),
+            Action::new("check-in", "Check in", check_in)
+                .fields(vec![
+                    odometer_field(),
+                    fuel_field(),
+                    Field::text_input("Notes", "notes").max(500),
+                    Field::text_input("Damage", "damage").max(2000),
+                ])
+                .can(in_status("active")),
+            Action::new("cancel", "Cancel", cancel)
+                .bulk()
+                .destructive()
+                .confirm("Cancel the selected reservations?")
+                .can(in_status("pending")),
         ]
     }
 
@@ -107,4 +133,48 @@ fn airport_pickups(_user: &User, query: Builder<Reservation>) -> Builder<Reserva
         .filter(Reservation::starts_at.ge(now))
         .filter(Reservation::starts_at.le(now.plus(48.hours())))
         .order_by(Reservation::starts_at.asc())
+}
+
+fn odometer_field() -> Field<Reservation, User> {
+    Field::number_input("Odometer", "odometer")
+        .required()
+        .min(0)
+        .suffix("mi")
+}
+
+fn fuel_field() -> Field<Reservation, User> {
+    Field::number_input("Fuel", "fuel")
+        .required()
+        .min(0)
+        .max(100)
+        .suffix("%")
+}
+
+fn in_status(status: &'static str) -> impl Fn(&User, &Reservation) -> bool + Send + Sync + 'static {
+    move |_user, reservation| reservation.status == status
+}
+
+async fn check_out(_user: User, reservation: Reservation, input: ActionInput) -> laravel::Result<()> {
+    fleet::check_out(
+        reservation.id,
+        input.int("odometer"),
+        input.int("fuel"),
+        input.text("notes"),
+    )
+    .await
+}
+
+async fn check_in(_user: User, reservation: Reservation, input: ActionInput) -> laravel::Result<()> {
+    fleet::check_in(
+        reservation.id,
+        input.int("odometer"),
+        input.int("fuel"),
+        input.text("notes"),
+        input.text("damage"),
+    )
+    .await
+}
+
+async fn cancel(_user: User, reservation: Reservation, _input: ActionInput) -> laravel::Result<()> {
+    fleet::cancel(reservation.id).await
 }

@@ -10,6 +10,7 @@ use laravel::model::{ComparableTo, Model};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
+use crate::action::{Action, ActionInput, Failure, MAX_ACTION_RECORDS, summary};
 use crate::field::{Field, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
@@ -45,6 +46,10 @@ pub trait Resource: Send + Sync + 'static {
     }
 
     fn lenses() -> Vec<Lens<Self::Model, Self::User>> {
+        Vec::new()
+    }
+
+    fn actions() -> Vec<Action<Self::Model, Self::User>> {
         Vec::new()
     }
 
@@ -139,6 +144,13 @@ pub trait ErasedResource<U>: Send + Sync {
     ) -> BoxFuture<'a, laravel::Result<()>>;
 
     fn remove<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<()>>;
+
+    fn run_action<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        body: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<Option<String>>>;
 }
 
 pub struct Erased<R>(PhantomData<fn() -> R>);
@@ -170,8 +182,9 @@ where
         }
 
         validate_filters::<R>()?;
+        validate_lenses::<R>()?;
 
-        validate_lenses::<R>()
+        validate_actions::<R>()
     }
 
     fn check_relations(&self, keys: &[&'static str]) -> Result<(), String> {
@@ -259,6 +272,15 @@ where
 
     fn remove<'a>(&'a self, user: &'a R::User, id: u64) -> BoxFuture<'a, laravel::Result<()>> {
         Box::pin(destroy::<R>(user, id))
+    }
+
+    fn run_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+        body: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<Option<String>>> {
+        Box::pin(run_action::<R>(user, key, body))
     }
 }
 
@@ -467,7 +489,7 @@ async fn list_page<R: Resource>(
         "search": search,
         "filters": filters,
         "lenses": lens_links::<R>(),
-        "actions": [],
+        "actions": describe_actions::<R>(user).await?,
     }))
 }
 
@@ -546,11 +568,12 @@ async fn index_row<R: Resource>(
     let view = R::view(user, record).await?.allowed();
     let update = R::update(user, record).await?.allowed();
     let delete = R::delete(user, record).await?.allowed();
+    let actions = runnable_actions::<R>(user, record, view);
 
     Ok(json!({
         "id": R::record_id(record),
         "values": values_of(fields, record, View::Index, related),
-        "can": { "view": view, "update": update, "delete": delete, "actions": [] },
+        "can": { "view": view, "update": update, "delete": delete, "actions": actions },
     }))
 }
 
@@ -602,19 +625,271 @@ where
     let mut props = Props::new();
     props.insert("resource", describe_resource::<R>(user).await?);
     props.insert("fields", describe_fields(user, &shown, View::Detail).await?);
-    props.insert("actions", json!([]));
+    props.insert("actions", json!(describe_actions::<R>(user).await?));
     props.insert(
         "record",
         json!({
             "id": R::record_id(&record),
             "title": R::title(&record),
             "values": values_of(&shown, &record, View::Detail, &related),
-            "can": { "update": update, "delete": delete, "actions": [] },
+            "can": { "update": update, "delete": delete, "actions": runnable_actions::<R>(user, &record, true) },
         }),
     );
     props.extend(relations);
 
     Ok(props)
+}
+
+const ACTION_COMPONENTS: [&str; 4] = ["text", "number", "select", "date"];
+
+fn validate_actions<R: Resource>() -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for action in R::actions() {
+        if !valid_key(action.key) {
+            return Err(format!(
+                "panel: action key {:?} on {:?} must start with a lowercase letter and use only lowercase letters, digits and dashes",
+                action.key,
+                R::KEY
+            ));
+        }
+        if !seen.insert(action.key) {
+            return Err(format!(
+                "panel: two actions on {:?} use the key {:?}",
+                R::KEY,
+                action.key
+            ));
+        }
+        for field in &action.fields {
+            if field.attribute == "ids" {
+                return Err(format!(
+                    "panel: action {:?} on {:?} can't name a field \"ids\"",
+                    action.key,
+                    R::KEY
+                ));
+            }
+            if !ACTION_COMPONENTS.contains(&field.component()) {
+                return Err(format!(
+                    "panel: action {:?} on {:?} can't ask for {:?}: only text, number, select and date fields can",
+                    action.key,
+                    R::KEY,
+                    field.attribute
+                ));
+            }
+            if field.is_select() && !field.has_lookup() {
+                return Err(format!(
+                    "panel: action {:?} on {:?} select {:?} has no options",
+                    action.key,
+                    R::KEY,
+                    field.attribute
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn describe_actions<R: Resource>(user: &R::User) -> laravel::Result<Vec<Value>> {
+    let mut descriptors = Vec::new();
+    for action in R::actions() {
+        let mut fields = Vec::new();
+        for field in &action.fields {
+            let mut descriptor = field.descriptor(user).await?;
+            descriptor["visibility"] = json!({ "index": false, "detail": false, "form": true });
+            fields.push(descriptor);
+        }
+        descriptors.push(json!({
+            "key": action.key,
+            "label": action.label,
+            "bulk": action.bulk,
+            "destructive": action.destructive,
+            "confirm": action.confirm,
+            "fields": fields,
+        }));
+    }
+
+    Ok(descriptors)
+}
+
+fn runnable_actions<R: Resource>(
+    user: &R::User,
+    record: &R::Model,
+    viewable: bool,
+) -> Vec<&'static str> {
+    if !viewable {
+        return Vec::new();
+    }
+
+    R::actions()
+        .iter()
+        .filter(|action| action.allows(user, record))
+        .map(|action| action.key)
+        .collect()
+}
+
+async fn run_action<R: Resource>(
+    user: &R::User,
+    key: &str,
+    body: Map<String, Value>,
+) -> laravel::Result<Option<String>>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let Some(action) = R::actions().into_iter().find(|action| action.key == key) else {
+        return Ok(None);
+    };
+    R::view_any(user).await?.authorize()?;
+    let ids = action_ids(&action, body.get("ids"))?;
+    let input = validate_action_input(user, &action, &body).await?;
+
+    let mut failures = Vec::new();
+    for id in &ids {
+        let reason = match run_one::<R>(user, &action, *id, input.clone()).await {
+            Ok(reason) => reason,
+            Err(error) => {
+                let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
+                    return Err(error);
+                };
+                if ids.len() == 1 {
+                    return Err(error);
+                }
+                Some(first_message(invalid))
+            }
+        };
+        if let Some(reason) = reason {
+            failures.push(Failure { id: *id, reason });
+        }
+    }
+
+    Ok(Some(summary(action.label, R::NAME, ids.len(), &failures)))
+}
+
+async fn run_one<R: Resource>(
+    user: &R::User,
+    action: &Action<R::Model, R::User>,
+    id: u64,
+    input: ActionInput,
+) -> laravel::Result<Option<String>>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let Some(record) = R::scope(user, R::query())
+        .await?
+        .filter(<R::Model as Model>::META.key.eq(id))
+        .first()
+        .await?
+    else {
+        return Ok(Some("not found".to_owned()));
+    };
+    if !R::view(user, &record).await?.allowed() {
+        return Ok(Some("not found".to_owned()));
+    }
+    if !action.allows(user, &record) {
+        return Ok(Some("not allowed".to_owned()));
+    }
+    (action.run)(user.clone(), record, input).await?;
+
+    Ok(None)
+}
+
+fn action_ids<M, U>(action: &Action<M, U>, raw: Option<&Value>) -> laravel::Result<Vec<u64>> {
+    let ids: Option<Vec<u64>> = raw
+        .and_then(Value::as_array)
+        .map(|list| list.iter().map(Value::as_u64).collect::<Option<Vec<u64>>>())
+        .unwrap_or_default();
+    let message = match &ids {
+        None => Some("Select at least one record.".to_owned()),
+        Some(list) if list.is_empty() => Some("Select at least one record.".to_owned()),
+        Some(list) if list.len() > MAX_ACTION_RECORDS => {
+            Some(format!("Select at most {MAX_ACTION_RECORDS} records."))
+        }
+        Some(list) if list.len() > 1 && !action.bulk => {
+            Some(format!("{} runs on one record at a time.", action.label))
+        }
+        Some(_) => None,
+    };
+    if let Some(message) = message {
+        return Err(InvalidInput::new().with("ids", message).into());
+    }
+
+    Ok(ids.unwrap_or_default())
+}
+
+async fn validate_action_input<M: Model, U>(
+    user: &U,
+    action: &Action<M, U>,
+    body: &Map<String, Value>,
+) -> laravel::Result<ActionInput> {
+    let mut errors = InvalidInput::new();
+    for attribute in body.keys() {
+        if attribute != "ids"
+            && !action
+                .fields
+                .iter()
+                .any(|field| field.attribute == attribute)
+        {
+            errors.add(
+                attribute.clone(),
+                format!("{} has no field \"{attribute}\".", action.label),
+            );
+        }
+    }
+
+    let mut values = Map::new();
+    for field in &action.fields {
+        let attribute = field.attribute.to_owned();
+        let value = match body.get(&attribute) {
+            Some(value) if !value.is_null() && value.as_str() != Some("") => value,
+            _ => {
+                if field.is_required() {
+                    errors.add(attribute, field.required_message());
+                }
+                continue;
+            }
+        };
+        match checked_value(user, field, value).await? {
+            Ok(value) => {
+                values.insert(attribute, value);
+            }
+            Err(message) => {
+                errors.add(attribute, message);
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+
+    Ok(ActionInput::new(values))
+}
+
+async fn checked_value<M: Model, U>(
+    user: &U,
+    field: &Field<M, U>,
+    value: &Value,
+) -> laravel::Result<Result<Value, String>> {
+    let value = match field.normalize(value) {
+        Ok(value) => value,
+        Err(message) => return Ok(Err(message)),
+    };
+    if let Some(message) = field.bounds_message(&value) {
+        return Ok(Err(message));
+    }
+    if !field.allows_option(user, &value).await? {
+        return Ok(Err(field.selected_message()));
+    }
+    if field.write(Values::new(), value.clone()).is_err() {
+        return Ok(Err(field.type_message()));
+    }
+
+    Ok(Ok(value))
+}
+
+fn first_message(invalid: &InvalidInput) -> String {
+    invalid.errors().values().flatten().next().map_or_else(
+        || "invalid".to_owned(),
+        |message| message.trim_end_matches('.').to_owned(),
+    )
 }
 
 async fn find_scoped<R: Resource>(user: &R::User, id: u64) -> laravel::Result<R::Model>
