@@ -3,8 +3,10 @@ module panel.local/panel
 go 1.27
 
 require (
+	github.com/gabriel-vasile/mimetype v1.4.16
 	github.com/spatie/laravel-activitylog-go v0.1.2
 	github.com/spatie/laravel-markdown-go v0.1.3
+	github.com/spatie/laravel-medialibrary-go v0.1.1
 	github.com/spatie/laravel-permission-go v0.1.3
 	github.com/spatie/laravel-tags-go v0.1.2
 	go.laravel.com v0.2.0
@@ -15,7 +17,6 @@ require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -26,7 +27,10 @@ require (
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/rs/cors v1.11.1 // indirect
+	github.com/spatie/image-go v0.1.1 // indirect
+	github.com/spatie/image-optimizer-go v0.1.0 // indirect
 	github.com/spatie/laravel-translatable-go v0.1.1 // indirect
+	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
