@@ -495,6 +495,40 @@
     "schema": "resource-detail"
   },
   {
+    "name": "reservation-assign-driver",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/assign-driver",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        20
+      ],
+      "driver_id": "3"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "reservation-assign-driver-elsewhere",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/assign-driver",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        20
+      ],
+      "driver_id": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "reservation-check-out",
     "method": "POST",
     "path": "/admin/resources/reservations/actions/check-out",
