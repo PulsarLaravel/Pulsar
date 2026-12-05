@@ -41,6 +41,7 @@ type Options struct {
 	MCP            *MCPConfig
 	Tools          []ToolDefinition
 	AI             AIProvider
+	Env            *config.Env
 	ToolGate       func(ctx context.Context, name string) (bool, error)
 }
 
@@ -64,7 +65,7 @@ func NormalizePath(path string) string {
 }
 
 func (p *Panel) Register(app *laravel.Registrar) error {
-	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin"), Name: "Admin"}
+	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin"), Name: "Admin", Env: app.Env()}
 	for _, change := range p.configure {
 		change(&p.options)
 	}
@@ -135,9 +136,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 			admin.Delete("/tokens/{id}", p.revokeToken)
 		}
 	})
-	if p.options.AI != nil {
-		app.Migrations(aiMigration)
-	}
+	app.Migrations(aiMigration)
 	if p.options.MCP != nil {
 		app.Migrations(tokenMigration)
 		app.Bare(func(route *routing.Router, cfg *config.Config) {

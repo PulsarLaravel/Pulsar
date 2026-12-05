@@ -17,6 +17,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 func NewWith(t testing.TB, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
+			"ADMIN_AI_PROVIDER":    "none",
 			"APP_ENV":              "testing",
 			"APP_DEBUG":            "true",
 			"BCRYPT_ROUNDS":        "4",

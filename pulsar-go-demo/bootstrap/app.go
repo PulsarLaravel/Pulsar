@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/anthropic"
 	"panel.local/panel/markdown"
 	"panel.local/panel/media"
 	"panel.local/panel/permission"
@@ -104,6 +105,7 @@ func ConfigurePanel(options *panel.Options) {
 	options.Dashboards = []panel.Dashboard{admin.Fleet}
 	options.Tools = admin.Tools()
 	options.MCP = panel.MCP[models.User]()
+	options.AI = anthropic.FromEnv(options.Env)
 }
 
 func Integrate(options *panel.Options) {
