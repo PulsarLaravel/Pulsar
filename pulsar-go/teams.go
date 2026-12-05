@@ -80,6 +80,9 @@ func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
 	if p.options.ActionRan != nil {
 		ctx = context.WithValue(ctx, actionRanKey{}, p.options.ActionRan)
 	}
+	if p.options.Spreadsheets != nil {
+		ctx = context.WithValue(ctx, spreadsheetsKey{}, p.options.Spreadsheets)
+	}
 	if p.options.RenderMarkdown != nil {
 		ctx = context.WithValue(ctx, markdownKey{}, p.options.RenderMarkdown)
 	}

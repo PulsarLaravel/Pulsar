@@ -37,6 +37,7 @@ type Options struct {
 
 	RenderMarkdown func(ctx context.Context, source string) (string, error)
 	UploadDisk     string
+	Spreadsheets   *Spreadsheets
 }
 
 type Panel struct {

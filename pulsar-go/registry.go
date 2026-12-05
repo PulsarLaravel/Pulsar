@@ -44,6 +44,7 @@ type ResourceDefinition interface {
 	singularLabel() string
 	runAction(ctx context.Context, key string, body map[string]any) (actionOutcome, bool, error)
 	serveMedia(ctx context.Context, id, mediaID int64, conversion string) (*web.Response, error)
+	exportRows(ctx context.Context, search string, params url.Values, format string) ([]string, [][]any, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {

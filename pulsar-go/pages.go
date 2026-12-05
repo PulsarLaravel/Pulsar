@@ -44,6 +44,9 @@ func (p *Panel) recordPage(r *web.Request) *web.Response {
 	if r.PathValue("id") == "lenses" {
 		return p.lens(r)
 	}
+	if r.PathValue("id") == "export" {
+		return p.export(r)
+	}
 	if r.PathValue("page") == "edit" {
 		return p.editForm(r)
 	}
@@ -273,6 +276,10 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	if err != nil {
 		return nil, err
 	}
+	var exported any
+	if lens == nil {
+		exported = exportURL(ctx, res.Key)
+	}
 
 	return map[string]any{
 		"resource":   resource,
@@ -283,6 +290,8 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"filters":    filters,
 		"lenses":     res.lensLinks(ctx),
 		"actions":    actions,
+		"export_url": exported,
+		"import_url": nil,
 	}, nil
 }
 
