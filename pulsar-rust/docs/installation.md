@@ -3,6 +3,30 @@
 Pulsar serves the admin panel under `/admin` by default. It needs three things from your app: the provider, a
 `replacing_inertia` call, and the panel's page marks discovered by the app.
 
+## Quick start
+
+In a new `laravel new --rust` app, this is the whole install:
+
+```toml
+# Cargo.toml (while Pulsar is unpublished)
+panel = { path = "../pulsar-rust" }
+```
+
+```rust
+// src/app.rs
+.with_providers(|providers| {
+    providers.add(panel::PanelServiceProvider::<User>::new().replacing_inertia::<HandleInertiaRequests>());
+})
+.with_auth(|auth, _| {
+    auth.session::<model::Users<User>>();
+    auth.discover("panel");
+})
+```
+
+The provider is the one line of registration; `auth.discover("panel")` is a second, because Laravel Rust only lets
+the app add login pages. Run `laravel migrate`, then open `/admin` and sign in with a user from your users table.
+While `APP_ENV` is `local`, any signed-in user may enter; set a `gate` before you deploy (below).
+
 ## Register the provider
 
 In `src/app.rs`, add `PanelServiceProvider` with your user type:

@@ -48,7 +48,11 @@ How it runs:
   has migrations, so a misconfigured run can't wipe a dev database.
 - `e2e/stub-model.mjs` (port 8790) answers the Messages API's streaming format: a `reservations_remove_driver` tool
   call first, then a closing text once it sees a tool result. Both demos reach it through `ANTHROPIC_BASE_URL`.
-- Playwright starts all three servers; one worker runs the flows in order, each on its own records.
+- `e2e/fresh.mjs go|rust` rebuilds the untouched `laravel new` apps kept in commit e1d99b6 in the OS temp directory,
+  applies only the install documented in each package's Quick start, and serves them on 8795 (Go) and 8796 (Rust).
+  `fresh.e2e.ts` signs in with the scaffold's own seeded user and signs out. A changed scaffold file fails the script
+  loudly instead of skipping a step.
+- Playwright starts all five servers; one worker runs the flows in order, each on its own records.
 
 Playwright is pinned to 1.65.2, whose Chromium build may already be cached; otherwise run `npx playwright install
 chromium` once. The browser flows aren't part of `node run.mjs`, which stays the fast contract run.

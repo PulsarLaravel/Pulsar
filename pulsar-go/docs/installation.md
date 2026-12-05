@@ -3,6 +3,25 @@
 Pulsar serves the admin panel under `/admin` by default. You add it to your app as a package, configure it in
 `bootstrap/app.go`, and sign in with an admin account from your own users table.
 
+## Quick start
+
+In a new `laravel new` Go app, this is the whole install:
+
+```go
+// go.mod (while Pulsar is unpublished)
+require panel.local/panel v0.0.0
+replace panel.local/panel => ../pulsar-go
+```
+
+```go
+// bootstrap/app.go
+Packages: []laravel.Package{panel.New()},
+```
+
+Run `go mod tidy` and `laravel migrate`, then open `/admin` and sign in with a user from your users table. While
+`APP_ENV` is `local`, any signed-in user may enter; set a `Gate` before you deploy (below). The rest of this page
+covers the options.
+
 ## Add the package
 
 Add the module to `go.mod`. While Pulsar is unpublished, point it at the local checkout:
