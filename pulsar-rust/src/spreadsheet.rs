@@ -11,6 +11,11 @@ use serde_json::Value;
 
 use crate::resource::Registry;
 
+#[cfg(feature = "spatie-simple-excel")]
+mod simple_excel;
+#[cfg(feature = "spatie-simple-excel")]
+pub use simple_excel::simple_excel;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cell {
     Empty,
@@ -26,8 +31,8 @@ type Reader = dyn Fn(&str, &[u8]) -> laravel::Result<(Vec<String>, Vec<Vec<Cell>
 
 #[derive(Clone)]
 pub struct Spreadsheets {
-    pub(crate) write: Arc<Writer>,
-    pub(crate) read: Arc<Reader>,
+    write: Arc<Writer>,
+    read: Arc<Reader>,
 }
 
 impl Spreadsheets {
@@ -45,6 +50,23 @@ impl Spreadsheets {
             write: Arc::new(write),
             read: Arc::new(read),
         }
+    }
+
+    pub fn write(
+        &self,
+        format: &str,
+        headers: &[String],
+        rows: &[Vec<Cell>],
+    ) -> laravel::Result<Vec<u8>> {
+        (self.write)(format, headers, rows)
+    }
+
+    pub fn read(
+        &self,
+        format: &str,
+        content: &[u8],
+    ) -> laravel::Result<(Vec<String>, Vec<Vec<Cell>>)> {
+        (self.read)(format, content)
     }
 }
 
@@ -129,7 +151,7 @@ pub(crate) async fn export<U: Authenticatable>(
     let (headers, rows) = resource
         .export_rows(&user, &search, &query, &params.format)
         .await?;
-    let body = (sheets.write)(&params.format, &headers, &rows)?;
+    let body = sheets.write(&params.format, &headers, &rows)?;
     let disposition = format!(
         "attachment; filename=\"{}.{}\"",
         resource.key(),
@@ -191,7 +213,7 @@ pub(crate) async fn import<U: Authenticatable>(
     let (format, content) = imported_file(form.file)
         .await
         .map_err(|problem| failure(vec![problem]))?;
-    let Ok((headers, rows)) = (sheets.read)(format, &content) else {
+    let Ok((headers, rows)) = sheets.read(format, &content) else {
         return Err(failure(vec!["The file could not be read.".to_owned()]));
     };
     let imported = resource

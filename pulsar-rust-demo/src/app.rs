@@ -16,7 +16,7 @@ use crate::routes;
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn panel() -> panel::PanelServiceProvider<User> {
-    panel_with::<FleetPermissions>()
+    panel_with::<FleetPermissions>().spreadsheets(panel::spreadsheet::simple_excel())
 }
 
 pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<User> {

@@ -17,6 +17,7 @@ spatie-laravel-activitylog = { version = "0.2.2", optional = true }
 spatie-laravel-markdown = { version = "0.1.2", optional = true }
 spatie-laravel-tags = { version = "0.1.2", optional = true }
 spatie-laravel-medialibrary = { version = "0.1.6", optional = true }
+spatie-simple-excel = { version = "1.0.2", optional = true }
 
 [features]
 spatie-permission = ["dep:spatie-laravel-permission"]
@@ -24,6 +25,7 @@ spatie-activitylog = ["dep:spatie-laravel-activitylog"]
 spatie-markdown = ["dep:spatie-laravel-markdown"]
 spatie-tags = ["dep:spatie-laravel-tags"]
 spatie-medialibrary = ["dep:spatie-laravel-medialibrary"]
+spatie-simple-excel = ["dep:spatie-simple-excel"]
 
 [dev-dependencies]
 laravel-rust = { version = "0.2.0", default-features = false, features = ["database-sqlite", "inertia"] }
