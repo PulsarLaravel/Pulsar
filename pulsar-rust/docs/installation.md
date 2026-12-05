@@ -45,6 +45,8 @@ pub fn configure() -> ApplicationBuilder {
   back.
 - `markdown()`, behind the `spatie-markdown` feature, renders Markdown fields; `markdown_renderer` installs your own
   renderer. See [Markdown](markdown.md).
+- `upload_disk(name)` sets the disk uploads wait on until a form is saved. It defaults to `local`. See
+  [Media](media.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.

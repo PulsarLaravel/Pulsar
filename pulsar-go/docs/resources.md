@@ -71,6 +71,9 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Badge(label, attribute)` | badge | Display-only. `.Map(map[string]string{"out": "info"})` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 | `panel.Markdown(label, attribute)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
 | `panel.Tags[M](label, attribute, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
+| `panel.Image[M](label, attribute, hooks)` | image | One uploaded image, shown as a thumbnail. Not a column: `hooks` load, sync and serve it. Chain `Accept(mimeTypes...)` and `MaxSize(bytes)`. The [media integration](media.md) supplies the hooks with `media.Image`. |
+| `panel.Images[M](label, attribute, hooks)` | images | Several uploaded images in order, up to 10 (`MaxFiles(n)`). Hidden on the list. See [Media](media.md). |
+| `panel.File[M](label, attribute, hooks)` | file | One uploaded file, shown as a link with its size. Hidden on the list. See [Media](media.md). |
 
 Chainable settings:
 

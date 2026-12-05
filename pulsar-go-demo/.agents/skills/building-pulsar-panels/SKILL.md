@@ -29,6 +29,7 @@ for the task:
 | The activity log, its resource and the activity card on a detail page | `activity.md` |
 | Markdown fields and rendering them | `markdown.md` |
 | Tags fields, their vocabulary and the tag filter | `tags.md` |
+| Image, Images and File fields, uploads and serving files | `media.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -43,7 +44,7 @@ the installed version.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that
   skips them, and must not do what an admin couldn't do by clicking.
 - Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.Date`,
-  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.Badge`, `panel.BelongsTo`, `panel.HasMany`, `panel.MorphTo`, `panel.MorphMany`, `panel.Markdown`, `tags.Field`). Nothing is readable or
+  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.Badge`, `panel.BelongsTo`, `panel.HasMany`, `panel.MorphTo`, `panel.MorphMany`, `panel.Markdown`, `tags.Field`, `media.Image`, `media.Images`, `media.File`). Nothing is readable or
   writable through the panel unless it is declared.
 - Point a relation at another resource with `panel.BelongsTo`, never with a `panel.Select` whose options repeat the
   tenant filter. The related resource's `Scope` and policies then decide what can be shown and picked. List a

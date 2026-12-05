@@ -958,5 +958,77 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "company-detail-logo",
+    "method": "GET",
+    "path": "/admin/resources/companies/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "car-update-bogus-media-token",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "photos": [
+        {
+          "id": 2
+        },
+        {
+          "upload": "abababababababababababababababababababababababababababababababab"
+        }
+      ]
+    },
+    "referer": "/admin/resources/cars/1/edit",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-update-remove-registration",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "registration": []
+    },
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-media-out-of-scope",
+    "method": "GET",
+    "path": "/admin/resources/cars/6/media/2",
+    "as": "coordinator@acme.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-media-other-record",
+    "method": "GET",
+    "path": "/admin/resources/cars/2/media/2",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

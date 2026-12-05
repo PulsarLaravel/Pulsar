@@ -88,6 +88,9 @@ stop the app with an error that names the problem.
 | `Field::badge(label, column)` | badge | Display-only. `.map([("out", "info")])` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 | `Field::markdown(label, column)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
 | `Field::tags(label, name, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
+| `Field::image(label, name, hooks)` | image | One uploaded image, shown as a thumbnail. Not a column: `MediaHooks` load, sync and serve it. Chain `.accept([...])` and `.max_size(bytes)`. The [media integration](media.md) supplies the hooks with `panel::media::image`. |
+| `Field::images(label, name, hooks)` | images | Several uploaded images in order, up to 10 (`.max_files(n)`). Hidden on the list. See [Media](media.md). |
+| `Field::file(label, name, hooks)` | file | One uploaded file, shown as a link with its size. Hidden on the list. See [Media](media.md). |
 
 Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
 `hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a
