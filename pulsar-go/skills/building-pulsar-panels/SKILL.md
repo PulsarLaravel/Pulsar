@@ -30,6 +30,7 @@ for the task:
 | Markdown fields and rendering them | `markdown.md` |
 | Tags fields, their vocabulary and the tag filter | `tags.md` |
 | Image, Images and File fields, uploads and serving files | `media.md` |
+| Translatable text and Markdown fields | `translatable.md` |
 | Exporting records to CSV or Excel and importing them back | `spreadsheets.md` |
 | API tokens and the MCP server for agents | `mcp.md` |
 | Built-in and custom tools that agents call | `tools.md` |

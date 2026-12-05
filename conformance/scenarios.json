@@ -286,6 +286,51 @@
     "schema": "resource-detail"
   },
   {
+    "name": "location-form",
+    "method": "GET",
+    "path": "/admin/resources/locations/1/edit",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "location-update-translations",
+    "method": "PUT",
+    "path": "/admin/resources/locations/2",
+    "json": {
+      "pickup_instructions": {
+        "en": "Door 2",
+        "fr": "Porte 2"
+      }
+    },
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "follow": true
+  },
+  {
+    "name": "location-update-translations-invalid",
+    "method": "PUT",
+    "path": "/admin/resources/locations/2",
+    "json": {
+      "pickup_instructions": {
+        "de": "Tür 2"
+      }
+    },
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "location-detail-cars",
     "method": "GET",
     "path": "/admin/resources/locations/1",
