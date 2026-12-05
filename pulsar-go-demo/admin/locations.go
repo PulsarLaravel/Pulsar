@@ -7,6 +7,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/translatable"
 
 	"app/fleet"
 	"app/models"
@@ -24,6 +25,7 @@ var Locations = panel.Resource[models.Location, models.User]{
 		panel.Text("City", "city").Required().Max(80).Searchable(),
 		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
+		translatable.Markdown[models.Location]("Pickup instructions", "pickup_instructions").Locales("en", "fr").Max(500).HideFromIndex(),
 		panel.ComputedContext(panel.Text("Opening hours", "opening_hours").HideFromIndex(), func(_ context.Context, location models.Location) (any, error) {
 			return fleet.HoursSummary(location)
 		}),

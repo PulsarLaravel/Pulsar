@@ -5,10 +5,12 @@ go 1.27
 ignore ./node_modules
 
 require (
+	github.com/spatie/calendar-links-go v0.1.0
 	github.com/spatie/laravel-activitylog-go v0.1.2
 	github.com/spatie/laravel-medialibrary-go v0.1.1
 	github.com/spatie/laravel-permission-go v0.1.3
 	github.com/spatie/laravel-tags-go v0.1.2
+	github.com/spatie/laravel-translatable-go v0.1.1
 	github.com/spatie/opening-hours-go v0.1.0
 	github.com/spatie/period-go v0.1.0
 	go.laravel.com v0.2.0
@@ -43,11 +45,9 @@ require (
 	github.com/richardlehane/mscfb v1.0.9 // indirect
 	github.com/richardlehane/msoleps v1.0.6 // indirect
 	github.com/rs/cors v1.11.1 // indirect
-	github.com/spatie/calendar-links-go v0.1.0 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
 	github.com/spatie/laravel-markdown-go v0.1.3 // indirect
-	github.com/spatie/laravel-translatable-go v0.1.1 // indirect
 	github.com/spatie/simple-excel-go v0.1.1 // indirect
 	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/standard-webhooks/standard-webhooks/libraries v0.0.1 // indirect

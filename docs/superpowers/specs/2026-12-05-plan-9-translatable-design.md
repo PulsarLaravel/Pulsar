@@ -22,7 +22,7 @@ executives flying in from abroad read in their own language.
   - not an object, or a non-string value: `The :attribute field must be a set of translations.`
   - a key outside the locales: `The :attribute field has no :locale translation.`
   - each translation runs the inner field's rules; its messages name the locale: `The pickup instructions (fr) field
-    must not be greater than 500 characters.`
+    must not be longer than 500 characters.`
   - `Required` means the default locale's translation: `The :attribute field is required.`
   - Empty translations are dropped before saving; all messages go under the field's attribute.
 - **Descriptor:** `locales` (array of strings), present only on translatable fields.

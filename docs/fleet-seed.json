@@ -7,7 +7,7 @@
     {"id": 3, "name": "Initech Partners", "primary_contact": "Bill Lumbergh", "phone": "+1 303 555 0300", "website": "https://initech.test"}
   ],
   "locations": [
-    {"id": 1, "company_id": 1, "name": "Acme O'Hare Garage", "address": "10000 W Balmoral Ave", "city": "Chicago", "timezone": "America/Chicago", "phone": "+1 312 555 0110"},
+    {"id": 1, "company_id": 1, "name": "Acme O'Hare Garage", "address": "10000 W Balmoral Ave", "city": "Chicago", "timezone": "America/Chicago", "phone": "+1 312 555 0110", "pickup_instructions": {"en": "Meet your driver at door 5E, arrivals level.", "fr": "Retrouvez votre chauffeur à la porte 5E, niveau des arrivées."}},
     {"id": 2, "company_id": 1, "name": "Acme Loop Garage", "address": "200 W Madison St", "city": "Chicago", "timezone": "America/Chicago", "phone": "+1 312 555 0120"},
     {"id": 3, "company_id": 1, "name": "Acme JFK Garage", "address": "150-10 135th Ave", "city": "New York", "timezone": "America/New_York", "phone": "+1 212 555 0130"},
     {"id": 4, "company_id": 2, "name": "Globex Midtown Garage", "address": "350 W 42nd St", "city": "New York", "timezone": "America/New_York", "phone": "+1 212 555 0210"},

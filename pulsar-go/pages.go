@@ -681,12 +681,34 @@ func encodeValue(value any) any {
 	return value
 }
 
+func renderTranslations(ctx context.Context, render func(ctx context.Context, source string) (string, error), translations map[string]any) error {
+	for locale, source := range translations {
+		text, _ := source.(string)
+		if text == "" {
+			continue
+		}
+		html, err := render(ctx, text)
+		if err != nil {
+			return err
+		}
+		translations[locale] = html
+	}
+
+	return nil
+}
+
 func (res Resource[M, U]) renderMarkdown(ctx context.Context, values map[string]any) error {
 	render := markdownRenderer(ctx)
 	if render == nil {
 		return nil
 	}
 	for _, field := range res.Fields {
+		if translations, ok := values[field.attribute].(map[string]any); ok && field.markdown() {
+			if err := renderTranslations(ctx, render, translations); err != nil {
+				return err
+			}
+			continue
+		}
 		source, ok := values[field.attribute].(string)
 		if !field.markdown() || !ok || source == "" {
 			continue

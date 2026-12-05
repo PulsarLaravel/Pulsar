@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/url"
@@ -48,6 +49,8 @@ type Field struct {
 	save       func(ctx context.Context, record any, values []any) error
 	computed   func(record any) any
 	resolve    func(ctx context.Context, record any) (any, error)
+	locales    []string
+	translate  func(ctx context.Context, record any) (any, error)
 	linkText   *string
 	media      *mediaHooks
 	accept     []string
@@ -142,6 +145,83 @@ func Computed[M any](field Field, read func(record M) any) Field {
 	field.hideForm = true
 
 	return field
+}
+
+func Translatable[M any](field Field, display func(ctx context.Context, record M) (any, error)) Field {
+	field.translate = func(ctx context.Context, record any) (any, error) {
+		return display(ctx, record.(M))
+	}
+
+	return field
+}
+
+func (f Field) Locales(locales ...string) Field {
+	f.locales = slices.Clone(locales)
+
+	return f
+}
+
+func (f Field) Attribute() string {
+	return f.attribute
+}
+
+func (f Field) translatable() bool {
+	return f.translate != nil
+}
+
+func (f Field) translations(value any) map[string]any {
+	stored := map[string]any{}
+	if encoded, err := json.Marshal(value); err == nil {
+		json.Unmarshal(encoded, &stored)
+	}
+	translations := make(map[string]any, len(f.locales))
+	for _, locale := range f.locales {
+		text, _ := stored[locale].(string)
+		translations[locale] = text
+	}
+
+	return translations
+}
+
+func (f Field) checkTranslations(value any) (map[string]string, string) {
+	if value == nil {
+		value = map[string]any{}
+	}
+	posted, ok := value.(map[string]any)
+	if !ok {
+		return nil, f.message("translations", "The :attribute field must be a set of translations.")
+	}
+	translations := map[string]string{}
+	for locale, item := range posted {
+		if !slices.Contains(f.locales, locale) {
+			return nil, f.message("translation_locale", "The :attribute field has no :locale translation.", ":locale", locale)
+		}
+		if item == nil {
+			continue
+		}
+		text, ok := item.(string)
+		if !ok {
+			return nil, f.message("translations", "The :attribute field must be a set of translations.")
+		}
+		if text == "" {
+			continue
+		}
+		one := f
+		one.label = f.label + " (" + strings.ToUpper(locale) + ")"
+		normalized, message := one.normalize(text)
+		if message == "" {
+			message = one.boundsMessage(normalized)
+		}
+		if message != "" {
+			return nil, message
+		}
+		translations[locale] = text
+	}
+	if f.required && translations[f.locales[0]] == "" {
+		return nil, f.requiredMessage()
+	}
+
+	return translations, ""
 }
 
 func ComputedContext[M any](field Field, resolve func(ctx context.Context, record M) (any, error)) Field {
@@ -330,6 +410,9 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	}
 	if f.max != nil {
 		descriptor["max"] = *f.max
+	}
+	if f.translatable() {
+		descriptor["locales"] = f.locales
 	}
 	if f.component == "url" {
 		descriptor["link_text"] = nil

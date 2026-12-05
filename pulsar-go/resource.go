@@ -99,6 +99,12 @@ func (res Resource[M, U]) Validate() error {
 		if field.component == "select" && field.options == nil {
 			return fmt.Errorf("panel: %s select %q has no options", res.Name, field.attribute)
 		}
+		if field.translatable() && len(field.locales) == 0 {
+			return fmt.Errorf("panel: translatable field %q on %q has no locales", field.attribute, res.Key)
+		}
+		if field.translatable() && field.searchable {
+			return fmt.Errorf("panel: translatable field %q on %q can't be searchable", field.attribute, res.Key)
+		}
 	}
 
 	if err := res.validateFilters(); err != nil {
@@ -280,6 +286,12 @@ func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists ma
 
 func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view string, encoded map[string]any) error {
 	for _, field := range res.Fields {
+		if field.translatable() && field.visibleIn(view) {
+			if err := field.loadTranslations(ctx, record, view, encoded); err != nil {
+				return err
+			}
+			continue
+		}
 		if field.resolve != nil && field.visibleIn(view) {
 			value, err := field.resolve(ctx, record)
 			if err != nil {
@@ -308,6 +320,24 @@ func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view str
 		}
 		encoded[field.attribute] = values
 	}
+
+	return nil
+}
+
+func (f Field) loadTranslations(ctx context.Context, record any, view string, encoded map[string]any) error {
+	if view != "index" {
+		encoded[f.attribute] = f.translations(encoded[f.attribute])
+
+		return nil
+	}
+	shown, err := f.translate(ctx, record)
+	if err != nil {
+		return err
+	}
+	if shown == "" {
+		shown = nil
+	}
+	encoded[f.attribute] = shown
 
 	return nil
 }
@@ -415,6 +445,25 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 				continue
 			}
 			lists[field.attribute] = chosen
+			continue
+		}
+		if field.translatable() {
+			if !present {
+				if field.required && !partial {
+					invalid.Add(field.attribute, field.requiredMessage())
+				}
+				continue
+			}
+			translations, message := field.checkTranslations(value)
+			if message != "" {
+				invalid.Add(field.attribute, message)
+				continue
+			}
+			converted, err := convert(translations, model.FieldByIndex(columns[field.attribute]).Type)
+			if err != nil {
+				return nil, nil, err
+			}
+			typed[field.attribute] = converted
 			continue
 		}
 		if !present || value == nil || value == "" {

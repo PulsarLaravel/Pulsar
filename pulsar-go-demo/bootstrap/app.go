@@ -7,6 +7,7 @@ import (
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-permission-go"
 	spatietags "github.com/spatie/laravel-tags-go"
+	spatietranslatable "github.com/spatie/laravel-translatable-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -83,6 +84,7 @@ func Packages(change ...func(*panel.Options)) []laravel.Package {
 		activitylog.New(activity.Spatie[models.User]()),
 		spatietags.New(),
 		medialibrary.New(media.Configure("company", "car", "reservation")),
+		spatietranslatable.New(func(config *spatietranslatable.Config) { config.FallbackAny = true }),
 		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}
 }

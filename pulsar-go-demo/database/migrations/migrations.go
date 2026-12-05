@@ -12,5 +12,6 @@ var All = []db.Migration{
 	{Name: "2026_12_04_000000_create_fleet_tables", Run: createFleetTables},
 	{Name: "2026_12_04_000001_drop_is_admin_from_users", Run: dropIsAdminFromUsers},
 	{Name: "2026_12_05_000000_add_preferences_to_users", Run: addPreferencesToUsers},
+	{Name: "2026_12_05_000001_add_pickup_instructions_to_locations", Run: addPickupInstructionsToLocations},
 	activity.Migration,
 }

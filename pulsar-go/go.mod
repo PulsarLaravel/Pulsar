@@ -10,6 +10,7 @@ require (
 	github.com/spatie/laravel-medialibrary-go v0.1.1
 	github.com/spatie/laravel-permission-go v0.1.3
 	github.com/spatie/laravel-tags-go v0.1.2
+	github.com/spatie/laravel-translatable-go v0.1.1
 	github.com/spatie/simple-excel-go v0.1.1
 	go.laravel.com v0.2.0
 )
@@ -37,7 +38,6 @@ require (
 	github.com/rs/cors v1.11.1 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
-	github.com/spatie/laravel-translatable-go v0.1.1 // indirect
 	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/standard-webhooks/standard-webhooks/libraries v0.0.1 // indirect
 	github.com/tidwall/gjson v1.18.0 // indirect

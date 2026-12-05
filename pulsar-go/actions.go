@@ -95,7 +95,7 @@ func (res Resource[M, U]) validateActions() error {
 				}
 				continue
 			}
-			if _, ok := actionInputTypes[field.component]; !ok {
+			if _, ok := actionInputTypes[field.component]; !ok || field.translatable() {
 				return fmt.Errorf("panel: action %q on %q can't ask for %q: only text, number, select, date and media fields can", action.Key, res.Key, field.attribute)
 			}
 			if field.component == "select" && field.options == nil {

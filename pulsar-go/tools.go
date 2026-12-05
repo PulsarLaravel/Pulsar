@@ -244,6 +244,9 @@ func objectSchema(properties map[string]any, required []string) map[string]any {
 }
 
 func fieldSchema(ctx context.Context, field Field, singular func(key string) string) (map[string]any, bool, error) {
+	if field.translatable() {
+		return translationsSchema(ctx, field, singular)
+	}
 	schema := map[string]any{"description": field.label}
 	switch field.component {
 	case "text", "markdown":
@@ -302,6 +305,26 @@ func fieldSchema(ctx context.Context, field Field, singular func(key string) str
 	}
 
 	return schema, true, nil
+}
+
+func translationsSchema(ctx context.Context, field Field, singular func(key string) string) (map[string]any, bool, error) {
+	one := field
+	one.translate = nil
+	inner, included, err := fieldSchema(ctx, one, singular)
+	if err != nil || !included {
+		return nil, included, err
+	}
+	properties := make(map[string]any, len(field.locales))
+	for _, locale := range field.locales {
+		properties[locale] = inner
+	}
+
+	return map[string]any{
+		"description":          field.label,
+		"type":                 "object",
+		"properties":           properties,
+		"additionalProperties": false,
+	}, true, nil
 }
 
 func fieldProperties(ctx context.Context, fields []Field, singular func(key string) string) (map[string]any, []string, error) {

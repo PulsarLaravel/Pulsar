@@ -50,13 +50,13 @@ test('markdown translations render their html', () => {
 
 test('the form has one input per language, named for nested submission', () => {
     const Form = componentsFor(instructions).Form!;
-    const { container } = render(<Form field={instructions} name="pickup_instructions" value={{ en: 'Door 5E', fr: 'Porte 5E' }} error="The pickup instructions (fr) field must not be greater than 500 characters." />);
+    const { container } = render(<Form field={instructions} name="pickup_instructions" value={{ en: 'Door 5E', fr: 'Porte 5E' }} error="The pickup instructions (fr) field must not be longer than 500 characters." />);
 
     expect(screen.getByLabelText(/Pickup instructions \(EN\)/)).toHaveValue('Door 5E');
     expect(screen.getByLabelText(/Pickup instructions \(FR\)/)).toHaveValue('Porte 5E');
     expect(container.querySelector('[name="pickup_instructions[en]"]')).not.toBeNull();
     expect(container.querySelector('[name="pickup_instructions[fr]"]')).not.toBeNull();
-    expect(screen.getAllByText(/must not be greater than 500/)).toHaveLength(1);
+    expect(screen.getAllByText(/must not be longer than 500/)).toHaveLength(1);
 });
 
 test('submitted translations become a map of the field locales', () => {
