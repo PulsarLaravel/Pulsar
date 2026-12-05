@@ -36,6 +36,7 @@ type Options struct {
 	ActionRan  func(ctx context.Context, resource, action string, id any) error
 
 	RenderMarkdown func(ctx context.Context, source string) (string, error)
+	UploadDisk     string
 }
 
 type Panel struct {
@@ -110,6 +111,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Put("/resources/{key}/{id}", p.update).Name("panel.update")
 		admin.Delete("/resources/{key}/{id}", p.destroy).Name("panel.destroy")
 		admin.Post("/resources/{key}/actions/{action}", p.runAction)
+		admin.Post("/uploads/{key}/{field}", p.upload)
+		admin.Get("/resources/{key}/{id}/media/{media}", p.media)
+		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
 	})
 

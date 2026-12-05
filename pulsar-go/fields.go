@@ -46,6 +46,10 @@ type Field struct {
 	load       func(ctx context.Context, record any) ([]any, error)
 	save       func(ctx context.Context, record any, values []any) error
 	computed   func(record any) any
+	media      *mediaHooks
+	accept     []string
+	maxSize    int64
+	maxFiles   int
 }
 
 func Text(label, attribute string) Field {
@@ -136,7 +140,7 @@ func (f Field) tags() bool {
 }
 
 func (f Field) listed() bool {
-	return f.checklist() || f.tags()
+	return f.checklist() || f.tags() || f.isMedia()
 }
 
 func (f Field) markdown() bool {
@@ -325,6 +329,9 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	}
 	if f.markdown() {
 		descriptor["rendered"] = markdownRenderer(ctx) != nil
+	}
+	if f.isMedia() {
+		f.mediaDescriptor(descriptor)
 	}
 	if f.options != nil {
 		options, err := f.options(ctx)

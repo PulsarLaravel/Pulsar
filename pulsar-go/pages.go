@@ -561,6 +561,9 @@ func (res Resource[M, U]) describe(ctx context.Context, view string) ([]map[stri
 			}
 			descriptor["types"] = types
 		}
+		if field.isMedia() {
+			descriptor["upload_url"] = panelPath(ctx) + "/uploads/" + res.Key + "/" + field.attribute
+		}
 		if field.belongsTo() && view == "form" {
 			options, err := relationOptions(ctx, field)
 			if err != nil {

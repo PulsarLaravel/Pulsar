@@ -33,6 +33,7 @@ func NewWith(t testing.TB, options laravel.Options, with ...laraveltest.Option) 
 			"WORKFLOW_STORE":       "memory",
 		}),
 		laraveltest.RefreshDatabase,
+		laraveltest.FakeDisk("local"),
 	}, with...)
 
 	return laraveltest.New(t, options, with...)

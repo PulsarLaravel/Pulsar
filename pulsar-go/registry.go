@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
+	"go.laravel.com/web"
 )
 
 type ActionInfo struct {
@@ -42,6 +43,7 @@ type ResourceDefinition interface {
 	morphValue(name, parentKey string) (string, bool)
 	singularLabel() string
 	runAction(ctx context.Context, key string, body map[string]any) (actionOutcome, bool, error)
+	serveMedia(ctx context.Context, id, mediaID int64, conversion string) (*web.Response, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {

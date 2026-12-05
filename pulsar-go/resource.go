@@ -183,7 +183,7 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 		return err
 	}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if len(typed) > 0 {
 			if err := model.Update(ctx, &record, typed); err != nil {
 				return err
@@ -199,6 +199,12 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 
 		return res.saveChecklists(ctx, saved, lists)
 	})
+	if err != nil {
+		return err
+	}
+	res.clearStaged(ctx, lists)
+
+	return nil
 }
 
 func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]any) (int64, error) {
@@ -232,7 +238,7 @@ func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]an
 	for attribute, value := range typed {
 		fields.FieldByIndex(columns[attribute]).Set(reflect.ValueOf(value))
 	}
-	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
+	id, err := db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
 		if err := model.Create(ctx, &record); err != nil {
 			return 0, err
 		}
@@ -242,12 +248,24 @@ func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]an
 
 		return reflect.ValueOf(record).FieldByIndex(columns["id"]).Int(), nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	res.clearStaged(ctx, lists)
+
+	return id, nil
 }
 
 func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists map[string][]any) error {
 	for _, field := range res.Fields {
 		values, ok := lists[field.attribute]
 		if !ok {
+			continue
+		}
+		if field.isMedia() {
+			if err := res.saveMedia(ctx, record, field, values); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := field.save(ctx, record, values); err != nil {
@@ -261,6 +279,14 @@ func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists ma
 func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view string, encoded map[string]any) error {
 	for _, field := range res.Fields {
 		if !field.listed() || !field.visibleIn(view) {
+			continue
+		}
+		if field.isMedia() {
+			values, err := res.mediaValues(ctx, record, field)
+			if err != nil {
+				return err
+			}
+			encoded[field.attribute] = values
 			continue
 		}
 		values, err := field.load(ctx, record)
@@ -277,6 +303,11 @@ func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view str
 }
 
 func (res Resource[M, U]) checkListed(ctx context.Context, field Field, value any) ([]any, string, error) {
+	if field.isMedia() {
+		references, message := field.checkMedia(value)
+
+		return references, message, nil
+	}
 	if !field.tags() {
 		return res.checkList(ctx, field, value)
 	}

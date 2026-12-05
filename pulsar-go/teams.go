@@ -75,6 +75,8 @@ type teamsKey struct{}
 func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
 	ctx := withActionGate(r.Context(), p.options.ActionGate)
 	ctx = context.WithValue(ctx, inPanelKey{}, true)
+	ctx = context.WithValue(ctx, panelPathKey{}, p.options.Path)
+	ctx = context.WithValue(ctx, uploadDiskKey{}, p.options.UploadDisk)
 	if p.options.ActionRan != nil {
 		ctx = context.WithValue(ctx, actionRanKey{}, p.options.ActionRan)
 	}
