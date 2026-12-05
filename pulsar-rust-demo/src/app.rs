@@ -5,8 +5,8 @@ use panel::permission::Permissions;
 use spatie_permission::{PermissionConfig, TeamRole};
 
 use crate::admin::{
-    CarsResource, CompaniesResource, DriversResource, FleetPermissions, LocationsResource, ReservationsResource,
-    UnavailabilitiesResource, UsersResource, fleet, teams,
+    CarsResource, CompaniesResource, DriversResource, FleetActivity, FleetPermissions, LocationsResource,
+    ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -29,6 +29,7 @@ pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<
         .resource::<ReservationsResource>()
         .resource::<UnavailabilitiesResource>()
         .resource::<UsersResource<C>>()
+        .activity::<FleetActivity>()
         .permissions::<C>()
         .teams(teams)
         .gate(|_user: &User| panel::team_id().is_some())
@@ -55,7 +56,11 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
         })
         .with_providers(move |providers| {
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
+            providers.add(spatie_activitylog::service_provider());
             providers.add(panel);
+        })
+        .with_events(|events, _| {
+            observe_fleet(events);
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

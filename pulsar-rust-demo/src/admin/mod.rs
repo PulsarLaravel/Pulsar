@@ -1,3 +1,4 @@
+mod activity;
 mod cars;
 mod companies;
 mod dashboards;
@@ -9,6 +10,7 @@ mod teams;
 mod unavailabilities;
 mod users;
 
+pub use activity::{FleetActivity, observe_fleet};
 pub use cars::CarsResource;
 pub use companies::CompaniesResource;
 pub use dashboards::fleet;

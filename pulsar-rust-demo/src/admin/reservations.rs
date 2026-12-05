@@ -33,6 +33,7 @@ impl Resource for ReservationsResource {
                 ])
                 .filterable(),
             Field::text("Flight number", Reservation::flight_number),
+            panel::activity::field::<super::FleetActivity, Reservation>(),
         ]
     }
 

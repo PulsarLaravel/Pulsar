@@ -73,7 +73,7 @@ async fn location_detail_defers_its_relations(app: Application) -> laravel::Resu
         .filter_map(Value::as_str)
         .collect();
     deferred.sort();
-    assert_eq!(deferred, ["relations.cars", "relations.drivers"]);
+    assert_eq!(deferred, ["relations.activity", "relations.cars", "relations.drivers"]);
     Ok(())
 }
 

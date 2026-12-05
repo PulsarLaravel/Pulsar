@@ -107,7 +107,8 @@ struct SeedReservation {
     check_in_odometer: Option<i64>,
 }
 
-const FLEET_TABLES: [&str; 7] = [
+const FLEET_TABLES: [&str; 8] = [
+    "activity_log",
     "reservations",
     "unavailabilities",
     "users",

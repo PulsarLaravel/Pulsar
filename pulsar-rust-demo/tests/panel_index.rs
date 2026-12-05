@@ -228,6 +228,7 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
             { "key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations" },
             { "key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities" },
             { "key": "users", "label": "Users", "href": "/admin/resources/users" },
+            { "key": "activity", "label": "Activity", "href": "/admin/resources/activity" },
             { "key": "roles", "label": "Roles", "href": "/admin/resources/roles" },
             { "key": "permissions", "label": "Permissions", "href": "/admin/resources/permissions" },
         ])

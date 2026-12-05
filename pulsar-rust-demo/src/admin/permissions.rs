@@ -22,7 +22,16 @@ impl Permissions for FleetPermissions {
         fleet_manager.extend(names::<LocationsResource>());
         fleet_manager.extend(names::<ReservationsResource>());
         fleet_manager.extend(names::<UnavailabilitiesResource>());
-        fleet_manager.extend(["view roles", "view permissions", "view users", "update users"].map(String::from));
+        fleet_manager.extend(
+            [
+                "view roles",
+                "view permissions",
+                "view users",
+                "update users",
+                "view activity",
+            ]
+            .map(String::from),
+        );
 
         Config::new()
             .role("super-admin", Vec::<String>::new())

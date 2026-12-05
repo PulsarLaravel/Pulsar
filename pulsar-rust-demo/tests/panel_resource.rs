@@ -37,7 +37,7 @@ async fn generic_read_returns_declared_fields_only(app: Application) -> laravel:
     );
     assert_eq!(
         read.as_object().map(|object| object.len()),
-        Some(CarsResource::fields().len() - 1)
+        Some(CarsResource::fields().len() - 2)
     );
     Ok(())
 }

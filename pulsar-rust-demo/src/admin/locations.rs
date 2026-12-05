@@ -33,6 +33,7 @@ impl Resource for LocationsResource {
             Field::datetime("Updated", Location::updated_at),
             Field::has_many::<CarsResource>("Cars", Car::location_id),
             Field::has_many::<DriversResource>("Drivers", Driver::location_id),
+            panel::activity::field::<super::FleetActivity, Location>(),
         ]
     }
 

@@ -69,6 +69,7 @@ impl Resource for CarsResource {
                 .filterable(),
             Field::datetime("Updated", Car::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
+            panel::activity::field::<super::FleetActivity, Car>(),
         ]
     }
 

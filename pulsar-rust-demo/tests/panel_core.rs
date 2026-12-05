@@ -151,6 +151,7 @@ fn tagged_panel() -> panel::PanelServiceProvider<User> {
         .resource::<app::admin::ReservationsResource>()
         .resource::<app::admin::UnavailabilitiesResource>()
         .resource::<app::admin::UsersResource>()
+        .activity::<app::admin::FleetActivity>()
         .permissions::<app::admin::FleetPermissions>()
         .teams(app::admin::teams)
         .gate(|_user: &User| panel::team_id().is_some())
