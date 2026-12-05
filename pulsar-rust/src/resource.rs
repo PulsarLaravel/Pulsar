@@ -154,6 +154,20 @@ pub trait ErasedResource<U>: Send + Sync {
 
     fn remove<'a>(&'a self, user: &'a U, id: u64) -> BoxFuture<'a, laravel::Result<()>>;
 
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a U,
+        attribute: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Option<crate::media::UploadRules>>>;
+
+    fn serve_media<'a>(
+        &'a self,
+        user: &'a U,
+        id: u64,
+        media: i64,
+        conversion: String,
+    ) -> BoxFuture<'a, laravel::Result<laravel::http::Response>>;
+
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -258,6 +272,35 @@ where
         params: RelationParams,
     ) -> BoxFuture<'a, laravel::Result<Props>> {
         Box::pin(show_record::<R>(user, id, params))
+    }
+
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a R::User,
+        attribute: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Option<crate::media::UploadRules>>> {
+        Box::pin(async move {
+            if !R::view_any(user).await?.allowed() {
+                return Ok(None);
+            }
+
+            Ok(crate::media::upload_rules(&R::fields(), attribute))
+        })
+    }
+
+    fn serve_media<'a>(
+        &'a self,
+        user: &'a R::User,
+        id: u64,
+        media: i64,
+        conversion: String,
+    ) -> BoxFuture<'a, laravel::Result<laravel::http::Response>> {
+        Box::pin(async move {
+            let record = find_scoped::<R>(user, id).await?;
+            R::view(user, &record).await?.authorize()?;
+
+            crate::media::open(&R::fields(), user, &record, media, &conversion).await
+        })
     }
 
     fn form<'a>(
@@ -494,7 +537,7 @@ async fn list_page<R: Resource>(
 
     Ok(json!({
         "resource": describe_resource::<R>(user).await?,
-        "fields": describe_fields(user, &shown, View::Index).await?,
+        "fields": describe_fields(user, R::KEY, &shown, View::Index).await?,
         "rows": rows,
         "pagination": {
             "page": page,
@@ -562,7 +605,7 @@ pub(crate) async fn relation_index<R: Resource>(
 
     Ok(json!({
         "resource": resource,
-        "fields": describe_fields(&user, &fields, View::Index).await?,
+        "fields": describe_fields(&user, R::KEY, &fields, View::Index).await?,
         "rows": rows,
         "pagination": {
             "page": query.page,
@@ -586,7 +629,15 @@ async fn index_row<R: Resource>(
     let delete = R::delete(user, record).await?.allowed();
     let actions = runnable_actions::<R>(user, record, view).await?;
     let mut values = values_of(fields, record, View::Index, related);
-    load_checklists(user, fields, record, View::Index, &mut values).await?;
+    load_checklists(
+        user,
+        fields,
+        record,
+        View::Index,
+        &mut values,
+        &media_url::<R>(record),
+    )
+    .await?;
 
     Ok(json!({
         "id": R::record_id(record),
@@ -641,13 +692,24 @@ where
         .collect();
 
     let mut values = values_of(&shown, &record, View::Detail, &related);
-    load_checklists(user, &shown, &record, View::Detail, &mut values).await?;
+    load_checklists(
+        user,
+        &shown,
+        &record,
+        View::Detail,
+        &mut values,
+        &media_url::<R>(&record),
+    )
+    .await?;
     render_markdown(&shown, &mut values).await?;
     let runnable = runnable_actions::<R>(user, &record, true).await?;
 
     let mut props = Props::new();
     props.insert("resource", describe_resource::<R>(user).await?);
-    props.insert("fields", describe_fields(user, &shown, View::Detail).await?);
+    props.insert(
+        "fields",
+        describe_fields(user, R::KEY, &shown, View::Detail).await?,
+    );
     props.insert("actions", json!(describe_actions::<R>(user).await?));
     props.insert(
         "record",
@@ -974,6 +1036,7 @@ async fn describe_resource<R: Resource>(user: &R::User) -> laravel::Result<Value
 
 async fn describe_fields<U: Clone>(
     user: &U,
+    resource: &str,
     fields: &[Field<impl Model, U>],
     view: View,
 ) -> laravel::Result<Vec<Value>> {
@@ -983,6 +1046,13 @@ async fn describe_fields<U: Clone>(
         let mut descriptor = field.descriptor(user).await?;
         if field.is_markdown() {
             descriptor["rendered"] = json!(rendered);
+        }
+        if field.media_parts().is_some() {
+            descriptor["upload_url"] = json!(format!(
+                "{}/uploads/{resource}/{}",
+                crate::panel_path(),
+                field.attribute
+            ));
         }
         if let Some(checklist) = field.checklist_parts() {
             let options = (checklist.options)(user.clone()).await?;
@@ -1135,6 +1205,7 @@ where
 
     let record = find_scoped::<R>(user, id).await?;
     R::update(user, &record).await?.authorize()?;
+    let staged = lists.clone();
 
     laravel::db::transaction(async |_tx| {
         if written {
@@ -1165,7 +1236,10 @@ where
 
         save_checklists::<R>(user, saved, lists).await
     })
-    .await
+    .await?;
+    crate::media::clear_staged(&crate::media::owner_of(user), R::KEY, &staged).await;
+
+    Ok(())
 }
 
 type Lists = Vec<(&'static str, Vec<Value>)>;
@@ -1177,6 +1251,13 @@ async fn save_checklists<R: Resource>(
 ) -> laravel::Result<()> {
     let fields = R::fields();
     for (attribute, values) in lists {
+        if let Some(field) = fields
+            .iter()
+            .find(|field| field.attribute == attribute && field.media_parts().is_some())
+        {
+            crate::media::save(user, R::KEY, field, record.clone(), values).await?;
+            continue;
+        }
         let Some(checklist) = fields
             .iter()
             .find(|field| field.attribute == attribute)
@@ -1190,14 +1271,28 @@ async fn save_checklists<R: Resource>(
     Ok(())
 }
 
+fn media_url<R: Resource>(record: &R::Model) -> String {
+    format!(
+        "{}/resources/{}/{}/media",
+        crate::panel_path(),
+        R::KEY,
+        R::record_id(record)
+    )
+}
+
 async fn load_checklists<M: Model, U: Clone>(
     user: &U,
     fields: &[Field<M, U>],
     record: &M,
     view: View,
     values: &mut Map<String, Value>,
+    media_url: &str,
 ) -> laravel::Result<()> {
     for field in fields.iter().filter(|field| field.shows_on(view)) {
+        if let Some(media) = crate::media::values(field, user, record, media_url).await? {
+            values.insert(field.attribute.to_owned(), media);
+            continue;
+        }
         let Some(checklist) = field.checklist_parts() else {
             continue;
         };
@@ -1282,8 +1377,9 @@ where
         .await?
         .set("created_at", now)
         .set("updated_at", now);
+    let staged = lists.clone();
 
-    laravel::db::transaction(async |_tx| {
+    let id = laravel::db::transaction(async |_tx| {
         let id = laravel::db::table(<R::Model as Model>::META.table)
             .insert_get_id(assignments, <R::Model as Model>::META.key.name())
             .await? as u64;
@@ -1302,7 +1398,10 @@ where
 
         Ok(id)
     })
-    .await
+    .await?;
+    crate::media::clear_staged(&crate::media::owner_of(user), R::KEY, &staged).await;
+
+    Ok(id)
 }
 
 async fn destroy<R: Resource>(user: &R::User, id: u64) -> laravel::Result<()>
@@ -1338,9 +1437,10 @@ where
                 .iter()
                 .filter(|field| field.shows_on(View::Form))
                 .map(|field| {
-                    let empty = match field.checklist_parts() {
-                        Some(_) => Value::Array(Vec::new()),
-                        None => Value::Null,
+                    let listed = field.checklist_parts().is_some() || field.media_parts().is_some();
+                    let empty = match listed {
+                        true => Value::Array(Vec::new()),
+                        false => Value::Null,
                     };
 
                     (field.attribute.to_owned(), empty)
@@ -1357,7 +1457,15 @@ where
             let record = find_scoped::<R>(user, id).await?;
             R::update(user, &record).await?.authorize()?;
             let mut values = values_of(&fields, &record, View::Form, &RelatedValues::new());
-            load_checklists(user, &fields, &record, View::Form, &mut values).await?;
+            load_checklists(
+                user,
+                &fields,
+                &record,
+                View::Form,
+                &mut values,
+                &media_url::<R>(&record),
+            )
+            .await?;
 
             (
                 "edit",
@@ -1368,7 +1476,7 @@ where
     };
 
     let mut values = values;
-    let mut descriptors = describe_fields(user, &fields, View::Form).await?;
+    let mut descriptors = describe_fields(user, R::KEY, &fields, View::Form).await?;
     if let (Some(via), "create") = (via, mode) {
         lock_via(user, &fields, &via, &mut descriptors, &mut values).await?;
     }
@@ -1446,6 +1554,21 @@ where
 
     for field in fields.iter().filter(|field| field.is_editable()) {
         let attribute = field.attribute.to_owned();
+        if field.media_parts().is_some() {
+            let Some(posted) = values.get(&attribute) else {
+                continue;
+            };
+            match crate::media::checked_references(field, posted) {
+                Err(message) => {
+                    errors.add(attribute, message);
+                }
+                Ok(references) if references.is_empty() && field.is_required() => {
+                    errors.add(attribute, field.required_message());
+                }
+                Ok(references) => lists.push((field.attribute, references)),
+            }
+            continue;
+        }
         if field.checklist_parts().is_some() {
             let Some(posted) = values.get(&attribute) else {
                 continue;

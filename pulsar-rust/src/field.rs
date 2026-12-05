@@ -109,6 +109,7 @@ pub struct Field<M, U> {
     filterable: bool,
     equals: Equals,
     checklist: Option<Checklist<M, U>>,
+    media: Option<crate::media::MediaParts<M, U>>,
     computed: bool,
 }
 
@@ -309,6 +310,28 @@ impl<M: Model, U> Field<M, U> {
         field
     }
 
+    pub(crate) fn media(
+        label: &'static str,
+        component: &'static str,
+        name: &'static str,
+        parts: crate::media::MediaParts<M, U>,
+        hide_index: bool,
+    ) -> Self {
+        let mut field = Self::named::<String>(label, component, name);
+        field.hide_index = hide_index;
+        field.media = Some(parts);
+
+        field
+    }
+
+    pub(crate) fn media_parts(&self) -> Option<&crate::media::MediaParts<M, U>> {
+        self.media.as_ref()
+    }
+
+    pub(crate) fn media_parts_mut(&mut self) -> Option<&mut crate::media::MediaParts<M, U>> {
+        self.media.as_mut()
+    }
+
     pub(crate) fn is_tags(&self) -> bool {
         self.component == "tags"
     }
@@ -411,6 +434,7 @@ impl<M: Model, U> Field<M, U> {
             }),
             messages: Vec::new(),
             checklist: None,
+            media: None,
             computed: false,
             filterable: false,
             equals: Arc::new(move |value: Value| {
@@ -597,7 +621,12 @@ impl<M: Model, U> Field<M, U> {
         self
     }
 
-    fn message(&self, rule: &str, fallback: &str, replacements: &[(&str, String)]) -> String {
+    pub(crate) fn message(
+        &self,
+        rule: &str,
+        fallback: &str,
+        replacements: &[(&str, String)],
+    ) -> String {
         let template = self
             .messages
             .iter()
@@ -774,6 +803,7 @@ impl<M: Model, U> Field<M, U> {
         self.children.is_none()
             && self.morph.is_none()
             && self.checklist.is_none()
+            && self.media.is_none()
             && !self.computed
     }
 
@@ -849,6 +879,7 @@ impl<M: Model, U> Field<M, U> {
         if self.is_markdown() {
             object.insert("rendered".into(), json!(false));
         }
+        crate::media::describe(self, object);
         if let Some(min) = &self.min_decimal {
             object.insert("min".into(), json!(min.to_string()));
         }
@@ -995,6 +1026,7 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             filterable: false,
             equals: Arc::new(|_: Value| None),
             checklist: None,
+            media: None,
             computed: false,
         }
     }

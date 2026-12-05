@@ -9,6 +9,7 @@ mod lens;
 mod login;
 #[cfg(feature = "spatie-markdown")]
 mod markdown;
+mod media;
 mod pages;
 #[cfg(feature = "spatie-permission")]
 pub mod permission;
@@ -39,6 +40,7 @@ pub use field::{Field, ForeignKey, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
+pub use media::{MediaHooks, MediaItem, MediaSlot, StagedUpload};
 pub use resource::{
     Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
 };
@@ -74,6 +76,7 @@ pub struct PanelServiceProvider<U> {
     action_gate: Option<teams::ActionGate<U>>,
     action_ran: Option<teams::ActionRan<U>>,
     markdown: Option<teams::MarkdownRenderer>,
+    upload_disk: Option<String>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -99,6 +102,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             action_gate: None,
             action_ran: None,
             markdown: None,
+            upload_disk: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -173,6 +177,12 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         Fut: Future<Output = laravel::Result<String>> + Send + 'static,
     {
         self.markdown = Some(Arc::new(move |source| Box::pin(render(source))));
+
+        self
+    }
+
+    pub fn upload_disk(mut self, name: impl Into<String>) -> Self {
+        self.upload_disk = Some(name.into());
 
         self
     }
@@ -318,6 +328,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(registry);
         app.instance(hooks);
         app.instance(teams::Markdown(self.markdown.clone()));
+        app.instance(media::UploadDisk(
+            self.upload_disk
+                .clone()
+                .unwrap_or_else(|| "local".to_owned()),
+        ));
         for registration in &self.registrations {
             registration(app);
         }
@@ -353,6 +368,12 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.put("/resources/{key}/{id}", pages::update::<U>);
                             route.delete("/resources/{key}/{id}", pages::destroy::<U>);
                             route.post("/resources/{key}/actions/{action}", pages::run_action::<U>);
+                            route.get("/resources/{key}/{id}/media/{media}", media::show::<U>);
+                            route.get(
+                                "/resources/{key}/{id}/media/{media}/{conversion}",
+                                media::show::<U>,
+                            );
+                            route.post("/uploads/{key}/{field}", media::upload::<U>);
                             route.post("/team", teams::switch::<U>);
                         });
                 });
