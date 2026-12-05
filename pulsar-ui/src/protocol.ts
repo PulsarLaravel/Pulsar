@@ -33,7 +33,7 @@ export type Timestamp = string;
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "value".
  */
-export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue;
+export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue | (string | number)[];
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "actionKeys".
@@ -106,6 +106,7 @@ export interface SharedProps {
     auth: Auth;
     navigation: NavigationItem[];
     errors?: ValidationErrors;
+    team?: null | TeamContext;
     [k: string]: unknown;
 }
 export interface PanelInfo {
@@ -127,6 +128,18 @@ export interface NavigationItem {
 }
 export interface ValidationErrors {
     [k: string]: string;
+}
+export interface TeamContext {
+    current: null | TeamOption;
+    options: TeamOption1[];
+}
+export interface TeamOption {
+    id: string;
+    label: string;
+}
+export interface TeamOption1 {
+    id: string;
+    label: string;
 }
 export interface DashboardMeta {
     key: string;
@@ -230,7 +243,8 @@ export interface FieldDescriptor {
         | 'morph_many'
         | 'badge'
         | 'color'
-        | 'decimal';
+        | 'decimal'
+        | 'checklist';
     required: boolean;
     min?: number | string;
     max?: number | string;
@@ -257,6 +271,7 @@ export interface FieldDescriptor {
 export interface FieldOption {
     value: string | number;
     label: string;
+    group?: string;
 }
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema

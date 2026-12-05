@@ -40,6 +40,7 @@ shared definitions: timestamp, field values, select options and resource metadat
 | POST | `{p}/logout` | `panel.logout` | Redirect to `{p}/login` |
 | GET | `{p}` | `panel.home` | `Panel/Dashboard`, the first dashboard; `?range_<metric>=` |
 | GET | `{p}/dashboards/{key}` | | `Panel/Dashboard`, that dashboard; same params |
+| POST | `{p}/team` | | switches the current team, then redirects to `{p}` |
 | GET | `{p}/resources/{key}` | `panel.index` | `Panel/ResourceIndex`; `?search=&page=` and filter params |
 | GET | `{p}/resources/{key}/lenses/{lens}` | | `Panel/Lens`; same params as the index |
 | GET | `{p}/resources/{key}/new` | `panel.create` | `Panel/ResourceForm`, mode `create` |
@@ -188,3 +189,15 @@ the user. Every metric has `key`, `label` and `kind`:
 `ranges` is `[{value, label}]` in days, labelled `Today` for 1 and `Last {n} days` otherwise. The param
 `range_<metric key>=<days>` picks one. Any other value is ignored, and the first range applies. A period of N days
 runs from UTC midnight N−1 days ago to UTC midnight tomorrow; the previous period is the N days before it.
+
+**Checklists.** A `checklist` field is a multi-value field that isn't a column. Its `options` may carry a `group`,
+which forms and detail pages use to group them. Its value in rows, records and form values is an array of option
+values, and a form posts an array. Every posted value must be one of the options; anything else is a 422 on the
+field.
+
+**Teams.** When the panel has teams, every page shares `team`: `{current: {id, label} | null, options: [{id,
+label}]}`, ids as strings. Without teams, or for a guest, `team` is `null`. The current team is kept in the
+session and re-checked against the options on every request; one that's no longer an option falls back to the
+first. `POST {p}/team` with `{team: "<id>"}` switches and redirects to `{p}`. An id that isn't an option is a 422
+on `team`.
+

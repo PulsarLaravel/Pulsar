@@ -302,3 +302,41 @@ describe('dashboards', () => {
         expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(true);
     });
 });
+
+describe('checklists and teams', () => {
+    test('the role form example has a grouped checklist with an array value', () => {
+        const form = example('variants/Panel-ResourceForm-role');
+        const field = form.fields.find((candidate: { component: string }) => candidate.component === 'checklist');
+
+        expect(field.options.some((option: { group?: string }) => option.group === 'Cars')).toBe(true);
+        expect(Array.isArray(form.values[field.attribute])).toBe(true);
+        expect(validator().validate(schemaId('resource-form'), form)).toBe(true);
+    });
+
+    test('a checklist value must be an array of scalars', () => {
+        const form = example('variants/Panel-ResourceForm-role');
+        form.values.permissions = [{ nested: true }];
+
+        expect(validator().validate(schemaId('resource-form'), form)).toBe(false);
+    });
+
+    test('the dashboard example carries the current team and the choices', () => {
+        const dashboard = example('Panel-Dashboard');
+
+        expect(dashboard.team.current).toEqual({ id: '1', label: 'Acme Corporation' });
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(true);
+    });
+
+    test('a team option without a label is rejected', () => {
+        const dashboard = example('Panel-Dashboard');
+        delete dashboard.team.options[0].label;
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(false);
+    });
+
+    test('a panel without teams sends a null team', () => {
+        const dashboard = { ...example('Panel-Dashboard'), team: null };
+
+        expect(validator().validate(schemaId('dashboard'), dashboard)).toBe(true);
+    });
+});

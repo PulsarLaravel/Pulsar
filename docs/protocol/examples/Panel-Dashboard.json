@@ -138,5 +138,25 @@
                 }
             ]
         }
-    ]
+    ],
+    "team": {
+        "current": {
+            "id": "1",
+            "label": "Acme Corporation"
+        },
+        "options": [
+            {
+                "id": "0",
+                "label": "All companies"
+            },
+            {
+                "id": "1",
+                "label": "Acme Corporation"
+            },
+            {
+                "id": "2",
+                "label": "Globex"
+            }
+        ]
+    }
 }

@@ -1,0 +1,125 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin"
+    },
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Ada Admin",
+            "email": "admin@fleet.test"
+        }
+    },
+    "navigation": [
+        {
+            "key": "cars",
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        }
+    ],
+    "errors": {},
+    "resource": {
+        "key": "roles",
+        "label": "Roles",
+        "singular_label": "Role",
+        "can_create": true
+    },
+    "mode": "edit",
+    "fields": [
+        {
+            "attribute": "name",
+            "label": "Name",
+            "component": "text",
+            "required": true,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "managed",
+            "label": "Managed in",
+            "component": "badge",
+            "required": false,
+            "map": {
+                "code": "neutral",
+                "panel": "info"
+            },
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": false
+            }
+        },
+        {
+            "attribute": "permissions",
+            "label": "Permissions",
+            "component": "checklist",
+            "required": false,
+            "options": [
+                {
+                    "value": "view cars",
+                    "label": "View cars",
+                    "group": "Cars"
+                },
+                {
+                    "value": "create cars",
+                    "label": "Create cars",
+                    "group": "Cars"
+                },
+                {
+                    "value": "update cars",
+                    "label": "Update cars",
+                    "group": "Cars"
+                },
+                {
+                    "value": "delete cars",
+                    "label": "Delete cars",
+                    "group": "Cars"
+                },
+                {
+                    "value": "view reservations",
+                    "label": "View reservations",
+                    "group": "Reservations"
+                },
+                {
+                    "value": "create reservations",
+                    "label": "Create reservations",
+                    "group": "Reservations"
+                },
+                {
+                    "value": "update reservations",
+                    "label": "Update reservations",
+                    "group": "Reservations"
+                },
+                {
+                    "value": "delete reservations",
+                    "label": "Delete reservations",
+                    "group": "Reservations"
+                },
+                {
+                    "value": "run check-out on reservations",
+                    "label": "Run Check out",
+                    "group": "Reservations"
+                }
+            ],
+            "visibility": {
+                "index": false,
+                "detail": true,
+                "form": true
+            }
+        }
+    ],
+    "values": {
+        "name": "viewer",
+        "permissions": [
+            "view cars",
+            "view reservations"
+        ]
+    },
+    "action": {
+        "method": "put",
+        "url": "/admin/resources/roles/3"
+    }
+}
