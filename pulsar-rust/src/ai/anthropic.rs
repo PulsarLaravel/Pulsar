@@ -15,11 +15,12 @@ const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
 const API_VERSION: &str = "2026-10-21";
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 const MAX_TOKENS: u32 = 16000;
-const SETTINGS: [&str; 4] = [
+const SETTINGS: [&str; 5] = [
     "ADMIN_AI_PROVIDER",
     "ANTHROPIC_API_KEY",
     "ADMIN_AI_MODEL",
     "ADMIN_AI_EFFORT",
+    "ANTHROPIC_BASE_URL",
 ];
 
 #[derive(Clone, Debug, Default)]
@@ -63,7 +64,7 @@ pub fn from_values(values: &HashMap<&str, String>) -> Option<Anthropic> {
         api_key: value("ANTHROPIC_API_KEY"),
         model: value("ADMIN_AI_MODEL"),
         effort: value("ADMIN_AI_EFFORT"),
-        base_url: String::new(),
+        base_url: value("ANTHROPIC_BASE_URL"),
     }))
 }
 

@@ -59,9 +59,10 @@ func FromValues(values map[string]string) panel.AIProvider {
 	}
 
 	return New(Config{
-		APIKey: values["ANTHROPIC_API_KEY"],
-		Model:  values["ADMIN_AI_MODEL"],
-		Effort: values["ADMIN_AI_EFFORT"],
+		APIKey:  values["ANTHROPIC_API_KEY"],
+		Model:   values["ADMIN_AI_MODEL"],
+		Effort:  values["ADMIN_AI_EFFORT"],
+		BaseURL: values["ANTHROPIC_BASE_URL"],
 	})
 }
 
@@ -70,7 +71,7 @@ func FromEnv(env *config.Env) panel.AIProvider {
 		return nil
 	}
 	values := map[string]string{}
-	for _, name := range []string{providerSetting, "ANTHROPIC_API_KEY", "ADMIN_AI_MODEL", "ADMIN_AI_EFFORT"} {
+	for _, name := range []string{providerSetting, "ANTHROPIC_API_KEY", "ADMIN_AI_MODEL", "ADMIN_AI_EFFORT", "ANTHROPIC_BASE_URL"} {
 		values[name] = env.String(name, "")
 	}
 

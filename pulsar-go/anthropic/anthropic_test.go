@@ -189,3 +189,15 @@ func TestFromEnvNeedsAKeyAndAllowsTurningItOff(t *testing.T) {
 		t.Fatal("ADMIN_AI_PROVIDER=none should turn it off")
 	}
 }
+
+func TestFromValuesUsesTheBaseURL(t *testing.T) {
+	running, seen := server(t, recorded, http.StatusOK)
+	provider := anthropic.FromValues(map[string]string{"ANTHROPIC_API_KEY": "sk-test", "ANTHROPIC_BASE_URL": running.URL})
+
+	if _, err := provider.Respond(context.Background(), request(), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if seen.headers.Get("Anthropic-Version") == "" {
+		t.Fatal("the stub server never saw the request")
+	}
+}

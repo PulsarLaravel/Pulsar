@@ -173,3 +173,28 @@ fn from_values_needs_a_key_and_allows_turning_it_off() {
     values.insert("ADMIN_AI_PROVIDER", "none".to_owned());
     assert!(from_values(&values).is_none());
 }
+
+#[laravel::test]
+async fn from_values_uses_the_base_url() -> laravel::Result<()> {
+    app::testing::create().scope(async || uses_the_base_url().await).await
+}
+
+async fn uses_the_base_url() -> laravel::Result<()> {
+    let http = client::fake().with(
+        "stub.test/*",
+        client::response()
+            .header("content-type", "text/event-stream")
+            .body(RECORDED),
+    );
+    let values = HashMap::from([
+        ("ANTHROPIC_API_KEY", "sk-test".to_owned()),
+        ("ANTHROPIC_BASE_URL", "https://stub.test".to_owned()),
+    ]);
+    let sink = |_delta: String| -> panel::BoxFuture<'static, ()> { Box::pin(async {}) };
+
+    from_values(&values).expect("a provider").respond(request(), &sink).await?;
+
+    let sent = http.sent();
+    assert_eq!(sent.first().expect("a request").url(), "https://stub.test/v1/messages");
+    Ok(())
+}

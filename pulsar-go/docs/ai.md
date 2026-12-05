@@ -20,6 +20,7 @@ ADMIN_AI_PROVIDER=anthropic   # or none
 ANTHROPIC_API_KEY=sk-ant-...
 ADMIN_AI_MODEL=claude-opus-5-5
 ADMIN_AI_EFFORT=medium
+ANTHROPIC_BASE_URL=           # optional: another endpoint, such as a proxy or a local stub
 ```
 
 Without a key (or with `ADMIN_AI_PROVIDER=none`) there's no assistant and nothing else changes. Run `laravel migrate`
