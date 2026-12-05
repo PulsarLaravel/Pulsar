@@ -64,7 +64,7 @@ Error responses:
 {
   attribute,
   label,
-  component: "text" | "number" | "select" | "datetime",
+  component: "text" | "number" | "select" | "datetime" | "date",
   required: bool,
   min?, max?, suffix?, grouped?,
   options?: [{value, label}],
@@ -75,6 +75,7 @@ Error responses:
 - `max` on a text field is a length limit.
 - Numbers display as plain digits (a year reads `2026`). `grouped: true` adds the reader's thousands separators
   (`8,250 mi`).
+- `date` values are calendar days written `YYYY-MM-DD`, with no time or zone. They are editable.
 - `datetime` fields are read-only (`visibility.form == false`). Their values are contract timestamps.
 
 **Page props:**

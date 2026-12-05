@@ -1,5 +1,6 @@
 import type { FieldDescriptor, FieldValues } from '@/protocol';
 
+import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
 import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
@@ -10,6 +11,7 @@ export const fields = {
     number: NumberField,
     select: SelectField,
     datetime: DateTimeField,
+    date: DateField,
 };
 
 export function typedValues(descriptors: FieldDescriptor[], submitted: Record<string, unknown>): FieldValues {

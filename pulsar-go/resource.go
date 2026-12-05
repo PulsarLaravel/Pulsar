@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -266,6 +267,9 @@ func convert(value any, target reflect.Type) (any, error) {
 }
 
 func describe(target reflect.Type) string {
+	if target == reflect.TypeFor[date.Date]() {
+		return "date"
+	}
 	switch target.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:

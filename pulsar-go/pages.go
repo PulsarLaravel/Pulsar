@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/pagination"
@@ -444,6 +445,14 @@ func (res Resource[M, U]) idOf(record M) int64 {
 
 func encodeValue(value any) any {
 	switch typed := value.(type) {
+	case date.Date:
+		return typed.String()
+	case *date.Date:
+		if typed == nil {
+			return nil
+		}
+
+		return typed.String()
 	case time.Time:
 		return typed.UTC().Format(timestampLayout)
 	case *time.Time:

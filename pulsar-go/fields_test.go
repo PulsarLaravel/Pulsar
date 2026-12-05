@@ -112,3 +112,13 @@ func TestDefaultMessagesWithoutOverrides(t *testing.T) {
 		t.Fatalf("boundsMessage = %q", got)
 	}
 }
+
+func TestDateFieldDescriptorIsADate(t *testing.T) {
+	descriptor, err := Date("License expiry", "license_expiry").Descriptor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if descriptor["component"] != "date" {
+		t.Fatalf("component = %v, want date", descriptor["component"])
+	}
+}

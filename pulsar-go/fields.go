@@ -43,6 +43,10 @@ func Select(label, attribute string, options func(ctx context.Context) ([]Option
 	return Field{component: "select", label: label, attribute: attribute, options: options}
 }
 
+func Date(label, attribute string) Field {
+	return Field{component: "date", label: label, attribute: attribute}
+}
+
 func DateTime(label, attribute string) Field {
 	return Field{component: "datetime", label: label, attribute: attribute, hideForm: true}
 }

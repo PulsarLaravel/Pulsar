@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laravel::db::{IntoExpr, Values};
 use laravel::model::{Column, Model};
+use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -64,6 +65,13 @@ impl<M: Model, U> Field<M, U> {
         field.lookup = Some(lookup);
 
         field
+    }
+
+    pub fn date(label: &'static str, column: Column<M, Date>) -> Self
+    where
+        Column<M, Date>: Copy + Send + Sync + 'static,
+    {
+        Self::bind(label, "date", column)
     }
 
     pub fn datetime(label: &'static str, column: Column<M, Timestamp>) -> Self
@@ -335,8 +343,9 @@ impl<M: Model, U> Field<M, U> {
 
 fn expected_kind(component: &str) -> &'static str {
     match component {
-        "number" => "a whole number",
-        _ => "a text value",
+        "number" => "whole number",
+        "date" => "date",
+        _ => "text value",
     }
 }
 

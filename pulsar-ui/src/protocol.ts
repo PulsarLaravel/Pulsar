@@ -65,7 +65,7 @@ export interface ResourceMeta {
 export interface FieldDescriptor {
     attribute: string;
     label: string;
-    component: 'text' | 'number' | 'select' | 'datetime';
+    component: 'text' | 'number' | 'select' | 'datetime' | 'date';
     required: boolean;
     min?: number;
     max?: number;

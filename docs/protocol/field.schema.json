@@ -25,7 +25,8 @@
                 "text",
                 "number",
                 "select",
-                "datetime"
+                "datetime",
+                "date"
             ]
         },
         "required": {

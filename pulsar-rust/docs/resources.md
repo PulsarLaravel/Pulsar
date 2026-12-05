@@ -76,6 +76,7 @@ stop the app with an error that names the problem.
 | `Field::text(label, column)` | text | `max` limits the length. |
 | `Field::number(label, column)` | number | `min` and `max` limit the value. |
 | `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. |
+| `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
 
 Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,

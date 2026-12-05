@@ -59,6 +59,7 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Text(label, attribute)` | text | `Max` limits the length. |
 | `panel.Number(label, attribute)` | number | `Min` and `Max` limit the value. |
 | `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. |
+| `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
 
 Chainable settings:
