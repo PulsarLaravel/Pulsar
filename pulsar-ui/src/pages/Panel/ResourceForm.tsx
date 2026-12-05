@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { fieldComponents, typedValues } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceFormProps } from '@/protocol';
+import { firstError } from '@/lib/errors';
 
 export default function ResourceForm({ panel, resource, mode, fields, values, action, errors = {} }: ResourceFormProps) {
     const verb = mode === 'create'
@@ -36,7 +37,7 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                                     field={field}
                                     name={field.attribute}
                                     value={values[field.attribute]}
-                                    error={errors[field.attribute]}
+                                    error={firstError(errors[field.attribute])}
                                 />
                             );
                         })}

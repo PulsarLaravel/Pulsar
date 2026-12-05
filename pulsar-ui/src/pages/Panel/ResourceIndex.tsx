@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
 
+import { ExportMenu } from '@/components/ExportMenu';
+import { ImportDialog } from '@/components/ImportDialog';
 import { ResourceList } from '@/components/ResourceList';
 import { Button } from '@/components/ui/button';
 import PanelLayout from '@/layouts/PanelLayout';
@@ -15,11 +17,15 @@ export default function ResourceIndex(props: ResourceIndexProps) {
                 {...props}
                 listBase={base}
                 toolbar={
-                    resource.can_create && (
-                        <Button asChild>
-                            <Link href={`${base}/new`}>Create {resource.singular_label}</Link>
-                        </Button>
-                    )
+                    <div className="flex items-center gap-2">
+                        {props.export_url && <ExportMenu url={props.export_url} search={props.search} filters={props.filters} />}
+                        {props.import_url && <ImportDialog url={props.import_url} label={resource.label} />}
+                        {resource.can_create && (
+                            <Button asChild>
+                                <Link href={`${base}/new`}>Create {resource.singular_label}</Link>
+                            </Button>
+                        )}
+                    </div>
                 }
             />
         </PanelLayout>

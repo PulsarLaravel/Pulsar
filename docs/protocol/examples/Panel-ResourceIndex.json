@@ -317,5 +317,7 @@
                 }
             ]
         }
-    ]
+    ],
+    "export_url": "/admin/resources/cars/export",
+    "import_url": "/admin/resources/cars/import"
 }

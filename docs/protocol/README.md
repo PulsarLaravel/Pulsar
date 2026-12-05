@@ -50,11 +50,13 @@ shared definitions: timestamp, field values, select options and resource metadat
 | PUT | `{p}/resources/{key}/{id}` | `panel.update` | Redirect to the detail page, flash `toast` |
 | DELETE | `{p}/resources/{key}/{id}` | `panel.destroy` | Redirect to the index, flash `toast` |
 | POST | `{p}/resources/{key}/actions/{action}` | | Redirect back, flash `toast`; see Actions |
+| GET | `{p}/resources/{key}/export/{format}` | | `csv` or `xlsx` attachment of the index's records; same params as the index; see Export and import |
+| POST | `{p}/resources/{key}/import` | | multipart `file`; redirect to the index, flash `toast`; see Export and import |
 
 Error responses:
 - An unknown `{key}`, a missing record, or a policy that denies as not found → 404.
 - Any other policy denial → 403.
-- Validation failures redirect back with Inertia `errors`, which hold the first message per attribute.
+- Validation failures redirect back with Inertia `errors`, which hold every message per attribute, as a list.
 
 **Shared props** (every panel page, including Login):
 - `panel`: `{name, path}`. `name` comes from the `Name` option and defaults to `"Admin"`.
@@ -110,6 +112,9 @@ Error responses:
   - `pagination: {page, per_page, total, last_page}`
   - `search`
   - Order is `id` descending. `per_page` is 25.
+  - `export_url`: `{p}/resources/{key}/export`, or `null` without the spreadsheet integration.
+  - `import_url`: `{p}/resources/{key}/import`, or `null` without the integration or when `create` is refused.
+  - A lens page carries both as `null`: lenses don't export or import.
 - `Panel/ResourceDetail`: `resource`, `fields` (those visible on detail), and
   `record: {id, title, values, can: {update, delete}}`. `title` is the resource's title for the record
   (default `"{singular} #{id}"`).
@@ -231,3 +236,18 @@ session and re-checked against the options on every request; one that's no longe
 first. `POST {p}/team` with `{team: "<id>"}` switches and redirects to `{p}`. An id that isn't an option is a 422
 on `team`.
 
+## Export and import
+
+Both need the spreadsheet integration; without it the routes answer 404.
+
+- **Export** downloads every record the index shows for its `search` and `filter_*` params, across all pages, in index
+  order, leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
+  `id` and then each column field visible on the detail page, by attribute. Cells hold stored values: integers for
+  number and belongs-to fields, `YYYY-MM-DD` for dates, ISO 8601 UTC for datetimes, text otherwise. In CSV, text
+  starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`.
+- **Import** reads a CSV or XLSX file (at most 5 MiB and 1,000 rows). Headers are `id` and editable column fields'
+  attributes; other known columns are ignored and unknown ones are an error. A row with an `id` updates that record
+  (scope, `update` policy, only the given columns); a row without one creates a record (`create` policy, `defaults`,
+  every field). Rows go through the form's validation in one transaction: any failure saves nothing and redirects back
+  with `errors.import`, a list of messages such as `Row 3: The vin field is required.` (at most 20, then
+  `…and {n} more.`). Success redirects to the index with `toast` `Imported {n} {name}.`

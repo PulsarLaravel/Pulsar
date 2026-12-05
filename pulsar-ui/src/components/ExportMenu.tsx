@@ -1,0 +1,42 @@
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { filterParams } from '@/components/FilterBar';
+import type { Filter } from '@/protocol';
+
+export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[]) {
+    const params = new URLSearchParams();
+    if (search !== '') {
+        params.set('search', search);
+    }
+    for (const [name, value] of Object.entries(filterParams(filters))) {
+        params.set(name, value);
+    }
+
+    return `${base}/${format}?${params}`;
+}
+
+type ExportMenuProps = {
+    url: string;
+    search: string;
+    filters: Filter[];
+};
+
+export function ExportMenu({ url, search, filters }: ExportMenuProps) {
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button type="button" variant="outline">
+                    Export
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="grid w-40 gap-1 p-2">
+                <a href={exportUrl(url, 'csv', search, filters)} className="rounded px-2 py-1.5 text-sm hover:bg-muted">
+                    CSV
+                </a>
+                <a href={exportUrl(url, 'xlsx', search, filters)} className="rounded px-2 py-1.5 text-sm hover:bg-muted">
+                    Excel
+                </a>
+            </PopoverContent>
+        </Popover>
+    );
+}

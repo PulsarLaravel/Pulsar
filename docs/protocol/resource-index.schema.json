@@ -16,7 +16,9 @@
                 "search",
                 "filters",
                 "lenses",
-                "actions"
+                "actions",
+                "export_url",
+                "import_url"
             ],
             "properties": {
                 "resource": {
@@ -51,6 +53,20 @@
                 },
                 "actions": {
                     "$ref": "field.schema.json#/$defs/actions"
+                },
+                "export_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Base URL for downloads; append /csv or /xlsx and the index query. Null without the spreadsheet integration."
+                },
+                "import_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Where to POST a CSV or XLSX file as multipart field file. Null without the integration or when create is refused."
                 }
             }
         }

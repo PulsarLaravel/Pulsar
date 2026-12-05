@@ -23,6 +23,14 @@ export type ResourceIndexProps = SharedProps & {
     filters: Filter[];
     lenses: LensLink[];
     actions: ResourceActions;
+    /**
+     * Base URL for downloads; append /csv or /xlsx and the index query. Null without the spreadsheet integration.
+     */
+    export_url: string | null;
+    /**
+     * Where to POST a CSV or XLSX file as multipart field file. Null without the integration or when create is refused.
+     */
+    import_url: string | null;
 };
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
@@ -128,7 +136,7 @@ export interface NavigationItem {
     href: string;
 }
 export interface ValidationErrors {
-    [k: string]: string;
+    [k: string]: string | string[];
 }
 export interface TeamContext {
     current: null | TeamOption;
