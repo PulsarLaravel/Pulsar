@@ -37,6 +37,7 @@ type Field struct {
 	minDecimal *numeric.Decimal
 	maxDecimal *numeric.Decimal
 	related    string
+	foreignKey string
 }
 
 func Text(label, attribute string) Field {
@@ -285,7 +286,7 @@ func (f Field) boundsMessage(value any) string {
 }
 
 func (f Field) allowsOption(ctx context.Context, value any) (bool, error) {
-	if f.related != "" {
+	if f.belongsTo() {
 		return relationAllows(ctx, f, value)
 	}
 	if f.options == nil {

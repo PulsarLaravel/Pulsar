@@ -88,3 +88,34 @@ func TestBelongsToDescriptorNamesItsResource(t *testing.T) {
 		t.Fatalf("descriptor = %v", descriptor)
 	}
 }
+
+func TestHasManyWithoutBackPointingBelongsToFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car"},
+		Resource[garage, inspector]{Key: "locations", Name: "Location", Fields: []Field{HasMany("Cars", "cars", "cars", "location_id")}},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestHasManyWithBackPointingBelongsToBoots(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{BelongsTo("Location", "location_id", "locations")}},
+		Resource[garage, inspector]{Key: "locations", Name: "Location", Fields: []Field{HasMany("Cars", "cars", "cars", "location_id")}},
+	}
+
+	if err := validateResources(resources); err != nil {
+		t.Fatalf("validateResources = %v, want nil", err)
+	}
+}
+
+func TestHasManyShowsOnlyOnDetail(t *testing.T) {
+	field := HasMany("Cars", "cars", "cars", "location_id")
+
+	if field.visibleIn("index") || field.visibleIn("form") || !field.visibleIn("detail") {
+		t.Fatal("a HasMany must show on the detail page only")
+	}
+}

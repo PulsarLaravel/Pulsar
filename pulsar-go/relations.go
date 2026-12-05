@@ -8,10 +8,43 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/inertia"
+	"go.laravel.com/pagination"
 )
 
 func BelongsTo(label, attribute, resourceKey string) Field {
 	return Field{component: "belongs_to", label: label, attribute: attribute, related: resourceKey}
+}
+
+func HasMany(label, attribute, resourceKey, foreignKey string) Field {
+	return Field{
+		component:  "has_many",
+		label:      label,
+		attribute:  attribute,
+		related:    resourceKey,
+		foreignKey: foreignKey,
+		hideIndex:  true,
+		hideForm:   true,
+	}
+}
+
+func (f Field) belongsTo() bool {
+	return f.component == "belongs_to"
+}
+
+func (f Field) hasMany() bool {
+	return f.component == "has_many"
+}
+
+func (f Field) isColumn() bool {
+	return !f.hasMany()
+}
+
+type relationParams func(attribute string) (string, pagination.Page)
+
+type viaParent struct {
+	key string
+	id  int64
 }
 
 func relatedValue(id int64, titles map[int64]string, viewable map[int64]bool, href string) map[string]any {
@@ -43,10 +76,23 @@ func validateRelations(definitions []ResourceDefinition) error {
 			if target.userType() != definition.userType() {
 				return fmt.Errorf("panel: field %q on %q belongs to %q, whose user type differs", field.attribute, definition.ResourceKey(), field.related)
 			}
+			if field.hasMany() && !pointsBack(target, field.foreignKey, definition.ResourceKey()) {
+				return fmt.Errorf("panel: field %q on %q needs a BelongsTo on %q.%q pointing back at %q", field.attribute, definition.ResourceKey(), field.related, field.foreignKey, definition.ResourceKey())
+			}
 		}
 	}
 
 	return nil
+}
+
+func pointsBack(target ResourceDefinition, foreignKey, parentKey string) bool {
+	for _, field := range target.fieldList() {
+		if field.belongsTo() && field.attribute == foreignKey && field.related == parentKey {
+			return true
+		}
+	}
+
+	return false
 }
 
 func installed(ctx context.Context) *Panel {
@@ -131,7 +177,7 @@ func (res Resource[M, U]) relatedValues(ctx context.Context, records []M, view s
 	columns := columnsOf[M]()
 	resolved := map[string]map[int64]any{}
 	for _, field := range res.Fields {
-		if field.related == "" || !field.visibleIn(view) {
+		if !field.belongsTo() || !field.visibleIn(view) {
 			continue
 		}
 		ids := make([]int64, 0, len(records))
@@ -180,4 +226,100 @@ func relationOptions(ctx context.Context, field Field) ([]map[string]any, error)
 	}
 
 	return optionMaps(options), nil
+}
+
+func (res Resource[M, U]) relationIndex(ctx context.Context, foreignKey string, parentID int64, search string, page pagination.Page, viaKey string) (map[string]any, error) {
+	query, err := res.scoped(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paginator, err := res.searched(query.WhereEq(foreignKey, parentID), search).OrderByDesc("id").Paginate(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := res.rows(ctx, paginator.Items())
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		delete(row["values"].(map[string]any), foreignKey)
+	}
+	fields, err := res.describe(ctx, "index")
+	if err != nil {
+		return nil, err
+	}
+	fields = slices.DeleteFunc(fields, func(descriptor map[string]any) bool {
+		return descriptor["attribute"] == foreignKey
+	})
+	resource, err := res.describeResource(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var createHref any
+	if resource["can_create"] == true {
+		createHref = fmt.Sprintf("%s/resources/%s/new?via=%s&via_id=%d", installed(ctx).options.Path, res.Key, viaKey, parentID)
+	}
+
+	return map[string]any{
+		"resource":    resource,
+		"fields":      fields,
+		"rows":        rows,
+		"pagination":  map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
+		"search":      search,
+		"create_href": createHref,
+	}, nil
+}
+
+func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params relationParams) (map[string]any, map[string]bool, error) {
+	props := map[string]any{}
+	hidden := map[string]bool{}
+	for _, field := range res.Fields {
+		if !field.hasMany() {
+			continue
+		}
+		target, _, err := relatedResource(ctx, field.related)
+		if err != nil {
+			return nil, nil, err
+		}
+		listed, err := target.listed(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !listed {
+			hidden[field.attribute] = true
+			continue
+		}
+		search, page := params(field.attribute)
+		props["relations."+field.attribute] = inertia.Defer(func(ctx context.Context) (map[string]any, error) {
+			return target.relationIndex(ctx, field.foreignKey, id, search, page, res.Key)
+		})
+	}
+
+	return props, hidden, nil
+}
+
+func (res Resource[M, U]) lockVia(ctx context.Context, via viaParent, fields []map[string]any, values map[string]any) error {
+	if via.key == "" {
+		return nil
+	}
+	for _, field := range res.Fields {
+		if !field.belongsTo() || field.related != via.key || !field.visibleIn("form") {
+			continue
+		}
+		allowed, err := relationAllows(ctx, field, via.id)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			continue
+		}
+		values[field.attribute] = via.id
+		for _, descriptor := range fields {
+			if descriptor["attribute"] == field.attribute {
+				descriptor["locked"] = true
+			}
+		}
+	}
+
+	return nil
 }

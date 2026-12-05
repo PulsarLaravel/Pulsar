@@ -23,6 +23,8 @@ var Locations = panel.Resource[models.Location, models.User]{
 		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.DateTime("Updated", "updated_at"),
+		panel.HasMany("Cars", "cars", "cars", "location_id"),
+		panel.HasMany("Drivers", "drivers", "drivers", "location_id"),
 	},
 	Policy: panel.Policy[models.Location, models.User]{
 		ViewAny: policies.ViewAnyLocation(),

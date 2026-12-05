@@ -3,8 +3,10 @@ package panel
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +21,8 @@ import (
 )
 
 const indexPerPage = 25
+
+const relationPerPage = 10
 
 const timestampLayout = "2006-01-02T15:04:05Z"
 
@@ -44,7 +48,9 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.show(r.Context(), id)
+	props, err := definition.show(r.Context(), id, func(attribute string) (string, pagination.Page) {
+		return r.URL.Query().Get(attribute + "_search"), r.PageNamed(attribute+"_page", relationPerPage)
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -57,7 +63,7 @@ func (p *Panel) createForm(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.form(r.Context(), p.options.Path, nil)
+	props, err := definition.form(r.Context(), p.options.Path, nil, viaOf(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -74,7 +80,7 @@ func (p *Panel) editForm(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.form(r.Context(), p.options.Path, &id)
+	props, err := definition.form(r.Context(), p.options.Path, &id, viaParent{})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -138,6 +144,16 @@ func (p *Panel) destroy(r *web.Request) *web.Response {
 	return web.Redirect(p.options.Path + "/resources/" + r.PathValue("key"))
 }
 
+func viaOf(r *web.Request) viaParent {
+	query := r.URL.Query()
+	id, err := strconv.ParseInt(query.Get("via_id"), 10, 64)
+	if err != nil {
+		return viaParent{}
+	}
+
+	return viaParent{key: query.Get("via"), id: id}
+}
+
 func (p *Panel) resourceURL(key string, id int64) string {
 	return fmt.Sprintf("%s/resources/%s/%d", p.options.Path, key, id)
 }
@@ -170,17 +186,9 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		return nil, err
 	}
 
-	related, err := res.relatedValues(ctx, paginator.Items(), "index")
+	rows, err := res.rows(ctx, paginator.Items())
 	if err != nil {
 		return nil, err
-	}
-	rows := make([]map[string]any, 0, len(paginator.Items()))
-	for _, record := range paginator.Items() {
-		row, err := res.row(ctx, record, related)
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, row)
 	}
 
 	fields, err := res.describe(ctx, "index")
@@ -201,7 +209,24 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 	}, nil
 }
 
-func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, error) {
+func (res Resource[M, U]) rows(ctx context.Context, records []M) ([]map[string]any, error) {
+	related, err := res.relatedValues(ctx, records, "index")
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]map[string]any, 0, len(records))
+	for _, record := range records {
+		row, err := res.row(ctx, record, related)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, row)
+	}
+
+	return rows, nil
+}
+
+func (res Resource[M, U]) show(ctx context.Context, id int64, params relationParams) (map[string]any, error) {
 	if err := res.Validate(); err != nil {
 		return nil, err
 	}
@@ -234,8 +259,15 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
+	relations, hidden, err := res.relationProps(ctx, id, params)
+	if err != nil {
+		return nil, err
+	}
+	fields = slices.DeleteFunc(fields, func(descriptor map[string]any) bool {
+		return hidden[descriptor["attribute"].(string)]
+	})
 
-	return map[string]any{
+	props := map[string]any{
 		"resource": resource,
 		"fields":   fields,
 		"record": map[string]any{
@@ -244,10 +276,13 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 			"values": res.values(record, "detail", related),
 			"can":    map[string]bool{"update": update, "delete": deletable},
 		},
-	}, nil
+	}
+	maps.Copy(props, relations)
+
+	return props, nil
 }
 
-func (res Resource[M, U]) form(ctx context.Context, path string, id *int64) (map[string]any, error) {
+func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, error) {
 	if err := res.Validate(); err != nil {
 		return nil, err
 	}
@@ -270,6 +305,9 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64) (map
 			if field.visibleIn("form") {
 				values[field.attribute] = nil
 			}
+		}
+		if err := res.lockVia(ctx, via, fields, values); err != nil {
+			return nil, err
 		}
 
 		return map[string]any{
@@ -403,7 +441,7 @@ func (res Resource[M, U]) describe(ctx context.Context, view string) ([]map[stri
 		if err != nil {
 			return nil, err
 		}
-		if field.related != "" && view == "form" {
+		if field.belongsTo() && view == "form" {
 			options, err := relationOptions(ctx, field)
 			if err != nil {
 				return nil, err
@@ -447,7 +485,7 @@ func (res Resource[M, U]) values(record M, view string, related map[string]map[i
 	values := reflect.ValueOf(record)
 	encoded := map[string]any{}
 	for _, field := range res.Fields {
-		if !field.visibleIn(view) {
+		if !field.visibleIn(view) || !field.isColumn() {
 			continue
 		}
 		value := values.FieldByIndex(columns[field.attribute]).Interface()

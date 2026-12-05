@@ -68,6 +68,9 @@ func (res Resource[M, U]) Validate() error {
 
 	columns := columnsOf[M]()
 	for _, field := range res.Fields {
+		if !field.isColumn() {
+			continue
+		}
 		if _, ok := columns[field.attribute]; !ok {
 			return fmt.Errorf("panel: %s has no column %q", res.Name, field.attribute)
 		}
@@ -95,7 +98,9 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 	values := reflect.ValueOf(record)
 	read := make(map[string]any, len(res.Fields))
 	for _, field := range res.Fields {
-		read[field.attribute] = values.FieldByIndex(columns[field.attribute]).Interface()
+		if field.isColumn() {
+			read[field.attribute] = values.FieldByIndex(columns[field.attribute]).Interface()
+		}
 	}
 
 	return read, nil

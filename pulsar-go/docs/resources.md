@@ -61,6 +61,7 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Number(label, attribute)` | number | `Min` and `Max` limit the value. |
 | `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. Use it for fixed lists; for another resource's records, use `BelongsTo`. |
 | `panel.BelongsTo(label, attribute, resourceKey)` | belongs_to | The column holds another resource's id. See [Relationships](#relationships). |
+| `panel.HasMany(label, name, resourceKey, foreignKey)` | has_many | Lists the other resource's records whose `foreignKey` holds this record's id. Detail page only. |
 | `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
 | `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
@@ -92,8 +93,22 @@ The related resource's `Scope` and `View` policy decide everything, so you never
 If the user can reach the location but its `View` policy refuses them, the title shows without a link. If the
 location is outside their scope, only `#id` shows.
 
+`panel.HasMany("Cars", "cars", "cars", "location_id")` on Locations lists a location's cars on its detail page, as
+a small index with its own search and pages of 10. It loads after the page renders. Its rows come from the Cars
+resource's `Scope`, narrowed to the location, and its "Create" button opens the car form with the location filled
+in and locked. The button is hidden when the Cars `Create` policy refuses, and the whole list is hidden when Cars'
+`ViewAny` refuses.
+
+A HasMany needs a matching `BelongsTo` on the other side: here, a `BelongsTo` on the car's `location_id` pointing
+at `locations`.
+
 Resources refer to each other by key, which Go needs because two package-level resources can't point at each other
-directly. The app refuses to start when a key names no registered resource, or one whose user type differs.
+directly. The app refuses to start when a key names no registered resource, when the user types differ, or when a
+HasMany has no matching BelongsTo:
+
+```text
+panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"
+```
 
 ## Policies
 

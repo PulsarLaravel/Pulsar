@@ -21,6 +21,7 @@ var Companies = panel.Resource[models.Company, models.User]{
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.Text("Website", "website").Max(200).HideFromIndex(),
 		panel.DateTime("Updated", "updated_at"),
+		panel.HasMany("Locations", "locations", "locations", "company_id"),
 	},
 	Policy: panel.Policy[models.Company, models.User]{
 		ViewAny: policies.ViewAnyCompany(),

@@ -38,10 +38,11 @@ the installed version.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that
   skips them, and must not do what an admin couldn't do by clicking.
 - Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.Date`,
-  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.Badge`, `panel.BelongsTo`). Nothing is readable or
+  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.Badge`, `panel.BelongsTo`, `panel.HasMany`). Nothing is readable or
   writable through the panel unless it is declared.
 - Point a relation at another resource with `panel.BelongsTo`, never with a `panel.Select` whose options repeat the
-  tenant filter. The related resource's `Scope` and policies then decide what can be shown and picked.
+  tenant filter. The related resource's `Scope` and policies then decide what can be shown and picked. List a
+  record's children with `panel.HasMany`, which needs that BelongsTo pointing back.
 - Every resource needs a policy. `ViewAny` controls navigation and the list, `View`, `Update` and `Delete` control a
   record, and `Create` controls the create form.
 - Tenant limits go in the resource's `Scope`, so every query carries them. Don't filter in handlers.
