@@ -17,6 +17,7 @@ mod relations;
 mod resource;
 mod share;
 pub mod skills;
+pub mod spreadsheet;
 #[cfg(feature = "spatie-tags")]
 pub mod tags;
 mod teams;
@@ -45,6 +46,7 @@ pub use resource::{
     Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
 };
 pub use share::Share;
+pub use spreadsheet::{Cell, Spreadsheets};
 pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id};
 
 pub(crate) use teams::action_allowed;
@@ -77,6 +79,7 @@ pub struct PanelServiceProvider<U> {
     action_ran: Option<teams::ActionRan<U>>,
     markdown: Option<teams::MarkdownRenderer>,
     upload_disk: Option<String>,
+    spreadsheets: Option<Spreadsheets>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -103,6 +106,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             action_ran: None,
             markdown: None,
             upload_disk: None,
+            spreadsheets: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -178,6 +182,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
     {
         self.markdown = Some(Arc::new(move |source| Box::pin(render(source))));
 
+        self
+    }
+
+    pub fn spreadsheets(mut self, spreadsheets: Spreadsheets) -> Self {
+        self.spreadsheets = Some(spreadsheets);
         self
     }
 
@@ -328,6 +337,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(registry);
         app.instance(hooks);
         app.instance(teams::Markdown(self.markdown.clone()));
+        app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
         app.instance(media::UploadDisk(
             self.upload_disk
                 .clone()
@@ -362,6 +372,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.get("/resources/{key}", pages::index::<U>);
                             route.get("/resources/{key}/new", pages::create_form::<U>);
                             route.get("/resources/{key}/lenses/{lens}", pages::lens::<U>);
+                            route.get("/resources/{key}/export/{format}", spreadsheet::export::<U>);
                             route.post("/resources/{key}", pages::store::<U>);
                             route.get("/resources/{key}/{id}", pages::show::<U>);
                             route.get("/resources/{key}/{id}/edit", pages::edit_form::<U>);

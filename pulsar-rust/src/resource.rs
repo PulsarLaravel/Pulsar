@@ -15,6 +15,7 @@ use crate::field::{Field, SelectOption, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
+use crate::spreadsheet::Cell;
 use laravel::inertia::{self, Props};
 
 type RelatedValues = std::collections::HashMap<String, std::collections::HashMap<u64, Value>>;
@@ -174,6 +175,14 @@ pub trait ErasedResource<U>: Send + Sync {
         key: &'a str,
         body: Map<String, Value>,
     ) -> BoxFuture<'a, laravel::Result<Option<String>>>;
+
+    fn export_rows<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        params: &'a HashMap<String, String>,
+        format: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>>;
 }
 
 pub struct Erased<R>(PhantomData<fn() -> R>);
@@ -272,6 +281,16 @@ where
         params: RelationParams,
     ) -> BoxFuture<'a, laravel::Result<Props>> {
         Box::pin(show_record::<R>(user, id, params))
+    }
+
+    fn export_rows<'a>(
+        &'a self,
+        user: &'a R::User,
+        search: &'a str,
+        params: &'a HashMap<String, String>,
+        format: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>> {
+        Box::pin(export_rows::<R>(user, search, params, format))
     }
 
     fn upload_rules<'a>(
@@ -515,6 +534,7 @@ async fn list_page<R: Resource>(
     let fields = R::fields();
     let mut query = R::scope(user, R::query()).await?;
     let mut shown = None;
+    let is_lens = lens.is_some();
     if let Some(lens) = lens {
         query = (lens.query)(user, query);
         shown = lens.fields;
@@ -534,9 +554,14 @@ async fn list_page<R: Resource>(
         .await?;
 
     let rows = index_rows::<R>(user, &shown, &records).await?;
+    let resource = describe_resource::<R>(user).await?;
+    let (export_url, import_url) = match is_lens {
+        true => (Value::Null, Value::Null),
+        false => (crate::spreadsheet::export_url(R::KEY).await?, Value::Null),
+    };
 
     Ok(json!({
-        "resource": describe_resource::<R>(user).await?,
+        "resource": resource,
         "fields": describe_fields(user, R::KEY, &shown, View::Index).await?,
         "rows": rows,
         "pagination": {
@@ -549,7 +574,51 @@ async fn list_page<R: Resource>(
         "filters": filters,
         "lenses": lens_links::<R>(),
         "actions": describe_actions::<R>(user).await?,
+        "export_url": export_url,
+        "import_url": import_url,
     }))
+}
+
+async fn export_rows<R: Resource>(
+    user: &R::User,
+    search: &str,
+    params: &HashMap<String, String>,
+    format: &str,
+) -> laravel::Result<(Vec<String>, Vec<Vec<Cell>>)> {
+    R::view_any(user).await?.authorize()?;
+
+    let fields = R::fields();
+    let query = R::scope(user, R::query()).await?;
+    let (mut query, _) = filtered::<R>(user, &fields, query, params).await?;
+    if let Some(condition) = searchable_condition(&fields, search) {
+        query = query.filter(condition);
+    }
+    let records = query
+        .order_by(<R::Model as Model>::META.key.desc())
+        .get()
+        .await?;
+
+    let columns: Vec<_> = fields
+        .iter()
+        .filter(|field| field.is_column() && field.shows_on(View::Detail))
+        .collect();
+    let mut headers = vec!["id".to_owned()];
+    headers.extend(columns.iter().map(|field| field.attribute.to_owned()));
+    let mut rows = Vec::with_capacity(records.len());
+    for record in &records {
+        if !R::view(user, record).await?.allowed() {
+            continue;
+        }
+        let mut row = vec![Cell::Integer(R::record_id(record) as i64)];
+        row.extend(
+            columns
+                .iter()
+                .map(|field| crate::spreadsheet::export_cell(field.value(record), format)),
+        );
+        rows.push(row);
+    }
+
+    Ok((headers, rows))
 }
 
 async fn index_rows<R: Resource>(

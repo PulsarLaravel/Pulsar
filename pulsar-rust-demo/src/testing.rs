@@ -42,3 +42,75 @@ fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
         })
         .refresh_database()
 }
+
+/// Spreadsheets that write and read JSON, so tests can see the exact cells the panel produces.
+pub fn json_spreadsheets() -> panel::Spreadsheets {
+    panel::Spreadsheets::new(
+        |format: &str, headers: &[String], rows: &[Vec<panel::Cell>]| {
+            let rows: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|row| serde_json::Value::Array(row.iter().map(cell_json).collect()))
+                .collect();
+            let sheet = serde_json::json!({ "format": format, "headers": headers, "rows": rows });
+
+            Ok(sheet.to_string().into_bytes())
+        },
+        |format: &str, content: &[u8]| {
+            let content = match format {
+                "xlsx" => content.get(4..).unwrap_or_default(),
+                _ => content,
+            };
+            let sheet: serde_json::Value = serde_json::from_slice(content)?;
+            let headers = sheet["headers"]
+                .as_array()
+                .map(|headers| {
+                    headers
+                        .iter()
+                        .map(|header| header.as_str().unwrap_or_default().to_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let rows = sheet["rows"]
+                .as_array()
+                .map(|rows| {
+                    rows.iter()
+                        .map(|row| {
+                            row.as_array()
+                                .map(|cells| cells.iter().map(json_cell).collect())
+                                .unwrap_or_default()
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            Ok((headers, rows))
+        },
+    )
+}
+
+fn cell_json(cell: &panel::Cell) -> serde_json::Value {
+    match cell {
+        panel::Cell::Empty => serde_json::Value::Null,
+        panel::Cell::Integer(number) => serde_json::json!(number),
+        panel::Cell::Number(number) => serde_json::json!(number),
+        panel::Cell::Text(text) => serde_json::json!(text),
+        panel::Cell::DateTime(moment) => serde_json::json!({ "datetime": moment }),
+    }
+}
+
+fn json_cell(value: &serde_json::Value) -> panel::Cell {
+    if let Some(number) = value.as_i64().filter(|_| !value.is_f64()) {
+        return panel::Cell::Integer(number);
+    }
+    if let Some(number) = value.as_f64() {
+        return panel::Cell::Number(number);
+    }
+    if let Some(text) = value.as_str() {
+        return panel::Cell::Text(text.to_owned());
+    }
+    if let Some(moment) = value["datetime"].as_str() {
+        return panel::Cell::DateTime(moment.to_owned());
+    }
+
+    panel::Cell::Empty
+}
