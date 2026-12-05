@@ -1,20 +1,41 @@
 import { Link, router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { FilterBar, filterParams } from '@/components/FilterBar';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceIndexProps } from '@/protocol';
 
-export default function ResourceIndex({ panel, resource, fields, rows, pagination, search }: ResourceIndexProps) {
+export function listUrl(base: string, search: string, filters: Record<string, string>, page?: number) {
+    const params = new URLSearchParams();
+    if (search !== '') {
+        params.set('search', search);
+    }
+    for (const [name, value] of Object.entries(filters)) {
+        params.set(name, value);
+    }
+    if (page !== undefined) {
+        params.set('page', String(page));
+    }
+
+    return `${base}?${params}`;
+}
+
+export default function ResourceIndex({ panel, resource, fields, rows, pagination, search, filters }: ResourceIndexProps) {
     const base = `${panel.path}/resources/${resource.key}`;
-    const pageUrl = (page: number) => `${base}?${new URLSearchParams({ search, page: String(page) })}`;
+    const active = filterParams(filters);
+    const pageUrl = (page: number) => listUrl(base, search, active, page);
 
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const term = String(new FormData(event.currentTarget).get('search') ?? '');
-        router.visit(`${base}?${new URLSearchParams({ search: term })}`, { preserveState: true });
+        router.visit(listUrl(base, term, active), { preserveState: true });
+    }
+
+    function changeFilters(next: Record<string, string>) {
+        router.visit(listUrl(base, search, next), { preserveState: true, preserveScroll: true });
     }
 
     return (
@@ -29,6 +50,7 @@ export default function ResourceIndex({ panel, resource, fields, rows, paginatio
                     </Button>
                 )}
             </div>
+            <FilterBar filters={filters} onChange={changeFilters} />
             <ResourceTable
                 panelPath={panel.path}
                 resource={resource}

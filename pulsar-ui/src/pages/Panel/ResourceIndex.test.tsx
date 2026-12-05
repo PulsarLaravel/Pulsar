@@ -94,3 +94,33 @@ test('a single page shows no pagination at all', () => {
 
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
 });
+
+test('choosing a filter visits the index without a page number', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: '' });
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
+
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?filter_status=maintenance', expect.anything());
+});
+
+test('page links and searches keep the active filters', async () => {
+    const paged = props();
+    paged.search = 'FLT';
+    paged.pagination = { page: 2, per_page: 25, total: 60, last_page: 3 };
+    paged.filters = paged.filters.map((filter) =>
+        filter.kind === 'select' && filter.key === 'fuel_type' ? { ...filter, value: 'gas' } : filter,
+    );
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, paged);
+
+    const navigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(navigation).getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars?search=FLT&filter_fuel_type=gas&page=3',
+    );
+
+    const search = screen.getByRole('searchbox', { name: 'Search Cars' });
+    await userEvent.clear(search);
+    await userEvent.type(search, 'Benz{Enter}');
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?search=Benz&filter_fuel_type=gas', expect.anything());
+});
+
