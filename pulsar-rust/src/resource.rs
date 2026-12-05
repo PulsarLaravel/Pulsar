@@ -183,6 +183,16 @@ pub trait ErasedResource<U>: Send + Sync {
         params: &'a HashMap<String, String>,
         format: &'a str,
     ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>>;
+
+    fn singular_label(&self) -> &'static str;
+
+    fn import_rows<'a>(
+        &'a self,
+        user: &'a U,
+        headers: Vec<String>,
+        rows: Vec<Vec<Cell>>,
+        format: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Result<usize, Vec<String>>>>;
 }
 
 pub struct Erased<R>(PhantomData<fn() -> R>);
@@ -291,6 +301,20 @@ where
         format: &'a str,
     ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>> {
         Box::pin(export_rows::<R>(user, search, params, format))
+    }
+
+    fn singular_label(&self) -> &'static str {
+        R::NAME
+    }
+
+    fn import_rows<'a>(
+        &'a self,
+        user: &'a R::User,
+        headers: Vec<String>,
+        rows: Vec<Vec<Cell>>,
+        format: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Result<usize, Vec<String>>>> {
+        Box::pin(import_rows::<R>(user, headers, rows, format))
     }
 
     fn upload_rules<'a>(
@@ -557,7 +581,10 @@ async fn list_page<R: Resource>(
     let resource = describe_resource::<R>(user).await?;
     let (export_url, import_url) = match is_lens {
         true => (Value::Null, Value::Null),
-        false => (crate::spreadsheet::export_url(R::KEY).await?, Value::Null),
+        false => (
+            crate::spreadsheet::export_url(R::KEY).await?,
+            crate::spreadsheet::import_url(R::KEY, resource["can_create"] == true).await?,
+        ),
     };
 
     Ok(json!({
@@ -577,6 +604,157 @@ async fn list_page<R: Resource>(
         "export_url": export_url,
         "import_url": import_url,
     }))
+}
+
+enum ImportColumn {
+    Id(usize),
+    Field(usize, &'static str, &'static str),
+}
+
+fn import_columns<R: Resource>(headers: &[String]) -> (Vec<ImportColumn>, Vec<String>) {
+    let fields = R::fields();
+    let mut seen: Vec<String> = Vec::new();
+    let mut columns = Vec::new();
+    let mut problems = Vec::new();
+    for (index, raw) in headers.iter().enumerate() {
+        let header = raw.trim();
+        if header.is_empty() {
+            continue;
+        }
+        if seen.iter().any(|each| each == header) {
+            problems.push(format!("The file has a repeated column \"{header}\"."));
+            continue;
+        }
+        seen.push(header.to_owned());
+        if header == "id" {
+            columns.push(ImportColumn::Id(index));
+            continue;
+        }
+        let Some(field) = fields.iter().find(|field| field.attribute == header) else {
+            problems.push(format!("The file has an unknown column \"{header}\"."));
+            continue;
+        };
+        if field.is_column() && field.is_editable() {
+            columns.push(ImportColumn::Field(
+                index,
+                field.attribute,
+                field.component(),
+            ));
+        }
+    }
+
+    (columns, problems)
+}
+
+async fn import_rows<R: Resource>(
+    user: &R::User,
+    headers: Vec<String>,
+    rows: Vec<Vec<Cell>>,
+    format: &str,
+) -> laravel::Result<Result<usize, Vec<String>>>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let (columns, problems) = import_columns::<R>(&headers);
+    if !problems.is_empty() {
+        return Ok(Err(problems));
+    }
+    let filled: Vec<(usize, Vec<Cell>)> = rows
+        .into_iter()
+        .enumerate()
+        .filter(|(_, cells)| !crate::spreadsheet::blank_row(cells))
+        .map(|(index, cells)| (index + 2, cells))
+        .collect();
+    if filled.is_empty() {
+        return Ok(Err(vec!["The file has no rows.".to_owned()]));
+    }
+    if filled.len() > crate::spreadsheet::IMPORT_MAX_ROWS {
+        return Ok(Err(vec![format!(
+            "The file may not have more than {} rows.",
+            crate::spreadsheet::IMPORT_MAX_ROWS
+        )]));
+    }
+
+    let outcome = laravel::db::transaction(async |_tx| {
+        let mut problems = Vec::new();
+        let mut imported = 0;
+        for (number, cells) in &filled {
+            let messages = import_row::<R>(user, &columns, cells, format).await?;
+            if messages.is_empty() {
+                imported += 1;
+            }
+            problems.extend(
+                messages
+                    .into_iter()
+                    .map(|message| format!("Row {number}: {message}")),
+            );
+        }
+        if !problems.is_empty() {
+            return Err(crate::spreadsheet::Rejected(problems).into());
+        }
+
+        Ok(imported)
+    })
+    .await;
+
+    match outcome {
+        Ok(imported) => Ok(Ok(imported)),
+        Err(error) => match error.downcast_ref::<crate::spreadsheet::Rejected>() {
+            Some(rejected) => Ok(Err(crate::spreadsheet::capped(rejected.0.clone()))),
+            None => Err(error),
+        },
+    }
+}
+
+async fn import_row<R: Resource>(
+    user: &R::User,
+    columns: &[ImportColumn],
+    cells: &[Cell],
+    format: &str,
+) -> laravel::Result<Vec<String>>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let mut values = Map::new();
+    let mut id = None;
+    for column in columns {
+        let (index, field) = match column {
+            ImportColumn::Id(index) => (*index, None),
+            ImportColumn::Field(index, attribute, component) => {
+                (*index, Some((*attribute, *component)))
+            }
+        };
+        let cell =
+            crate::spreadsheet::unescaped(cells.get(index).cloned().unwrap_or(Cell::Empty), format);
+        let Some((attribute, component)) = field else {
+            let Ok(parsed) = crate::spreadsheet::import_id(&cell) else {
+                return Ok(vec!["The selected id is invalid.".to_owned()]);
+            };
+            id = parsed;
+            continue;
+        };
+        values.insert(
+            attribute.to_owned(),
+            crate::spreadsheet::import_value(component, cell),
+        );
+    }
+
+    let saved = match id {
+        Some(id) => update::<R>(user, id, values).await,
+        None => store_record::<R>(user, values).await.map(|_| ()),
+    };
+    let Err(error) = saved else {
+        return Ok(Vec::new());
+    };
+    if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
+        return Ok(invalid.errors().values().flatten().cloned().collect());
+    }
+
+    match error.status().as_u16() {
+        404 => Ok(vec!["The selected id is invalid.".to_owned()]),
+        403 => Ok(vec!["This action is unauthorized.".to_owned()]),
+        _ => Err(error),
+    }
 }
 
 async fn export_rows<R: Resource>(

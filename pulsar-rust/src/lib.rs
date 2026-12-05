@@ -379,6 +379,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.put("/resources/{key}/{id}", pages::update::<U>);
                             route.delete("/resources/{key}/{id}", pages::destroy::<U>);
                             route.post("/resources/{key}/actions/{action}", pages::run_action::<U>);
+                            route.post("/resources/{key}/import", spreadsheet::import::<U>);
                             route.get("/resources/{key}/{id}/media/{media}", media::show::<U>);
                             route.get(
                                 "/resources/{key}/{id}/media/{media}/{conversion}",
