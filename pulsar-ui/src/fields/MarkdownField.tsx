@@ -1,6 +1,14 @@
 import { FieldInput, inputId } from './FieldInput';
 import { blank, type DisplayProps, Empty, type FormProps } from './types';
 
+function Index({ value }: DisplayProps) {
+    if (blank(value)) {
+        return <Empty />;
+    }
+
+    return <span className="line-clamp-2">{String(value)}</span>;
+}
+
 function Detail({ field, value }: DisplayProps) {
     if (blank(value)) {
         return <Empty />;
@@ -33,4 +41,4 @@ function Form({ field, value, error, name }: FormProps) {
     );
 }
 
-export const MarkdownField = { Index: Detail, Detail, Form };
+export const MarkdownField = { Index, Detail, Form };

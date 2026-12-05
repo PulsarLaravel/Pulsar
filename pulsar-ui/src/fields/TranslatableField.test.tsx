@@ -65,3 +65,11 @@ test('submitted translations become a map of the field locales', () => {
     });
     expect(typedValues([instructions], {})).toEqual({ pickup_instructions: { en: '', fr: '' } });
 });
+
+test('a markdown list cell shows its source as text, never as html', () => {
+    const { Index } = componentsFor(rendered);
+    const { container } = render(<Index field={rendered} value={'<img src="x" onerror="alert(1)">'} />);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('<img src="x" onerror="alert(1)">')).toBeInTheDocument();
+});
