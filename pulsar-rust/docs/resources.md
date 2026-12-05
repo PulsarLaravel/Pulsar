@@ -86,6 +86,8 @@ stop the app with an error that names the problem.
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
 | `Field::color(label, column)` | color | A `#rrggbb` hex color, stored lowercase. |
 | `Field::badge(label, column)` | badge | Display-only. `.map([("out", "info")])` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
+| `Field::markdown(label, column)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
+| `Field::tags(label, name, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
 
 Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
 `hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a

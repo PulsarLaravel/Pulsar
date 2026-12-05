@@ -27,6 +27,8 @@ task:
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
 | The activity log, its resource and the activity card on a detail page | `activity.md` |
+| Markdown fields and rendering them | `markdown.md` |
+| Tags fields, their vocabulary and the tag filter | `tags.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -38,7 +40,7 @@ the installed version.
   compete.
 - Keep `replacing_inertia::<HandleInertiaRequests>()` on the provider, or the panel won't boot.
 - Declare every field explicitly with its constructor (`Field::text`, `Field::number`, `Field::select`,
-  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::badge`, `Field::belongs_to`, `Field::has_many`, `Field::morph_to`, `Field::morph_many`). Nothing
+  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::badge`, `Field::belongs_to`, `Field::has_many`, `Field::morph_to`, `Field::morph_many`, `Field::markdown`, `panel::tags::field`). Nothing
   is readable or writable through the panel unless it is declared.
 - Point a relation at another resource with `Field::belongs_to::<R>`, never with a `Field::select` whose lookup
   repeats the tenant filter. The related resource's `scope` and policies then decide what can be shown and picked.

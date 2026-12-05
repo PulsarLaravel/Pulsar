@@ -43,6 +43,8 @@ pub fn configure() -> ApplicationBuilder {
   [Roles, permissions and teams](permissions.md).
 - `action_ran` runs after an action succeeds on a record, inside the action's transaction. An error rolls the action
   back.
+- `markdown()`, behind the `spatie-markdown` feature, renders Markdown fields; `markdown_renderer` installs your own
+  renderer. See [Markdown](markdown.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.

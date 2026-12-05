@@ -869,5 +869,94 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "cars-filter-feature",
+    "method": "GET",
+    "path": "/admin/resources/cars?filter_feature=1",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "car-update-features",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "features": [
+        " Cooler ",
+        "Wi-Fi",
+        "",
+        "Cooler"
+      ],
+      "notes": "Fresh **wipers**."
+    },
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-update-features-too-long",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "features": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    "referer": "/admin/resources/cars/1/edit",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "car-update-features-too-many",
+    "method": "PUT",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "features": [
+        "feature 0",
+        "feature 1",
+        "feature 2",
+        "feature 3",
+        "feature 4",
+        "feature 5",
+        "feature 6",
+        "feature 7",
+        "feature 8",
+        "feature 9",
+        "feature 10",
+        "feature 11",
+        "feature 12",
+        "feature 13",
+        "feature 14",
+        "feature 15",
+        "feature 16",
+        "feature 17",
+        "feature 18",
+        "feature 19",
+        "feature 20"
+      ]
+    },
+    "referer": "/admin/resources/cars/1/edit",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

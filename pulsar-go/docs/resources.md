@@ -69,6 +69,8 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
 | `panel.Color(label, attribute)` | color | A `#rrggbb` hex color, stored lowercase. Anything else is refused with `The color field must be a hex color like #1e3a8a.` |
 | `panel.Badge(label, attribute)` | badge | Display-only. `.Map(map[string]string{"out": "info"})` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
+| `panel.Markdown(label, attribute)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
+| `panel.Tags[M](label, attribute, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
 
 Chainable settings:
 
