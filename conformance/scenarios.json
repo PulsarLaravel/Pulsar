@@ -1030,5 +1030,16 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "cars-export-unknown-format",
+    "method": "GET",
+    "path": "/admin/resources/cars/export/ods",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

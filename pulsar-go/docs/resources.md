@@ -187,6 +187,9 @@ A bad page number (`0`, `-3`, `abc`) shows page 1. A page past the end shows an 
 number, not an error. Records the user's `ViewAny` or `Scope` doesn't allow never appear, and the total counts only
 what the user can see.
 
+With the spreadsheet integration, the list page also has Export and Import buttons. See
+[Export and import](spreadsheets.md).
+
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags tell the page which
 actions to offer, and they are computed from the same policies the server enforces.
 

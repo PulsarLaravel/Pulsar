@@ -47,6 +47,8 @@ pub fn configure() -> ApplicationBuilder {
   renderer. See [Markdown](markdown.md).
 - `upload_disk(name)` sets the disk uploads wait on until a form is saved. It defaults to `local`. See
   [Media](media.md).
+- `spreadsheets(...)` reads and writes CSV and Excel files for export and import; the `spatie-simple-excel` feature
+  supplies `panel::spreadsheet::simple_excel()`. See [Export and import](spreadsheets.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.

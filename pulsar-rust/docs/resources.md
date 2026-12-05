@@ -153,6 +153,9 @@ and a page past the end shows an empty list with that page number.
 
 Records the user's `view_any` or `scope` doesn't allow never appear, and the total counts only what the user can see.
 
+With the spreadsheet integration, the list page also has Export and Import buttons. See
+[Export and import](spreadsheets.md).
+
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags come from the
 same policies the server enforces. A record outside the scope returns `404`, the same as a missing one.
 
