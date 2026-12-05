@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -120,5 +121,32 @@ func TestAReservationOffersCalendarLinks(t *testing.T) {
 		if descriptor["attribute"] == "outlook" && descriptor["link_text"] != "Add to Outlook" {
 			t.Fatalf("descriptor = %v", descriptor)
 		}
+	}
+}
+
+func TestAMistypedTimezoneKeepsTheDetailPagesWorking(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	ctx := client.Context()
+	admin := fleetUser(t, ctx, "admin@fleet.test")
+	reservation, err := model.Query[models.Reservation]().Find(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	car, err := model.Query[models.Car]().Find(ctx, reservation.CarID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[models.Location]().WhereEq("id", car.LocationID).Update(ctx, map[string]any{"timezone": "Mars/Base"}); err != nil {
+		t.Fatal(err)
+	}
+
+	location := visitPanelPage(t, client.ActingAs(&admin), fmt.Sprintf("/admin/resources/locations/%d", car.LocationID)).Props["record"].(map[string]any)["values"].(map[string]any)
+	values := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/reservations/1").Props["record"].(map[string]any)["values"].(map[string]any)
+
+	if location["opening_hours"] != "Mon–Sun 06:00-23:00" {
+		t.Fatalf("opening_hours = %v", location["opening_hours"])
+	}
+	if values["google_calendar"] != nil || values["outlook"] != nil {
+		t.Fatalf("links = %v %v", values["google_calendar"], values["outlook"])
 	}
 }

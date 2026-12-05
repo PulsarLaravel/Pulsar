@@ -14,7 +14,7 @@ pub fn hours_summary(location: &Location) -> laravel::Result<Value> {
     if location.opening_hours.is_empty() {
         return Ok(Value::Null);
     }
-    let hours = parse_hours(location)?;
+    let hours = OpeningHours::create(serde_json::to_value(&*location.opening_hours)?)?;
     let groups: Vec<String> = hours
         .for_week_consecutive_days()
         .iter()

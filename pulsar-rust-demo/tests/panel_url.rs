@@ -187,3 +187,24 @@ async fn a_reservation_offers_calendar_links(app: Application) -> laravel::Resul
     assert_eq!(descriptor(&page, "outlook")["link_text"], json!("Add to Outlook"));
     Ok(())
 }
+
+#[laravel::test]
+async fn a_mistyped_timezone_keeps_the_detail_pages_working(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let reservation = Reservation::find_or_fail(1).await?;
+    let car = Car::find_or_fail(reservation.car_id).await?;
+    let mut location = Location::find_or_fail(car.location_id).await?;
+    update!(location { timezone: "Mars/Base" }).await?;
+
+    let shown = page_at(&app, &admin, &format!("/admin/resources/locations/{}", car.location_id)).await;
+    let page = page_at(&app, &admin, "/admin/resources/reservations/1").await;
+
+    assert_eq!(
+        shown["props"]["record"]["values"]["opening_hours"],
+        json!("Mon–Sun 06:00-23:00")
+    );
+    assert_eq!(page["props"]["record"]["values"]["google_calendar"], Value::Null);
+    assert_eq!(page["props"]["record"]["values"]["outlook"], Value::Null);
+    Ok(())
+}

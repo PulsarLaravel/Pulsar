@@ -142,7 +142,7 @@ func calendarLink(ctx context.Context, reservation models.Reservation, render fu
 	}
 	zone, err := time.LoadLocation(location.Timezone)
 	if err != nil {
-		return nil, err
+		return nil, nil
 	}
 	link, err := calendarlinks.New("Reservation: "+Cars.Title(car), reservation.StartsAt.In(zone), reservation.EndsAt.In(zone))
 	if err != nil {

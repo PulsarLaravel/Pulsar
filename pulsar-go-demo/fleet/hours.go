@@ -10,10 +10,22 @@ import (
 )
 
 func parseHours(location models.Location) (*openinghours.OpeningHours, error) {
-	definition := map[string]any{"timezone": location.Timezone}
+	definition := weekOf(location)
+	definition["timezone"] = location.Timezone
+
+	return parseDefinition(definition)
+}
+
+func weekOf(location models.Location) map[string]any {
+	definition := map[string]any{}
 	for day, ranges := range location.OpeningHours.V {
 		definition[day] = ranges
 	}
+
+	return definition
+}
+
+func parseDefinition(definition map[string]any) (*openinghours.OpeningHours, error) {
 	encoded, err := json.Marshal(definition)
 	if err != nil {
 		return nil, err
@@ -26,7 +38,7 @@ func HoursSummary(location models.Location) (any, error) {
 	if len(location.OpeningHours.V) == 0 {
 		return nil, nil
 	}
-	hours, err := parseHours(location)
+	hours, err := parseDefinition(weekOf(location))
 	if err != nil {
 		return nil, err
 	}

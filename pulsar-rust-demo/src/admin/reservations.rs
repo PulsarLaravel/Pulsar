@@ -1,5 +1,6 @@
 use laravel::auth::Access;
 use laravel::db::{Builder, col};
+use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, ToSpan};
 use panel::{Action, ActionInput, Field, Lens, Resource};
 use serde_json::Value;
@@ -193,8 +194,11 @@ async fn cancel(_user: User, reservation: Reservation, _input: ActionInput) -> l
 async fn calendar_link(reservation: Reservation, render: fn(&Link) -> String) -> laravel::Result<Value> {
     let car = Car::find_or_fail(reservation.car_id).await?;
     let location = Location::find_or_fail(car.location_id).await?;
-    let from = reservation.starts_at.in_tz(&location.timezone)?;
-    let to = reservation.ends_at.in_tz(&location.timezone)?;
+    let Ok(zone) = TimeZone::get(&location.timezone) else {
+        return Ok(Value::Null);
+    };
+    let from = reservation.starts_at.to_zoned_datetime(zone.clone());
+    let to = reservation.ends_at.to_zoned_datetime(zone);
     let title = format!("Reservation: {}", CarsResource::title(&car));
     let link = Link::create(title, from, to)
         .map_err(|error| laravel::Error::msg(error.to_string()))?
