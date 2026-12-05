@@ -396,6 +396,18 @@ impl<M: Model, U> Field<M, U> {
         self.lookup.is_some()
     }
 
+    pub(crate) async fn choices(&self, user: &U) -> laravel::Result<Vec<SelectOption>> {
+        if let Some(lookup) = self.lookup {
+            return lookup(user).await;
+        }
+
+        Ok(variant_options(&self.variants))
+    }
+
+    pub(crate) fn condition_for(&self, value: Value) -> Option<Condition> {
+        (self.equals)(value)
+    }
+
     pub fn messages<const N: usize>(mut self, messages: [(&'static str, &'static str); N]) -> Self {
         self.messages.extend(messages);
 

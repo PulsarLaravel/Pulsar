@@ -7,7 +7,15 @@ pub fn create() -> Application {
 }
 
 pub fn configure() -> ApplicationBuilder {
-    crate::configure()
+    for_testing(crate::configure())
+}
+
+pub fn configure_with(panel: panel::PanelServiceProvider<crate::models::User>) -> ApplicationBuilder {
+    for_testing(crate::configure_with(panel))
+}
+
+fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
+    builder
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "testing"),

@@ -35,6 +35,7 @@ pub fn configure() -> ApplicationBuilder {
 - `name` is the panel's display name, shared as `panel.name`. It defaults to `Admin`.
 - `gate` decides who may enter the panel. Guests go to the login page; signed-in users who fail the gate get a `403`.
 - `user` describes the signed-in user for the page props. It should return `id`, `name` and `email`.
+- `dashboard` adds a dashboard; the first one is the home page. See [Dashboards and metrics](dashboards.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.
 

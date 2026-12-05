@@ -2,7 +2,8 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use crate::admin::{
-    CarsResource, CompaniesResource, DriversResource, LocationsResource, ReservationsResource, UnavailabilitiesResource,
+    CarsResource, CompaniesResource, DriversResource, LocationsResource, ReservationsResource,
+    UnavailabilitiesResource, fleet,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -10,31 +11,36 @@ use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
+pub fn panel() -> panel::PanelServiceProvider<User> {
+    panel::PanelServiceProvider::new()
+        .name("Fleet Rust")
+        .replacing_inertia::<HandleInertiaRequests>()
+        .resource::<CarsResource>()
+        .resource::<CompaniesResource>()
+        .resource::<DriversResource>()
+        .resource::<LocationsResource>()
+        .resource::<ReservationsResource>()
+        .resource::<UnavailabilitiesResource>()
+        .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
+        .share(|_request| {
+            Box::pin(async {
+                let mut shared = serde_json::Map::new();
+                shared.insert("support_email".to_owned(), serde_json::json!("help@fleet.test"));
+                Ok(shared)
+            })
+        })
+}
+
 pub fn configure() -> ApplicationBuilder {
+    configure_with(panel().gate(|user: &User| user.is_admin).dashboard(fleet()))
+}
+
+pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
-        .with_providers(|providers| {
-            providers.add(
-                panel::PanelServiceProvider::new()
-                    .name("Fleet Rust")
-                    .replacing_inertia::<HandleInertiaRequests>()
-                    .resource::<CarsResource>()
-                    .resource::<CompaniesResource>()
-                    .resource::<DriversResource>()
-                    .resource::<LocationsResource>()
-                    .resource::<ReservationsResource>()
-                    .resource::<UnavailabilitiesResource>()
-                    .gate(|user: &User| user.is_admin)
-                    .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
-                    .share(|_request| {
-                        Box::pin(async {
-                            let mut shared = serde_json::Map::new();
-                            shared.insert("support_email".to_owned(), serde_json::json!("help@fleet.test"));
-                            Ok(shared)
-                        })
-                    }),
-            );
+        .with_providers(move |providers| {
+            providers.add(panel);
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

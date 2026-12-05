@@ -1,4 +1,5 @@
 mod action;
+mod dashboard;
 mod field;
 mod filter;
 mod inertia;
@@ -20,11 +21,11 @@ use laravel::config::{Config, Env, Section};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::{Next, Request, Response};
-use laravel::inertia::{Page, render};
 use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
 pub use action::{Action, ActionInput};
+pub use dashboard::{Bar, Dashboard, Day, Metric, Period};
 pub use field::{Field, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
@@ -52,6 +53,7 @@ pub struct PanelServiceProvider<U> {
     describe: Option<Describe<U>>,
     share: Option<Share>,
     resources: Vec<Arc<dyn ErasedResource<U>>>,
+    dashboards: Vec<Dashboard<U>>,
     exclude_app_inertia: Exclude,
     replaced_inertia: bool,
     user: PhantomData<fn() -> U>,
@@ -66,6 +68,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             describe: None,
             share: None,
             resources: Vec::new(),
+            dashboards: Vec::new(),
             exclude_app_inertia: |group| group,
             replaced_inertia: false,
             user: PhantomData,
@@ -111,6 +114,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         u64: laravel::model::ComparableTo<<R::Model as laravel::model::Model>::Key>,
     {
         self.resources.push(Arc::new(Erased::<R>::default()));
+        self
+    }
+
+    pub fn dashboard(mut self, dashboard: Dashboard<U>) -> Self {
+        self.dashboards.push(dashboard);
         self
     }
 
@@ -168,6 +176,10 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(registry);
+        app.instance(dashboard::Dashboards::new(
+            self.dashboards.clone(),
+            path.clone(),
+        ));
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
                 .middleware(laravel::inertia::middleware(PanelInertia::new(
@@ -184,7 +196,8 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                         .middleware(Authenticate)
                         .middleware(gate.clone())
                         .group(|route| {
-                            route.get("/", dashboard);
+                            route.get("/", dashboard::home::<U>);
+                            route.get("/dashboards/{key}", dashboard::show::<U>);
                             route.get("/resources/{key}", pages::index::<U>);
                             route.get("/resources/{key}/new", pages::create_form::<U>);
                             route.get("/resources/{key}/lenses/{lens}", pages::lens::<U>);
@@ -222,6 +235,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                 .check_relations(&keys)
                 .map_err(laravel::Error::msg)?;
         }
+        Dashboard::validate_all(&self.dashboards).map_err(laravel::Error::msg)?;
 
         Ok(())
     }
@@ -250,11 +264,4 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
 
         Ok(next.run(request).await)
     }
-}
-
-pub async fn dashboard() -> Page {
-    render(
-        "Panel/Dashboard",
-        serde_json::json!({ "dashboard": null, "dashboards": [], "metrics": [] }),
-    )
 }

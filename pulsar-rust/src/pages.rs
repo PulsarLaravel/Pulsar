@@ -45,7 +45,7 @@ pub struct IndexQuery {
     page: Option<String>,
 }
 
-fn query_params(request: &Request) -> HashMap<String, String> {
+pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
     request
         .full_url()
         .split_once('?')
@@ -229,7 +229,7 @@ pub async fn destroy<U: Authenticatable>(
     )))
 }
 
-async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
+pub(crate) async fn signed_in<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
     let Some(user) = auth.user().await? else {
         laravel::abort!(403);
     };
