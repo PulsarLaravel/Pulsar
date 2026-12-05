@@ -27,19 +27,64 @@ const scenarios: Scenario[] = JSON.parse(readFileSync(resolve(here, "scenarios.j
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 const protocol = resolve(root, "docs", "protocol");
-const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form", "lens"];
+const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form", "lens", "tokens"];
 for (const name of schemaFiles) {
   ajv.addSchema(JSON.parse(readFileSync(resolve(protocol, `${name}.schema.json`), "utf8")));
 }
 
+const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+function normalizedTimestamps(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(normalizedTimestamps);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizedTimestamps(item)]));
+  }
+  if (typeof value === "string" && timestamp.test(value)) {
+    return "1970-01-01T00:00:00Z";
+  }
+
+  return value;
+}
+
+type RpcAnswer = { result?: { serverInfo?: Record<string, unknown>; content?: { type: string; text: string }[] } };
+
+function comparableRpc(rpc: unknown): unknown {
+  const answer = rpc as RpcAnswer | undefined;
+  if (!answer?.result) {
+    return rpc;
+  }
+  const result: Record<string, unknown> = { ...answer.result };
+  if (answer.result.serverInfo) {
+    const { name: _name, ...serverInfo } = answer.result.serverInfo;
+    result.serverInfo = serverInfo;
+  }
+  if (answer.result.content) {
+    result.content = answer.result.content.map((item) => ({ ...item, text: normalizedTimestamps(JSON.parse(item.text)) }));
+  }
+
+  return { ...answer, result };
+}
+
 function comparable(captured: Capture): Capture {
-  const panel = captured.props?.panel as Record<string, unknown> | undefined;
-  if (!panel) {
+  if (!captured.props) {
     return captured;
   }
-  const { name: _name, ...rest } = panel;
+  const props: Record<string, unknown> = { ...captured.props };
+  const panel = props.panel as Record<string, unknown> | undefined;
+  if (panel) {
+    const { name: _name, ...rest } = panel;
+    props.panel = rest;
+  }
+  if (typeof props.mcp_url === "string") {
+    props.mcp_url = new URL(props.mcp_url).pathname;
+  }
+  if (props.rpc) {
+    props.rpc = comparableRpc(props.rpc);
+  }
 
-  return { ...captured, props: { ...captured.props, panel: rest } };
+  return { ...captured, props };
 }
 
 function capture(language: string, name: string): Capture {

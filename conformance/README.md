@@ -13,9 +13,12 @@ contract in `docs/protocol/`.
 - A scenario with `before` (a list of `{as, method, path, json}`) makes those requests first, each as its own signed-in
   browser, so the capture sees what they wrote but none of their session. The activity scenarios use it to have
   something logged.
+- A scenario with `bearer` (`{as, team}`) issues an API token for that user and team and sends it as
+  `Authorization: Bearer`. A JSON-RPC answer is captured whole under `props.rpc`.
 - `conformance.test.ts` checks three things: every capture with a `schema` validates against it, every `partial`
   capture holds the props it asked for, and the Go and Rust captures of a scenario in both languages are equal once
-  parsed. `panel.name` is left out of that comparison, since each app names its own panel.
+  parsed. `panel.name` and MCP's `serverInfo.name` are left out of that comparison, since each app names its own panel;
+  `mcp_url` is compared by path, and a tool's text content is compared as the JSON it holds.
 
 Run everything with:
 

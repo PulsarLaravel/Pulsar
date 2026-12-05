@@ -30,7 +30,16 @@ struct Scenario {
     partial: Vec<String>,
     #[serde(default)]
     before: Vec<Step>,
+    #[serde(default)]
+    bearer: Option<Bearer>,
     languages: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Bearer {
+    #[serde(rename = "as")]
+    as_user: String,
+    team: String,
 }
 
 #[derive(Deserialize)]
@@ -92,6 +101,16 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
     let response = send(app, scenario).await?;
     let location = response.header("location").map(path_of);
     let mut page = (None, Value::Null);
+    if let Ok(answer) = serde_json::from_str::<Value>(&response.text())
+        && answer["jsonrpc"] == "2.0"
+    {
+        return Ok(json!({
+            "status": response.status().as_u16(),
+            "location": location,
+            "component": Value::Null,
+            "props": { "rpc": normalize_timestamps(answer) },
+        }));
+    }
 
     let is_json = response
         .header("content-type")
@@ -150,6 +169,11 @@ async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel
     if let Some(email) = &scenario.as_user {
         let user = user(email).await?;
         request = request.acting_as(&user);
+    }
+    if let Some(bearer) = &scenario.bearer {
+        let owner = user(&bearer.as_user).await?;
+        let token = panel::issue_token(&owner.id.to_string(), Some(&bearer.team), "Conformance").await?;
+        request = request.header("authorization", format!("Bearer {token}"));
     }
     if scenario.inertia {
         request = request

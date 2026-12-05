@@ -31,7 +31,13 @@ type conformanceScenario struct {
 	Follow    bool              `json:"follow"`
 	Partial   []string          `json:"partial"`
 	Before    []conformanceStep `json:"before"`
+	Bearer    *conformanceToken `json:"bearer"`
 	Languages []string          `json:"languages"`
+}
+
+type conformanceToken struct {
+	As   string `json:"as"`
+	Team string `json:"team"`
 }
 
 type conformanceStep struct {
@@ -87,6 +93,14 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 		user := fleetUser(t, client.Context(), *scenario.As)
 		client = client.ActingAs(&user)
 	}
+	if scenario.Bearer != nil {
+		owner := fleetUser(t, client.Context(), scenario.Bearer.As)
+		token, err := panel.IssueToken(client.Context(), itoa(owner.ID), scenario.Bearer.Team, "Conformance")
+		if err != nil {
+			t.Fatal(err)
+		}
+		client = client.WithHeader("Authorization", "Bearer "+token)
+	}
 	if scenario.Referer != "" {
 		client = client.From(scenario.Referer)
 	}
@@ -106,6 +120,11 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 	capture := conformanceCapture{Status: response.Status, Location: normalizeLocation(response.Header.Get("Location"))}
 	if scenario.Follow && capture.Location != nil {
 		response = withInertia(client).Get(*capture.Location)
+	}
+	if answer, isRPC := readRPCAnswer(response.Body); isRPC {
+		capture.Props = map[string]any{"rpc": answer}
+
+		return capture
 	}
 	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia || scenario.Follow {
 		capture.Component, capture.Props = readConformancePage(response.Body)
@@ -160,6 +179,15 @@ func normalizeLocation(location string) *string {
 	}
 
 	return &location
+}
+
+func readRPCAnswer(body string) (any, bool) {
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(body), &payload); err != nil || payload["jsonrpc"] != "2.0" {
+		return nil, false
+	}
+
+	return normalizeTimestamps(payload), true
 }
 
 func readConformancePage(body string) (*string, map[string]any) {

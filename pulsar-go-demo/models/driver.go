@@ -15,8 +15,8 @@ type Driver struct {
 	Email         string          `json:"email"`
 	LicenseNumber string          `json:"license_number"`
 	LicenseExpiry date.Date       `json:"license_expiry"`
-	Rating        numeric.Decimal `json:"rating"`
-	Status        string          `json:"status"`
+	Rating        numeric.Decimal `json:"rating" db:",default"`
+	Status        string          `json:"status" db:",default"`
 	CreatedAt     time.Time       `json:"created_at"`
 	UpdatedAt     time.Time       `json:"updated_at"`
 

@@ -1041,5 +1041,382 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "tokens-page",
+    "method": "GET",
+    "path": "/admin/tokens",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "tokens",
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/tokens",
+        "json": {
+          "name": "Laptop"
+        }
+      }
+    ]
+  },
+  {
+    "name": "mcp-without-token",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "ping"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "mcp-initialize",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {
+          "name": "conformance",
+          "version": "1"
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-tools-admin",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list"
+    }
+  },
+  {
+    "name": "mcp-tools-viewer",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "robert@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list"
+    }
+  },
+  {
+    "name": "mcp-cars-search-coordinator",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "coordinator@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "cars_search",
+        "arguments": {
+          "filters": {
+            "fuel_type": "gas"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-cars-get",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "cars_get",
+        "arguments": {
+          "id": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-cars-get-out-of-scope",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "coordinator@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "cars_get",
+        "arguments": {
+          "id": 6
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-drivers-create-invalid",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "drivers_create",
+        "arguments": {
+          "name": "Sam Reyes",
+          "rating": "9"
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-drivers-create",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "drivers_create",
+        "arguments": {
+          "name": "Sam Reyes",
+          "location_id": 1,
+          "license_number": "IL-D400-9999",
+          "license_expiry": "2030-01-31"
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-cars-update",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "coordinator@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "cars_update",
+        "arguments": {
+          "id": 1,
+          "mileage": 9100
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-cars-create-refused",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "robert@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "cars_create",
+        "arguments": {
+          "year": 2024
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-find-available-cars",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "coordinator@acme.test",
+      "team": "1"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "find_available_cars",
+        "arguments": {
+          "from": "2026-12-07",
+          "to": "2026-12-08"
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-find-available-cars-invalid",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "find_available_cars",
+        "arguments": {
+          "from": "soon"
+        }
+      }
+    }
+  },
+  {
+    "name": "mcp-unknown-tool",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "nothing",
+        "arguments": {}
+      }
+    }
+  },
+  {
+    "name": "mcp-unknown-method",
+    "method": "POST",
+    "path": "/admin/mcp",
+    "inertia": false,
+    "bearer": {
+      "as": "admin@fleet.test",
+      "team": "0"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "json": {
+      "jsonrpc": "2.0",
+      "id": "abc",
+      "method": "resources/list"
+    }
   }
 ]
