@@ -1,0 +1,116 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Change car 1",
+        "context": {
+          "resource": "cars",
+          "record": 1,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "cars_update",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use",
+          "invalid": [
+            "toolu_1"
+          ]
+        },
+        {
+          "deltas": [
+            "Let me try again."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Let me try again."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_1",
+            "name": "cars_update",
+            "title": "cars_update",
+            "failed": true,
+            "blocks": [
+              {
+                "type": "error",
+                "message": "The tool input wasn't valid JSON.",
+                "errors": {}
+              }
+            ]
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Let me try again."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "cars",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "tool",
+      "name": "cars_update",
+      "failed": true
+    },
+    {
+      "type": "text",
+      "text": "Let me try again."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant"
+    }
+  ]
+}

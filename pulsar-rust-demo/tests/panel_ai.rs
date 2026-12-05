@@ -62,7 +62,12 @@ impl Provider for Scripted {
             Ok(Response {
                 content: turn["content"].as_array().cloned().unwrap_or_default(),
                 stop_reason: turn["stop_reason"].as_str().unwrap_or_default().to_owned(),
-                invalid: Vec::new(),
+                invalid: turn["invalid"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|id| id.as_str().map(str::to_owned))
+                    .collect(),
             })
         })
     }

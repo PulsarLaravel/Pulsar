@@ -26,6 +26,7 @@ type scriptedTurn struct {
 	Content    []json.RawMessage `json:"content"`
 	StopReason string            `json:"stop_reason"`
 	Error      bool              `json:"error"`
+	Invalid    []string          `json:"invalid"`
 }
 
 type scriptedProvider struct {
@@ -52,7 +53,7 @@ func (provider *scriptedProvider) Respond(_ context.Context, request panel.AIReq
 		text(delta)
 	}
 
-	return panel.AIResponse{Content: turn.Content, StopReason: turn.StopReason}, nil
+	return panel.AIResponse{Content: turn.Content, StopReason: turn.StopReason, Invalid: turn.Invalid}, nil
 }
 
 func (provider *scriptedProvider) load(script []scriptedTurn) {
