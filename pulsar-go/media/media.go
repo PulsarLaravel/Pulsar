@@ -86,8 +86,8 @@ func hooks[M any](collection string) panel.MediaHooks[M] {
 
 			return items, nil
 		},
-		Sync: func(ctx context.Context, record M, kept []int64, added []panel.StagedUpload) error {
-			return syncCollection(ctx, &record, collection, kept, added)
+		Sync: func(ctx context.Context, record M, slots []panel.MediaSlot) error {
+			return syncCollection(ctx, &record, collection, slots)
 		},
 		Open: func(ctx context.Context, _ M, id int64, conversion string) (*web.Response, error) {
 			library := medialibrary.From(ctx)
@@ -110,7 +110,7 @@ func attachedTo[M any](ctx context.Context, record *M, collection string) ([]med
 	return medialibrary.From(ctx).GetMedia(ctx, owner, collection)
 }
 
-func syncCollection[M any](ctx context.Context, record *M, collection string, kept []int64, added []panel.StagedUpload) error {
+func syncCollection[M any](ctx context.Context, record *M, collection string, slots []panel.MediaSlot) error {
 	library := medialibrary.From(ctx)
 	owner, err := medialibrary.OwnerOf(record)
 	if err != nil {
@@ -121,18 +121,22 @@ func syncCollection[M any](ctx context.Context, record *M, collection string, ke
 		return err
 	}
 	for _, media := range current {
-		if slices.Contains(kept, media.ID) {
+		if slices.ContainsFunc(slots, func(slot panel.MediaSlot) bool { return slot.ID == media.ID }) {
 			continue
 		}
 		if err := library.Delete(ctx, media.ID); err != nil {
 			return err
 		}
 	}
-	order := slices.Clone(kept)
-	for _, upload := range added {
-		attached, err := library.AddMediaFromDisk(owner, upload.Key, upload.Disk).
+	order := make([]int64, 0, len(slots))
+	for _, slot := range slots {
+		if slot.Upload == nil {
+			order = append(order, slot.ID)
+			continue
+		}
+		attached, err := library.AddMediaFromDisk(owner, slot.Upload.Key, slot.Upload.Disk).
 			PreservingOriginal().
-			UsingFileName(upload.Name).
+			UsingFileName(slot.Upload.Name).
 			ToMediaCollection(ctx, collection)
 		if err != nil {
 			return err

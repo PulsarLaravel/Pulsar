@@ -44,15 +44,20 @@ type StagedUpload struct {
 	Size     int64
 }
 
+type MediaSlot struct {
+	ID     int64
+	Upload *StagedUpload
+}
+
 type MediaHooks[M any] struct {
 	Load func(ctx context.Context, record M) ([]MediaItem, error)
-	Sync func(ctx context.Context, record M, kept []int64, added []StagedUpload) error
+	Sync func(ctx context.Context, record M, slots []MediaSlot) error
 	Open func(ctx context.Context, record M, id int64, conversion string) (*web.Response, error)
 }
 
 type mediaHooks struct {
 	load func(ctx context.Context, record any) ([]MediaItem, error)
-	sync func(ctx context.Context, record any, kept []int64, added []StagedUpload) error
+	sync func(ctx context.Context, record any, slots []MediaSlot) error
 	open func(ctx context.Context, record any, id int64, conversion string) (*web.Response, error)
 }
 
@@ -72,8 +77,8 @@ func mediaField[M any](component, label, attribute string, hooks MediaHooks[M], 
 			load: func(ctx context.Context, record any) ([]MediaItem, error) {
 				return hooks.Load(ctx, record.(M))
 			},
-			sync: func(ctx context.Context, record any, kept []int64, added []StagedUpload) error {
-				return hooks.Sync(ctx, record.(M), kept, added)
+			sync: func(ctx context.Context, record any, slots []MediaSlot) error {
+				return hooks.Sync(ctx, record.(M), slots)
 			},
 			open: func(ctx context.Context, record any, id int64, conversion string) (*web.Response, error) {
 				return hooks.Open(ctx, record.(M), id, conversion)
@@ -365,15 +370,14 @@ func (res Resource[M, U]) saveMedia(ctx context.Context, record M, field Field, 
 	for _, item := range current {
 		owned[item.ID] = true
 	}
-	kept := []int64{}
-	added := []StagedUpload{}
+	slots := make([]MediaSlot, 0, len(references))
 	for _, item := range references {
 		reference := item.(mediaReference)
 		if reference.token == "" {
 			if !owned[reference.id] {
 				return mediaInputError(field)
 			}
-			kept = append(kept, reference.id)
+			slots = append(slots, MediaSlot{ID: reference.id})
 			continue
 		}
 		staged, found, err := resolveStaged(ctx, res.Key, field.attribute, reference.token)
@@ -383,10 +387,10 @@ func (res Resource[M, U]) saveMedia(ctx context.Context, record M, field Field, 
 		if !found {
 			return mediaInputError(field)
 		}
-		added = append(added, staged)
+		slots = append(slots, MediaSlot{Upload: &staged})
 	}
 
-	return field.media.sync(ctx, record, kept, added)
+	return field.media.sync(ctx, record, slots)
 }
 
 func mediaInputError(field Field) error {
