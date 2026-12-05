@@ -9,8 +9,15 @@ import (
 	"go.laravel.com/pagination"
 )
 
+type ActionInfo struct {
+	Key   string
+	Label string
+}
+
 type ResourceDefinition interface {
 	ResourceKey() string
+	ResourceLabel() string
+	ActionList() []ActionInfo
 	Validate() error
 	navLabel() string
 	listed(ctx context.Context) (bool, error)

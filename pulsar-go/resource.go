@@ -53,6 +53,19 @@ func (res Resource[M, U]) ResourceKey() string {
 	return res.Key
 }
 
+func (res Resource[M, U]) ResourceLabel() string {
+	return res.navLabel()
+}
+
+func (res Resource[M, U]) ActionList() []ActionInfo {
+	list := make([]ActionInfo, 0, len(res.Actions))
+	for _, action := range res.Actions {
+		list = append(list, ActionInfo{Key: action.Key, Label: action.Label})
+	}
+
+	return list
+}
+
 func (res Resource[M, U]) navLabel() string {
 	return res.Label
 }
@@ -138,20 +151,22 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 		return err
 	}
 
-	if len(typed) > 0 {
-		if _, err := model.Query[M]().WhereEq("id", id).Update(ctx, typed); err != nil {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if len(typed) > 0 {
+			if _, err := model.Query[M]().WhereEq("id", id).Update(ctx, typed); err != nil {
+				return err
+			}
+		}
+		if len(lists) == 0 {
+			return nil
+		}
+		saved, err := res.find(ctx, as, id)
+		if err != nil {
 			return err
 		}
-	}
-	if len(lists) == 0 {
-		return nil
-	}
-	saved, err := res.find(ctx, as, id)
-	if err != nil {
-		return err
-	}
 
-	return res.saveChecklists(ctx, saved, lists)
+		return res.saveChecklists(ctx, saved, lists)
+	})
 }
 
 func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]any) (int64, error) {
@@ -185,14 +200,16 @@ func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]an
 	for attribute, value := range typed {
 		fields.FieldByIndex(columns[attribute]).Set(reflect.ValueOf(value))
 	}
-	if err := model.Create(ctx, &record); err != nil {
-		return 0, err
-	}
-	if err := res.saveChecklists(ctx, record, lists); err != nil {
-		return 0, err
-	}
+	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
+		if err := model.Create(ctx, &record); err != nil {
+			return 0, err
+		}
+		if err := res.saveChecklists(ctx, record, lists); err != nil {
+			return 0, err
+		}
 
-	return reflect.ValueOf(record).FieldByIndex(columns["id"]).Int(), nil
+		return reflect.ValueOf(record).FieldByIndex(columns["id"]).Int(), nil
+	})
 }
 
 func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists map[string][]any) error {
