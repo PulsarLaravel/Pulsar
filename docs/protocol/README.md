@@ -61,8 +61,9 @@ Error responses:
   gets a `422` whose `errors` hold every message per attribute, as a list.
 
 **Shared props** (every panel page, including Login):
-- `panel`: `{name, path, tokens_url}`. `name` comes from the `Name` option and defaults to `"Admin"`. `tokens_url`
-  is `{p}/tokens` when MCP is enabled, otherwise `null`.
+- `panel`: `{name, path, tokens_url, ai_url}`. `name` comes from the `Name` option and defaults to `"Admin"`. `tokens_url`
+  is `{p}/tokens` when MCP is enabled, otherwise `null`. `ai_url` is `{p}/ai` when an AI provider is installed, otherwise
+  `null`; see `ai.md`.
 - `auth`: `{user: {id, name, email} | null}`
 - `navigation`: `[{key, label, href}]`. It lists only resources whose `ViewAny` allows the user, and is `[]` for
   guests.

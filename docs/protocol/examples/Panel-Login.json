@@ -2,7 +2,8 @@
     "panel": {
         "name": "Admin",
         "path": "/admin",
-        "tokens_url": null
+        "tokens_url": null,
+        "ai_url": null
     },
     "auth": {
         "user": null

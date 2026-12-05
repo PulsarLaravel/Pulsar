@@ -2,7 +2,8 @@
     "panel": {
         "name": "Admin",
         "path": "/admin",
-        "tokens_url": "/admin/tokens"
+        "tokens_url": "/admin/tokens",
+        "ai_url": "/admin/ai"
     },
     "auth": {
         "user": {

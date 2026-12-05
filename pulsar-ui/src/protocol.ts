@@ -133,6 +133,10 @@ export interface PanelInfo {
      * The API tokens page, or null when MCP isn't enabled.
      */
     tokens_url: string | null;
+    /**
+     * The assistant's base URL, or null without an AI provider.
+     */
+    ai_url: string | null;
 }
 export interface Auth {
     user: null | PanelUser;

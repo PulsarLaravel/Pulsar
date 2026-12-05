@@ -18,7 +18,8 @@
             "required": [
                 "name",
                 "path",
-                "tokens_url"
+                "tokens_url",
+                "ai_url"
             ],
             "properties": {
                 "name": {
@@ -34,6 +35,13 @@
                         "null"
                     ],
                     "description": "The API tokens page, or null when MCP isn't enabled."
+                },
+                "ai_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The assistant's base URL, or null without an AI provider."
                 }
             }
         },

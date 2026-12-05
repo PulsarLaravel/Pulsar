@@ -1,11 +1,13 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { type AssistantContext, AssistantPanel } from '@/components/AssistantPanel';
+import { filterParams } from '@/components/FilterBar';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Toaster } from '@/components/ui/sonner';
-import type { SharedProps, TeamContext } from '@/protocol';
+import type { Filter, SharedProps, TeamContext } from '@/protocol';
 
 function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
     if (team.options.length < 2) {
@@ -28,10 +30,29 @@ function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
     );
 }
 
+function assistantContext(props: Record<string, unknown>): AssistantContext {
+    const resource = props.resource as { key?: string } | undefined;
+    const record = props.record as { id?: number } | undefined;
+    const filters = Array.isArray(props.filters)
+        ? filterParams(props.filters as Filter[])
+        : {};
+    const named = Object.fromEntries(Object.entries(filters).map(([name, value]) => [name.replace(/^filter_/, ''), value]));
+
+    return {
+        resource: resource?.key ?? '',
+        record: record?.id ?? null,
+        search: typeof props.search === 'string'
+            ? props.search
+            : '',
+        filters: named,
+    };
+}
+
 export default function PanelLayout({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
     const { panel, auth, navigation, team } = page.props;
     const flashed = page.flash?.toast;
+    const [assisting, setAssisting] = useState(false);
 
     useEffect(() => {
         if (typeof flashed === 'string') {
@@ -69,9 +90,24 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 )}
             </aside>
             <main className="flex-1 p-8">
-                <h1 className="mb-6 text-2xl font-semibold">{title}</h1>
+                <div className="mb-6 flex items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold">{title}</h1>
+                    {panel.ai_url && auth.user && (
+                        <Button type="button" variant="outline" onClick={() => setAssisting((open) => !open)}>
+                            Assistant
+                        </Button>
+                    )}
+                </div>
                 {children}
             </main>
+            {assisting && panel.ai_url && (
+                <AssistantPanel
+                    url={panel.ai_url}
+                    panelPath={panel.path}
+                    context={assistantContext(page.props as unknown as Record<string, unknown>)}
+                    onClose={() => setAssisting(false)}
+                />
+            )}
             <Toaster />
         </div>
     );
