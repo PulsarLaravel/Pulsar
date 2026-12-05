@@ -47,5 +47,5 @@ its name. It needs the resource's `create` policy to show; each row is then chec
   `2026-12-05`.
 
 Every row goes through the same validation, events and activity log as the form, all in one transaction. If any row
-fails, nothing is saved and the list page shows each problem, such as `Row 3: The vin field is required.` (the header
+fails, nothing is saved and the list page shows each problem on its own line, such as `Row 3: The vin field is required.` (the header
 is row 1), up to 20. Otherwise the list page shows `Imported 3 cars.`

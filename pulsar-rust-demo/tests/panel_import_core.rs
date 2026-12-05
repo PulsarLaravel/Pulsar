@@ -69,15 +69,15 @@ async fn import_problems(app: &Application, user: &User, file: Option<Attachment
     assert_eq!(response.status(), 422, "import: {}", response.text());
     let answer: Value = response.json();
 
-    answer["errors"]["import"]
-        .as_array()
-        .map(|problems| {
-            problems
-                .iter()
-                .map(|problem| problem.as_str().unwrap_or_default().to_owned())
-                .collect()
-        })
+    let messages = answer["errors"]["import"].as_array().cloned().unwrap_or_default();
+    assert_eq!(messages.len(), 1, "import errors = {messages:?}, want one message");
+
+    messages[0]
+        .as_str()
         .unwrap_or_default()
+        .split('\n')
+        .map(str::to_owned)
+        .collect()
 }
 
 async fn import_toast(app: &Application, user: &User, file: Attachment) -> String {
@@ -445,5 +445,34 @@ async fn import_logs_activity_for_each_record(app: Application) -> laravel::Resu
         .filter(|row| row.event.as_deref() == Some("created") && row.subject_type.as_deref() == Some("car"))
         .count();
     assert_eq!(created, 2);
+    Ok(())
+}
+
+#[laravel::test(app = app_with_sheets)]
+async fn every_import_problem_reaches_the_browser(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    let response = app
+        .post("/admin/resources/cars/import")
+        .acting_as(&admin)
+        .from("/admin/resources/cars")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .attach("file", sheet(&["id", "mileage"], json!([["1", "lots"], ["2", "many"]])))
+        .await;
+    let page = app
+        .get("/admin/resources/cars")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .await;
+    let payload: Value = serde_json::from_str(&page.text()).expect("a page object");
+
+    assert_eq!(
+        payload["props"]["errors"]["import"],
+        "Row 2: The mileage field must be a whole number.\nRow 3: The mileage field must be a whole number."
+    );
     Ok(())
 }

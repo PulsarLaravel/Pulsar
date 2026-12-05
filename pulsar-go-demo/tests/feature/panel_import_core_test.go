@@ -38,7 +38,11 @@ func importProblems(t *testing.T, response *webtest.Response) []string {
 		t.Fatalf("answer %s: %v", response.Body, err)
 	}
 
-	return answer.Errors["import"]
+	if len(answer.Errors["import"]) != 1 {
+		t.Fatalf("import errors = %q, want one message", answer.Errors["import"])
+	}
+
+	return strings.Split(answer.Errors["import"][0], "\n")
 }
 
 func importToast(t *testing.T, client *laraveltest.Client, user *models.User, file webtest.File) string {
@@ -328,5 +332,20 @@ func TestImportLogsActivityForEachRecord(t *testing.T) {
 	}
 	if created != 2 {
 		t.Fatalf("%d created activities, want 2", created)
+	}
+}
+
+func TestEveryImportProblemReachesTheBrowser(t *testing.T) {
+	recorder := &sheetRecorder{headers: []string{"id", "mileage"}, rows: [][]any{{"1", "lots"}, {"2", "many"}}}
+	client := clientWithSheets(t, recorder)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	withInertia(client.ActingAs(&admin).WithoutRedirects().From("/admin/resources/cars")).Upload("/admin/resources/cars/import", nil, csvUpload())
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+
+	errors, _ := page.Props["errors"].(map[string]any)
+	want := "Row 2: The mileage field must be a whole number.\nRow 3: The mileage field must be a whole number."
+	if errors["import"] != want {
+		t.Fatalf("errors = %#v, want import %q", errors, want)
 	}
 }

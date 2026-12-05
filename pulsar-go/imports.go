@@ -101,7 +101,9 @@ func importedFile(file *web.Upload) (string, []byte, string) {
 }
 
 func importFailure(problems ...string) *web.Response {
-	return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "import", Messages: problems}}})
+	message := strings.Join(problems, "\n")
+
+	return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "import", Messages: []string{message}}}})
 }
 
 func importedMessage(definition ResourceDefinition, count int) string {

@@ -21,9 +21,11 @@ function problemsOf(errors: Record<string, string | string[]>) {
         return [];
     }
 
-    return Array.isArray(problems)
+    const messages = Array.isArray(problems)
         ? problems
         : [problems];
+
+    return messages.flatMap((message) => message.split('\n')).filter((line) => line !== '');
 }
 
 type ImportDialogProps = {

@@ -65,7 +65,7 @@ test('importing posts the chosen file as a form', async () => {
 });
 
 test('import problems show as a list', async () => {
-    const failed = { ...props(), errors: { import: ['Row 2: The vin field is required.', 'Row 4: This action is unauthorized.'] } };
+    const failed = { ...props(), errors: { import: 'Row 2: The vin field is required.\nRow 4: This action is unauthorized.' } };
     renderPage('Panel/ResourceIndex', ResourceIndex, failed);
 
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));

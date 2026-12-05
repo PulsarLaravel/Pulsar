@@ -105,7 +105,8 @@ Messages (Laravel's wording where Laravel has one):
 - When more than 20 problems are found: `…and {n} more.` as the last line.
 - Toast: `Imported 1 car.` or `Imported 3 cars.`, using the resource's singular and plural names, lowercased.
 
-The errors go under the key `import` as a list, so the index page shows them together.
+The errors go under the key `import` as one message with one problem per line, so the index page shows them together.
+(Inertia shares only the first message per key, so a list would reach the page as its first problem.)
 
 ## Routes and contract
 

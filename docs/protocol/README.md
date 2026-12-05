@@ -56,7 +56,8 @@ shared definitions: timestamp, field values, select options and resource metadat
 Error responses:
 - An unknown `{key}`, a missing record, or a policy that denies as not found → 404.
 - Any other policy denial → 403.
-- Validation failures redirect back with Inertia `errors`, which hold every message per attribute, as a list.
+- Validation failures redirect back with Inertia `errors`, which hold the first message per attribute. A JSON request
+  gets a `422` whose `errors` hold every message per attribute, as a list.
 
 **Shared props** (every panel page, including Login):
 - `panel`: `{name, path}`. `name` comes from the `Name` option and defaults to `"Admin"`.
@@ -249,5 +250,5 @@ Both need the spreadsheet integration; without it the routes answer 404.
   attributes; other known columns are ignored and unknown ones are an error. A row with an `id` updates that record
   (scope, `update` policy, only the given columns); a row without one creates a record (`create` policy, `defaults`,
   every field). Rows go through the form's validation in one transaction: any failure saves nothing and redirects back
-  with `errors.import`, a list of messages such as `Row 3: The vin field is required.` (at most 20, then
-  `…and {n} more.`). Success redirects to the index with `toast` `Imported {n} {name}.`
+  with `errors.import`: one message holding one problem per line, such as `Row 3: The vin field is required.` (at most
+  20 lines, then `…and {n} more.`). Success redirects to the index with `toast` `Imported {n} {name}.`

@@ -261,12 +261,9 @@ async fn imported_file(file: Option<UploadedFile>) -> Result<(&'static str, Vec<
 }
 
 fn failure(problems: Vec<String>) -> laravel::Error {
-    let mut invalid = InvalidInput::new();
-    for problem in problems {
-        invalid.add("import", problem);
-    }
-
-    invalid.into()
+    InvalidInput::new()
+        .with("import", problems.join("\n"))
+        .into()
 }
 
 pub(crate) fn capped(mut problems: Vec<String>) -> Vec<String> {
