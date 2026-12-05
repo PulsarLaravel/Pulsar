@@ -60,12 +60,13 @@ async fn index_lists_filters(app: Application) -> laravel::Result<()> {
         .iter()
         .filter_map(|filter| filter["key"].as_str())
         .collect();
-    assert_eq!(keys, ["location_id", "fuel_type", "status", "available"]);
+    assert_eq!(keys, ["location_id", "fuel_type", "status", "available", "feature"]);
     for (key, kind) in [
         ("location_id", "select"),
         ("fuel_type", "select"),
         ("status", "select"),
         ("available", "date_range"),
+        ("feature", "select"),
     ] {
         assert_eq!(filter(&props, key)["kind"], kind);
         assert_eq!(filter(&props, key)["value"], Value::Null);

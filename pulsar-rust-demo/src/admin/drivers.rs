@@ -45,6 +45,7 @@ impl Resource for DriversResource {
                 .filterable(),
             Field::datetime("Updated", Driver::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
+            panel::tags::field::<DriversResource>("Languages", "languages", "languages"),
             panel::activity::field::<super::FleetActivity, Driver>(),
         ]
     }

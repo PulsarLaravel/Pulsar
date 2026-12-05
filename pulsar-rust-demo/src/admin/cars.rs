@@ -67,6 +67,8 @@ impl Resource for CarsResource {
             Field::badge("Status", Car::status)
                 .map([("available", "success"), ("out", "info"), ("maintenance", "warning")])
                 .filterable(),
+            panel::tags::field::<CarsResource>("Features", "features", "features"),
+            Field::markdown("Notes", Car::notes),
             Field::datetime("Updated", Car::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
             panel::activity::field::<super::FleetActivity, Car>(),
@@ -74,7 +76,10 @@ impl Resource for CarsResource {
     }
 
     fn filters() -> Vec<Filter<Car, User>> {
-        vec![Filter::date_range("available", "Available between", available_between)]
+        vec![
+            Filter::date_range("available", "Available between", available_between),
+            panel::tags::filter::<CarsResource>("feature", "Feature", "features"),
+        ]
     }
 
     fn actions() -> Vec<Action<Car, User>> {

@@ -31,6 +31,7 @@ pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<
         .resource::<UsersResource<C>>()
         .activity::<FleetActivity>()
         .permissions::<C>()
+        .markdown()
         .teams(teams)
         .gate(|_user: &User| panel::team_id().is_some())
         .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
@@ -57,6 +58,7 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
         .with_providers(move |providers| {
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
             providers.add(spatie_activitylog::service_provider());
+            providers.add(spatie_tags::service_provider());
             providers.add(panel);
         })
         .with_events(|events, _| {

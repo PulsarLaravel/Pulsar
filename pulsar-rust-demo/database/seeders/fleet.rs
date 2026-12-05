@@ -4,6 +4,7 @@ use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Deserialize;
+use spatie_tags::{Taggable, Tags};
 
 use crate::fleet::{ReservationInput, validate_reservation};
 use crate::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
@@ -21,6 +22,7 @@ struct FleetSeed {
     users: Vec<SeedUser>,
     unavailabilities: Vec<SeedUnavailability>,
     reservations: Vec<SeedReservation>,
+    tags: Vec<SeedTags>,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +59,16 @@ struct SeedCar {
     fuel_type: String,
     seats: i64,
     status: String,
+    #[serde(default)]
+    notes: String,
+}
+
+#[derive(Deserialize)]
+struct SeedTags {
+    taggable_type: String,
+    taggable_id: i64,
+    r#type: String,
+    names: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -107,8 +119,10 @@ struct SeedReservation {
     check_in_odometer: Option<i64>,
 }
 
-const FLEET_TABLES: [&str; 8] = [
+const FLEET_TABLES: [&str; 10] = [
     "activity_log",
+    "taggables",
+    "tags",
     "reservations",
     "unavailabilities",
     "users",
@@ -164,6 +178,7 @@ pub async fn fleet() -> laravel::Result<()> {
             fuel_type: car.fuel_type,
             seats: car.seats,
             status: car.status,
+            notes: car.notes,
         })
         .await?;
     }
@@ -204,6 +219,13 @@ pub async fn fleet() -> laravel::Result<()> {
 
     for reservation in seed.reservations {
         seed_reservation(reservation).await?;
+    }
+    let tags = Tags::new("en")?;
+    for assigned in seed.tags {
+        let names: Vec<&str> = assigned.names.iter().map(String::as_str).collect();
+        Taggable::new(&assigned.taggable_type, assigned.taggable_id)
+            .sync_names_with_type(&tags, &names, Some(&assigned.r#type))
+            .await?;
     }
     super::roles::seed_roles().await?;
 
