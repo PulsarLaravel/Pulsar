@@ -3993,6 +3993,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-laravel-activitylog",
+ "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
  "spatie-laravel-tags",
  "spatie-opening-hours",

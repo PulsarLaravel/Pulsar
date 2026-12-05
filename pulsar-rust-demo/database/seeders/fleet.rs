@@ -4,6 +4,7 @@ use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Deserialize;
+use spatie_medialibrary::{MediaLibrary, ModelRef};
 use spatie_tags::{Taggable, Tags};
 
 use crate::fleet::{ReservationInput, validate_reservation};
@@ -23,7 +24,31 @@ struct FleetSeed {
     unavailabilities: Vec<SeedUnavailability>,
     reservations: Vec<SeedReservation>,
     tags: Vec<SeedTags>,
+    media: Vec<SeedMedia>,
 }
+
+#[derive(Deserialize)]
+struct SeedMedia {
+    model_type: String,
+    model_id: i64,
+    collection: String,
+    file: String,
+}
+
+const FLEET_MEDIA: [(&str, &[u8]); 3] = [
+    (
+        "acme-logo.png",
+        include_bytes!("../../../docs/fleet-media/acme-logo.png"),
+    ),
+    (
+        "car-1-front.jpg",
+        include_bytes!("../../../docs/fleet-media/car-1-front.jpg"),
+    ),
+    (
+        "car-1-registration.pdf",
+        include_bytes!("../../../docs/fleet-media/car-1-registration.pdf"),
+    ),
+];
 
 #[derive(Deserialize)]
 struct SeedCompany {
@@ -119,7 +144,8 @@ struct SeedReservation {
     check_in_odometer: Option<i64>,
 }
 
-const FLEET_TABLES: [&str; 10] = [
+const FLEET_TABLES: [&str; 11] = [
+    "media",
     "activity_log",
     "taggables",
     "tags",
@@ -227,7 +253,27 @@ pub async fn fleet() -> laravel::Result<()> {
             .sync_names_with_type(&tags, &names, Some(&assigned.r#type))
             .await?;
     }
+    for media in seed.media {
+        seed_media(media).await?;
+    }
     super::roles::seed_roles().await?;
+
+    Ok(())
+}
+
+async fn seed_media(media: SeedMedia) -> laravel::Result<()> {
+    let Some((_, content)) = FLEET_MEDIA.iter().find(|(name, _)| *name == media.file) else {
+        return Err(laravel::Error::msg(format!("fleet media {} is missing", media.file)));
+    };
+    let library = laravel::resolve::<MediaLibrary>().await?;
+    library
+        .add_media_from_bytes(
+            &ModelRef::new(media.model_type, media.model_id),
+            media.file,
+            content.to_vec(),
+        )
+        .to_media_collection(&media.collection, None)
+        .await?;
 
     Ok(())
 }

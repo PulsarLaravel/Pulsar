@@ -1,6 +1,6 @@
 use laravel::http::IntoResponse;
 use laravel::model::Model;
-use spatie_medialibrary::{Collection, Config, Conversion, Fit, Media, MediaLibrary, ModelRef};
+use spatie_medialibrary::{Collection, Conversion, Fit, Media, MediaLibrary, ModelRef};
 
 use crate::Resource;
 use crate::field::Field;
@@ -50,10 +50,8 @@ pub fn register<R: Resource>(library: &mut MediaLibrary) {
     }
 }
 
-pub fn private_disk(config: &mut laravel::config::Config) {
-    let mut media = config.section::<Config>().clone();
-    media.disk = "local".into();
-    config.set(media);
+pub fn private_disk(library: &mut MediaLibrary) {
+    library.config.disk = "local".into();
 }
 
 pub fn listen<M>(events: &mut laravel::event::Dispatcher)

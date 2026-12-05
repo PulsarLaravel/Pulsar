@@ -69,6 +69,8 @@ impl Resource for CarsResource {
                 .filterable(),
             panel::tags::field::<CarsResource>("Features", "features", "features"),
             Field::markdown("Notes", Car::notes),
+            panel::media::images("Photos", "photos").accept(["image/jpeg", "image/png"]),
+            panel::media::file("Registration", "registration").accept(["application/pdf"]),
             Field::datetime("Updated", Car::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
             panel::activity::field::<super::FleetActivity, Car>(),

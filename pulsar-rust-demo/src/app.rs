@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use panel::permission::Permissions;
+use spatie_medialibrary::MediaLibrary;
 use spatie_permission::{PermissionConfig, TeamRole};
 
 use crate::admin::{
@@ -9,7 +10,7 @@ use crate::admin::{
     ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::models::{Car, Driver, User};
+use crate::models::{Car, Company, Driver, User};
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -59,12 +60,18 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
             providers.add(spatie_activitylog::service_provider());
             providers.add(spatie_tags::service_provider());
+            providers.add(spatie_medialibrary::service_provider());
             providers.add(panel);
         })
         .with_events(|events, _| {
             observe_fleet(events);
             panel::tags::listen::<Car>(events);
             panel::tags::listen::<Driver>(events);
+            panel::media::listen::<Car>(events);
+            panel::media::listen::<Company>(events);
+        })
+        .with_services(|services| {
+            services.singleton(async |app| Ok(media_library(app.config())));
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
@@ -84,6 +91,15 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
                     .append(example_middleware);
             });
         })
+}
+
+pub fn media_library(config: &laravel::config::Config) -> MediaLibrary {
+    let mut library = MediaLibrary::from_config(config);
+    panel::media::private_disk(&mut library);
+    panel::media::register::<CarsResource>(&mut library);
+    panel::media::register::<CompaniesResource>(&mut library);
+
+    library
 }
 
 pub fn create() -> Application {
