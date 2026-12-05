@@ -19,6 +19,7 @@ pub fn panel() -> panel::PanelServiceProvider<User> {
     panel_with::<FleetPermissions>()
         .spreadsheets(panel::spreadsheet::simple_excel())
         .mcp()
+        .ai_from_env(panel::ai::anthropic::from_env)
 }
 
 pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<User> {

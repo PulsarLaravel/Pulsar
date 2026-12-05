@@ -98,12 +98,16 @@ pub struct PanelServiceProvider<U> {
     tools: Vec<Arc<dyn ErasedTool<U>>>,
     tool_gate: Option<teams::ToolGate<U>>,
     ai: Option<Arc<dyn ai::Provider>>,
+    ai_env: Option<AiFactory>,
+    ai_resolved: std::sync::Mutex<Option<Arc<dyn ai::Provider>>>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
     registrations: Vec<Registration>,
     user: PhantomData<fn() -> U>,
 }
+
+type AiFactory = Arc<dyn Fn(&Env) -> Option<Arc<dyn ai::Provider>> + Send + Sync>;
 
 type Registration = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 
@@ -129,6 +133,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             tools: Vec::new(),
             tool_gate: None,
             ai: None,
+            ai_env: None,
+            ai_resolved: std::sync::Mutex::new(None),
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -230,8 +236,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
-    pub fn ai_provider(mut self, provider: Option<Arc<dyn ai::Provider>>) -> Self {
-        self.ai = provider;
+    pub fn ai_from_env(
+        mut self,
+        factory: impl Fn(&Env) -> Option<Arc<dyn ai::Provider>> + Send + Sync + 'static,
+    ) -> Self {
+        self.ai_env = Some(Arc::new(factory));
         self
     }
 
@@ -362,6 +371,9 @@ pub(crate) fn panel_path() -> String {
 
 impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     fn config(&self, config: &mut Config, env: &Env) {
+        if let (Some(factory), Ok(mut resolved)) = (&self.ai_env, self.ai_resolved.lock()) {
+            *resolved = factory(env);
+        }
         config.discover(env!("CARGO_CRATE_NAME"), env);
         if let Some(path) = &self.path {
             config.section_mut::<PanelConfig>().path = path.clone();
@@ -369,6 +381,12 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     }
 
     fn register(&self, app: &mut Registrar) {
+        let provider = self.ai.clone().or_else(|| {
+            self.ai_resolved
+                .lock()
+                .ok()
+                .and_then(|resolved| resolved.clone())
+        });
         let path = normalize_path(&app.config().section::<PanelConfig>().path);
         let registry = Registry::new(self.resources.clone());
         let name = self.name.clone().unwrap_or_else(|| "Admin".to_owned());
@@ -376,7 +394,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             name: name.clone(),
             path: path.clone(),
             tokens: self.mcp.is_some(),
-            ai: self.ai.is_some(),
+            ai: provider.is_some(),
             describe: self.describe.clone(),
             share: self.share.clone(),
             resources: registry.clone(),
@@ -411,8 +429,8 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
         app.instance(tool::CustomTools(self.tools.clone()));
         app.migrations().add(token_migrations());
-        let ai_routes = self.ai.is_some();
-        if let Some(provider) = &self.ai {
+        let ai_routes = provider.is_some();
+        if let Some(provider) = &provider {
             app.instance(ai::Settings::<U> {
                 provider: provider.clone(),
                 name: name.clone(),

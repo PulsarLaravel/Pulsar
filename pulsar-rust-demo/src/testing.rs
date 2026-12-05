@@ -19,6 +19,7 @@ fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
     builder
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
+            ("ADMIN_AI_PROVIDER", "none"),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             ("BCRYPT_ROUNDS", "4"),
