@@ -231,7 +231,7 @@ where
     ) -> laravel::Result<Builder<PanelActivity>> {
         let mut visible = PanelActivity::id.eq(0_u64) & PanelActivity::id.ne(0_u64);
         for subject in C::subjects() {
-            visible = visible | (subject.visible)(user.clone()).await?;
+            visible |= (subject.visible)(user.clone()).await?;
         }
 
         Ok(query.filter(visible))
