@@ -13,7 +13,9 @@
                 "fields",
                 "rows",
                 "pagination",
-                "search"
+                "search",
+                "filters",
+                "lenses"
             ],
             "properties": {
                 "resource": {
@@ -33,6 +35,18 @@
                 },
                 "search": {
                     "type": "string"
+                },
+                "filters": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "field.schema.json#/$defs/filter"
+                    }
+                },
+                "lenses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "field.schema.json#/$defs/lensLink"
+                    }
                 }
             }
         }

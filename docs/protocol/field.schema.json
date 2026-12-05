@@ -410,6 +410,148 @@
                     ]
                 }
             }
+        },
+        "filter": {
+            "title": "Filter",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "value",
+                        "options"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "label": {
+                            "type": "string"
+                        },
+                        "kind": {
+                            "const": "select"
+                        },
+                        "options": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/option"
+                            }
+                        },
+                        "value": {
+                            "type": [
+                                "string",
+                                "number",
+                                "null"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "value"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "label": {
+                            "type": "string"
+                        },
+                        "kind": {
+                            "const": "boolean"
+                        },
+                        "value": {
+                            "enum": [
+                                true,
+                                null
+                            ]
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "value"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "label": {
+                            "type": "string"
+                        },
+                        "kind": {
+                            "const": "date_range"
+                        },
+                        "value": {
+                            "oneOf": [
+                                {
+                                    "type": "null"
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "from",
+                                        "to"
+                                    ],
+                                    "properties": {
+                                        "from": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        "lensLink": {
+            "title": "LensLink",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "key",
+                "label",
+                "href"
+            ],
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "href": {
+                    "type": "string",
+                    "pattern": "^/"
+                }
+            }
         }
     }
 }

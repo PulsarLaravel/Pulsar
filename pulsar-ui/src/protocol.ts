@@ -6,6 +6,8 @@ export type ResourceIndexProps = SharedProps & {
     rows: ResourceRow[];
     pagination: Pagination;
     search: string;
+    filters: Filter[];
+    lenses: LensLink[];
 };
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
@@ -17,6 +19,33 @@ export type Timestamp = string;
  * via the `definition` "value".
  */
 export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue;
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "filter".
+ */
+export type Filter =
+    | {
+          key: string;
+          label: string;
+          kind: 'select';
+          options: FieldOption[];
+          value: string | number | null;
+      }
+    | {
+          key: string;
+          label: string;
+          kind: 'boolean';
+          value: true | null;
+      }
+    | {
+          key: string;
+          label: string;
+          kind: 'date_range';
+          value: null | {
+              from: string | null;
+              to: string | null;
+          };
+      };
 export type FieldDescriptors = FieldDescriptor[];
 export type ResourceDetailProps = SharedProps & {
     resource: ResourceMeta;
@@ -31,6 +60,12 @@ export type ResourceFormProps = SharedProps & {
     values: FieldValues;
     action: FormAction;
 };
+export type LensProps = ResourceIndexProps & {
+    lens: {
+        key: string;
+        label: string;
+    };
+};
 
 export interface Protocol {
     login?: LoginProps;
@@ -38,6 +73,7 @@ export interface Protocol {
     'resource-index'?: ResourceIndexProps;
     'resource-detail'?: ResourceDetailProps;
     'resource-form'?: ResourceFormProps;
+    lens?: LensProps;
 }
 export interface SharedProps {
     panel: PanelInfo;
@@ -194,6 +230,15 @@ export interface RelationIndex {
     pagination: Pagination;
     search: string;
     create_href: null | string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "lensLink".
+ */
+export interface LensLink {
+    key: string;
+    label: string;
+    href: string;
 }
 export interface ResourceRecord {
     id: number;

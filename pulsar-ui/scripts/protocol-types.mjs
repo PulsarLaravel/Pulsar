@@ -6,7 +6,7 @@ import { compile } from 'json-schema-to-typescript';
 const protocol = resolve(import.meta.dirname, '../../docs/protocol');
 const output = resolve(import.meta.dirname, '../src/protocol.ts');
 const base = 'https://panel.local/protocol/v0/';
-const pages = ['login', 'dashboard', 'resource-index', 'resource-detail', 'resource-form'];
+const pages = ['login', 'dashboard', 'resource-index', 'resource-detail', 'resource-form', 'lens'];
 
 const localSchemas = {
     order: 1,

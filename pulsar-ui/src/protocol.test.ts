@@ -14,6 +14,7 @@ const schemaForComponent: Record<string, string> = {
     'Panel-ResourceIndex': 'resource-index',
     'Panel-ResourceDetail': 'resource-detail',
     'Panel-ResourceForm': 'resource-form',
+    'Panel-Lens': 'lens',
 };
 
 function readJson(path: string) {
@@ -159,5 +160,64 @@ describe('protocol', () => {
 
     test('generated types are current', async () => {
         expect(await generate()).toEqual(readFileSync(resolve(__dirname, 'protocol.ts'), 'utf8'));
+    });
+});
+
+describe('filters and lenses', () => {
+    test('the index example lists its filters and lenses', () => {
+        const index = example('Panel-ResourceIndex');
+
+        expect(index.filters.map((filter: { key: string }) => filter.key)).toEqual(['status', 'location_id', 'fuel_type', 'available']);
+        expect(index.lenses).toEqual([
+            { key: 'high-mileage', label: 'High mileage', href: '/admin/resources/cars/lenses/high-mileage' },
+        ]);
+    });
+
+    test('an index without filters is rejected', () => {
+        const index = example('Panel-ResourceIndex');
+        delete index.filters;
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('a select filter needs options', () => {
+        const index = example('Panel-ResourceIndex');
+        index.filters = [{ key: 'status', label: 'Status', kind: 'select', value: null }];
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('a boolean filter is true or null', () => {
+        const index = example('Panel-ResourceIndex');
+        index.filters = [{ key: 'away', label: 'Away', kind: 'boolean', value: 'yes' }];
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('a date range value has from and to', () => {
+        const index = example('Panel-ResourceIndex');
+        index.filters = [
+            { key: 'available', label: 'Available between', kind: 'date_range', value: { from: '2026-12-07', to: null } },
+        ];
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index), ajv.errorsText()).toBe(true);
+    });
+
+    test('a date range value must be a date', () => {
+        const index = example('Panel-ResourceIndex');
+        index.filters = [
+            { key: 'available', label: 'Available between', kind: 'date_range', value: { from: '12/07/2026', to: null } },
+        ];
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('the lens example names its lens', () => {
+        expect(example('Panel-Lens').lens).toEqual({ key: 'high-mileage', label: 'High mileage' });
     });
 });

@@ -1,0 +1,35 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/lens.schema.json",
+    "title": "LensProps",
+    "allOf": [
+        {
+            "$ref": "resource-index.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "lens"
+            ],
+            "properties": {
+                "lens": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "key",
+                        "label"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                        },
+                        "label": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

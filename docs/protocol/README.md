@@ -11,6 +11,7 @@ seed data.
 | `Panel/ResourceIndex` | `resource-index.schema.json` | `examples/Panel-ResourceIndex.json` |
 | `Panel/ResourceDetail` | `resource-detail.schema.json` | `examples/Panel-ResourceDetail.json` |
 | `Panel/ResourceForm` | `resource-form.schema.json` | `examples/Panel-ResourceForm.json` |
+| `Panel/Lens` | `lens.schema.json` | `examples/Panel-Lens.json` |
 
 `shared.schema.json` holds the props every page receives. `field.schema.json` holds the field descriptor plus the
 shared definitions: timestamp, field values, select options and resource metadata.
@@ -38,7 +39,8 @@ shared definitions: timestamp, field values, select options and resource metadat
 | POST | `{p}/login` | | Redirect to the intended URL (only if it is under `{p}`), otherwise `{p}` |
 | POST | `{p}/logout` | `panel.logout` | Redirect to `{p}/login` |
 | GET | `{p}` | `panel.home` | `Panel/Dashboard` |
-| GET | `{p}/resources/{key}` | `panel.index` | `Panel/ResourceIndex`; `?search=&page=` |
+| GET | `{p}/resources/{key}` | `panel.index` | `Panel/ResourceIndex`; `?search=&page=` and filter params |
+| GET | `{p}/resources/{key}/lenses/{lens}` | `panel.lens` | `Panel/Lens`; same params as the index |
 | GET | `{p}/resources/{key}/new` | `panel.create` | `Panel/ResourceForm`, mode `create` |
 | POST | `{p}/resources/{key}` | `panel.store` | Redirect to the detail page, flash `toast` |
 | GET | `{p}/resources/{key}/{id}` | `panel.show` | `Panel/ResourceDetail` |
@@ -131,3 +133,19 @@ lower case.
 | login throttle | `email`: `Too many login attempts. Please try again in {seconds} seconds.` |
 
 **Login throttle.** 5 failed attempts per minute, keyed by lower-cased email plus IP. A success clears the count.
+
+**Filters** (index and lens pages). `filters` lists every filter the resource declares, in order, as
+`{key, label, kind, options?, value}`. `kind` is `select`, `boolean` or `date_range`, and only `select` has
+`options`. The query params are:
+
+- `filter_<key>=<value>` for a select
+- `filter_<key>=1` for a boolean
+- `filter_<key>_from=YYYY-MM-DD` and `filter_<key>_to=YYYY-MM-DD` for a date range
+
+`value` reports what was applied: the select value, `true`, `{from, to}` with either side `null`, or `null` when the
+filter is inactive. A value outside a select's options, a boolean other than `1`, a date that isn't `YYYY-MM-DD` and
+an unknown `filter_*` key are all ignored. A date range on a timestamp column includes the whole `to` day.
+
+**Lenses.** `lenses` lists `{key, label, href}` links to the resource's lenses. A lens page carries the index
+payload plus `lens: {key, label}`. An unknown lens is a 404, and a lens needs the same `ViewAny` as the index.
+

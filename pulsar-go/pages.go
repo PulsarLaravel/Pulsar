@@ -206,6 +206,8 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		"rows":       rows,
 		"pagination": map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":     search,
+		"filters":    []any{},
+		"lenses":     []any{},
 	}, nil
 }
 

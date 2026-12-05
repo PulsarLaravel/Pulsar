@@ -1,0 +1,263 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin"
+    },
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Ada Admin",
+            "email": "admin@fleet.test"
+        }
+    },
+    "navigation": [
+        {
+            "key": "cars",
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        }
+    ],
+    "errors": {},
+    "resource": {
+        "key": "cars",
+        "label": "Cars",
+        "singular_label": "Car",
+        "can_create": true
+    },
+    "fields": [
+        {
+            "attribute": "year",
+            "label": "Year",
+            "component": "number",
+            "required": true,
+            "min": 1990,
+            "max": 2100,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "make",
+            "label": "Make",
+            "component": "text",
+            "required": true,
+            "max": 60,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "model",
+            "label": "Model",
+            "component": "text",
+            "required": true,
+            "max": 60,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "license_plate",
+            "label": "License plate",
+            "component": "text",
+            "required": true,
+            "max": 12,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "location_id",
+            "label": "Location",
+            "component": "belongs_to",
+            "required": true,
+            "resource": "locations",
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "mileage",
+            "label": "Mileage",
+            "component": "number",
+            "required": true,
+            "min": 0,
+            "suffix": "mi",
+            "grouped": true,
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "fuel_type",
+            "label": "Fuel type",
+            "component": "select",
+            "required": true,
+            "options": [
+                {
+                    "value": "gas",
+                    "label": "Gas"
+                },
+                {
+                    "value": "diesel",
+                    "label": "Diesel"
+                },
+                {
+                    "value": "hybrid",
+                    "label": "Hybrid"
+                },
+                {
+                    "value": "ev",
+                    "label": "EV"
+                }
+            ],
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": true
+            }
+        },
+        {
+            "attribute": "status",
+            "label": "Status",
+            "component": "badge",
+            "required": false,
+            "map": {
+                "available": "success",
+                "out": "info",
+                "maintenance": "warning"
+            },
+            "visibility": {
+                "index": true,
+                "detail": true,
+                "form": false
+            }
+        }
+    ],
+    "rows": [
+        {
+            "id": 1,
+            "values": {
+                "year": 2026,
+                "make": "Mercedes-Benz",
+                "model": "S-Class",
+                "license_plate": "FLT-0001",
+                "location_id": {
+                    "id": 1,
+                    "title": "Acme O'Hare Garage",
+                    "href": "/admin/resources/locations/1"
+                },
+                "mileage": 8250,
+                "fuel_type": "gas",
+                "status": "available"
+            },
+            "can": {
+                "view": true,
+                "update": true,
+                "delete": false
+            }
+        }
+    ],
+    "pagination": {
+        "page": 1,
+        "per_page": 25,
+        "total": 1,
+        "last_page": 1
+    },
+    "search": "FLT-0001",
+    "filters": [
+        {
+            "key": "status",
+            "label": "Status",
+            "kind": "select",
+            "options": [
+                {
+                    "value": "available",
+                    "label": "Available"
+                },
+                {
+                    "value": "out",
+                    "label": "Out"
+                },
+                {
+                    "value": "maintenance",
+                    "label": "Maintenance"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "location_id",
+            "label": "Location",
+            "kind": "select",
+            "options": [
+                {
+                    "value": 1,
+                    "label": "Acme O'Hare Garage"
+                },
+                {
+                    "value": 2,
+                    "label": "Acme Loop Garage"
+                },
+                {
+                    "value": 3,
+                    "label": "Acme JFK Garage"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "fuel_type",
+            "label": "Fuel type",
+            "kind": "select",
+            "options": [
+                {
+                    "value": "gas",
+                    "label": "Gas"
+                },
+                {
+                    "value": "diesel",
+                    "label": "Diesel"
+                },
+                {
+                    "value": "hybrid",
+                    "label": "Hybrid"
+                },
+                {
+                    "value": "ev",
+                    "label": "EV"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "available",
+            "label": "Available between",
+            "kind": "date_range",
+            "value": null
+        }
+    ],
+    "lenses": [
+        {
+            "key": "high-mileage",
+            "label": "High mileage",
+            "href": "/admin/resources/cars/lenses/high-mileage"
+        }
+    ],
+    "lens": {
+        "key": "high-mileage",
+        "label": "High mileage"
+    }
+}

@@ -297,6 +297,8 @@ async fn index_page<R: Resource>(
             "last_page": total.div_ceil(PAGE_SIZE).max(1),
         },
         "search": search,
+        "filters": [],
+        "lenses": [],
     }))
 }
 

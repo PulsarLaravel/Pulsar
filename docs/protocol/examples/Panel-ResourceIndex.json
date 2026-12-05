@@ -176,5 +176,84 @@
         "total": 1,
         "last_page": 1
     },
-    "search": "FLT-0001"
+    "search": "FLT-0001",
+    "filters": [
+        {
+            "key": "status",
+            "label": "Status",
+            "kind": "select",
+            "options": [
+                {
+                    "value": "available",
+                    "label": "Available"
+                },
+                {
+                    "value": "out",
+                    "label": "Out"
+                },
+                {
+                    "value": "maintenance",
+                    "label": "Maintenance"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "location_id",
+            "label": "Location",
+            "kind": "select",
+            "options": [
+                {
+                    "value": 1,
+                    "label": "Acme O'Hare Garage"
+                },
+                {
+                    "value": 2,
+                    "label": "Acme Loop Garage"
+                },
+                {
+                    "value": 3,
+                    "label": "Acme JFK Garage"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "fuel_type",
+            "label": "Fuel type",
+            "kind": "select",
+            "options": [
+                {
+                    "value": "gas",
+                    "label": "Gas"
+                },
+                {
+                    "value": "diesel",
+                    "label": "Diesel"
+                },
+                {
+                    "value": "hybrid",
+                    "label": "Hybrid"
+                },
+                {
+                    "value": "ev",
+                    "label": "EV"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "available",
+            "label": "Available between",
+            "kind": "date_range",
+            "value": null
+        }
+    ],
+    "lenses": [
+        {
+            "key": "high-mileage",
+            "label": "High mileage",
+            "href": "/admin/resources/cars/lenses/high-mileage"
+        }
+    ]
 }
