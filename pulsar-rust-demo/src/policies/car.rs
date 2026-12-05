@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 
-use crate::models::{Car, Location, Reservation, User};
+use super::manages_location;
+use crate::models::{Car, Reservation, User};
 
 pub struct CarPolicy;
 
@@ -48,12 +49,7 @@ impl CarPolicy {
     }
 
     pub async fn manages(user: &User, car: &Car) -> laravel::Result<bool> {
-        if !user.is_admin {
-            return Ok(false);
-        }
-        let location = Location::find_or_fail(car.location_id).await?;
-
-        Ok(user.company_id == Some(location.company_id))
+        manages_location(user, car.location_id).await
     }
 
     async fn access(user: &User, car: &Car) -> laravel::Result<Access> {

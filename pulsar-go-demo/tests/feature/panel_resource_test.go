@@ -71,7 +71,7 @@ func TestGenericUpdateWritesDeclaredFields(t *testing.T) {
 	}
 }
 
-func TestNavigationListsCarsForAdmin(t *testing.T) {
+func TestNavigationListsResourcesForAdmin(t *testing.T) {
 	client := tests.New(t)
 	superAdmin := client.Create(factories.Admin)
 
@@ -81,7 +81,10 @@ func TestNavigationListsCarsForAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []any{map[string]any{"key": "cars", "label": "Cars", "href": "/admin/resources/cars"}}
+	want := []any{
+		map[string]any{"key": "cars", "label": "Cars", "href": "/admin/resources/cars"},
+		map[string]any{"key": "drivers", "label": "Drivers", "href": "/admin/resources/drivers"},
+	}
 	if !reflect.DeepEqual(page.Props["navigation"], want) {
 		t.Fatalf("navigation = %#v, want %#v", page.Props["navigation"], want)
 	}
@@ -121,7 +124,7 @@ func TestExplicitUserNoSession(t *testing.T) {
 }
 
 func TestDemoResourcesDeclareRealColumns(t *testing.T) {
-	for _, resource := range []interface{ Validate() error }{admin.Cars} {
+	for _, resource := range []interface{ Validate() error }{admin.Cars, admin.Drivers} {
 		if err := resource.Validate(); err != nil {
 			t.Fatal(err)
 		}

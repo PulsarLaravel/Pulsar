@@ -2,7 +2,7 @@ use laravel::testing::prelude::*;
 use panel::Resource;
 use serde_json::Value;
 
-use app::admin::CarsResource;
+use app::admin::{CarsResource, DriversResource};
 use app::models::{Car, User};
 use app::seeders;
 
@@ -213,14 +213,17 @@ async fn index_and_detail_match_schemas(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn navigation_lists_cars_for_admins(app: Application) -> laravel::Result<()> {
+async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let props = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
 
     assert_eq!(
         props["navigation"],
-        serde_json::json!([{ "key": CarsResource::KEY, "label": "Cars", "href": "/admin/resources/cars" }])
+        serde_json::json!([
+            { "key": CarsResource::KEY, "label": "Cars", "href": "/admin/resources/cars" },
+            { "key": DriversResource::KEY, "label": "Drivers", "href": "/admin/resources/drivers" },
+        ])
     );
     Ok(())
 }

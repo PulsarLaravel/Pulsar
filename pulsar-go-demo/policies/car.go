@@ -23,19 +23,19 @@ func CreateCar() auth.Ability[models.User] {
 
 func ViewCar(car *models.Car) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		return manageCar(ctx, user, car)
+		return manageLocation(ctx, user, car.LocationID)
 	}
 }
 
 func UpdateCar(car *models.Car) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		return manageCar(ctx, user, car)
+		return manageLocation(ctx, user, car.LocationID)
 	}
 }
 
 func DeleteCar(car *models.Car) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		if err := manageCar(ctx, user, car); err != nil {
+		if err := manageLocation(ctx, user, car.LocationID); err != nil {
 			return err
 		}
 
@@ -51,7 +51,9 @@ func DeleteCar(car *models.Car) auth.Ability[models.User] {
 	}
 }
 
-func manageCar(ctx context.Context, user *models.User, car *models.Car) error {
+// manageLocation allows admins of the company that owns the location, and super admins.
+// Anyone else gets a not-found, so records of other companies stay invisible.
+func manageLocation(ctx context.Context, user *models.User, locationID int64) error {
 	if !user.IsAdmin {
 		return auth.DenyAsNotFound()
 	}
@@ -59,7 +61,7 @@ func manageCar(ctx context.Context, user *models.User, car *models.Car) error {
 		return nil
 	}
 
-	location, err := model.Find[models.Location](ctx, car.LocationID)
+	location, err := model.Find[models.Location](ctx, locationID)
 	if err != nil {
 		return err
 	}

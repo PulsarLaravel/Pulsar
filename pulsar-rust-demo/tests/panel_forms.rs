@@ -145,7 +145,7 @@ async fn edit_refuses_a_wrong_type(app: Application) -> laravel::Result<()> {
         .acting_as(&admin)
         .json(json!({ "mileage": "lots" }))
         .await
-        .assert_invalid(&["mileage"]);
+        .assert_invalid_messages(&[("mileage", "The mileage field must be a whole number.")]);
     assert_eq!(Car::find_or_fail(ACME_CAR).await?.mileage, 8250);
     Ok(())
 }
