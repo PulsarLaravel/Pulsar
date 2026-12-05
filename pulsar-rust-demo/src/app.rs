@@ -9,7 +9,7 @@ use crate::admin::{
     ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::models::User;
+use crate::models::{Car, Driver, User};
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -63,6 +63,8 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
         })
         .with_events(|events, _| {
             observe_fleet(events);
+            panel::tags::listen::<Car>(events);
+            panel::tags::listen::<Driver>(events);
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

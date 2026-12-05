@@ -186,3 +186,75 @@ async fn notes_never_render_a_script(app: Application) -> laravel::Result<()> {
     assert!(!notes.contains("<script") && !notes.contains("javascript:"), "{notes}");
     Ok(())
 }
+
+fn new_car(vin: &str, plate: &str) -> Value {
+    json!({
+        "year": 2024,
+        "make": "Volvo",
+        "model": "XC90",
+        "vin": vin,
+        "license_plate": plate,
+        "location_id": 1,
+        "color": "#1e3a8a",
+        "mileage": 120,
+        "fuel_type": "hybrid",
+        "seats": 7,
+        "features": ["Cooler"],
+    })
+}
+
+#[laravel::test]
+async fn creating_a_car_saves_its_features(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    app.post("/admin/resources/cars")
+        .acting_as(&admin)
+        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .await
+        .assert_redirect_to("/admin/resources/cars/13");
+
+    assert_eq!(
+        values_at(&app, &admin, "/admin/resources/cars/13").await["features"],
+        json!(["Cooler"])
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_car_drops_its_features(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    app.post("/admin/resources/cars")
+        .acting_as(&admin)
+        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .await
+        .assert_redirect_to("/admin/resources/cars/13");
+
+    app.delete("/admin/resources/cars/13")
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/resources/cars");
+
+    let left = spatie_tags::Taggable::new("car", 13).tags().get().await?;
+    assert!(left.is_empty(), "deleted car 13 still has {} tags", left.len());
+    Ok(())
+}
+
+#[laravel::test]
+async fn too_many_tags_save_nothing(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let names: Vec<String> = (0..21).map(|number| format!("feature {number}")).collect();
+
+    app.put("/admin/resources/cars/1")
+        .acting_as(&admin)
+        .json(json!({ "mileage": 9001, "features": names }))
+        .await
+        .assert_status(422);
+
+    let values = values_at(&app, &admin, "/admin/resources/cars/1").await;
+    assert_eq!(values["features"], json!(["Wi-Fi", "Privacy glass"]));
+    assert_ne!(values["mileage"], 9001);
+    Ok(())
+}

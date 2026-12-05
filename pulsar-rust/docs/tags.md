@@ -22,6 +22,15 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 }
 ```
 
+Deleting a record leaves its tag assignments behind unless you listen for it. Register each tagged model in your
+events:
+
+```rust
+.with_events(|events, _| {
+    panel::tags::listen::<Car>(events);
+})
+```
+
 ## A Tags field
 
 ```rust

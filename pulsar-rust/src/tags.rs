@@ -76,6 +76,22 @@ pub fn filter<R: Resource>(
     )
 }
 
+pub fn listen<M>(events: &mut laravel::event::Dispatcher)
+where
+    M: Model<Key = u64> + Clone + Send + Sync + 'static,
+{
+    events.listen(
+        |event: laravel::event::Event<laravel::model::Deleted<M>>| async move {
+            let id = i64::try_from(*M::META.key.get(&event.model)).map_err(|_| {
+                laravel::Error::msg("panel: a tagged record's id doesn't fit an i64")
+            })?;
+            Taggable::new(M::META.morph, id).detach_all().await?;
+
+            Ok(())
+        },
+    );
+}
+
 async fn vocabulary(tag_type: &str) -> laravel::Result<Vec<Tag>> {
     Tags::<Tag>::with_type(Some(tag_type)).get().await
 }
