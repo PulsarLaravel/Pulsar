@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -13,3 +13,5 @@ writeFileSync(
     join(root, 'pulsar-go-demo/database/seeders/fleet_seed_data.go'),
     `package seeders\n\nconst fleetSeedJSON = \`${seed}\`\n`,
 )
+
+cpSync(join(root, 'docs/fleet-media'), join(root, 'pulsar-go-demo/database/seeders/media'), { recursive: true })

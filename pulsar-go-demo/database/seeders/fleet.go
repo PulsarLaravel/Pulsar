@@ -1,11 +1,15 @@
 package seeders
 
 import (
+	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	activitylog "github.com/spatie/laravel-activitylog-go"
+	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatietags "github.com/spatie/laravel-tags-go"
 
 	"go.laravel.com/db"
@@ -15,6 +19,9 @@ import (
 	"app/fleet"
 	"app/models"
 )
+
+//go:embed media
+var fleetMedia embed.FS
 
 type fleetSeed struct {
 	SeedNow          time.Time               `json:"seed_now"`
@@ -27,6 +34,14 @@ type fleetSeed struct {
 	Unavailabilities []models.Unavailability `json:"unavailabilities"`
 	Reservations     []models.Reservation    `json:"reservations"`
 	Tags             []seedTags              `json:"tags"`
+	Media            []seedMedia             `json:"media"`
+}
+
+type seedMedia struct {
+	ModelType  string `json:"model_type"`
+	ModelID    int64  `json:"model_id"`
+	Collection string `json:"collection"`
+	File       string `json:"file"`
 }
 
 type seedTags struct {
@@ -42,7 +57,7 @@ func loadFleetSeed() (fleetSeed, error) {
 	return seed, err
 }
 
-var fleetTables = []string{"activity_log", "taggables", "tags", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
+var fleetTables = []string{"media", "activity_log", "taggables", "tags", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
 
 func seedFleet(ctx context.Context) error {
 	ctx = activitylog.WithoutLogging(ctx)
@@ -98,8 +113,24 @@ func seedFleet(ctx context.Context) error {
 			return err
 		}
 	}
+	for _, attached := range seed.Media {
+		if err := seedMediaFile(ctx, attached); err != nil {
+			return err
+		}
+	}
 
 	return seedRoles(ctx)
+}
+
+func seedMediaFile(ctx context.Context, attached seedMedia) error {
+	content, err := fleetMedia.ReadFile("media/" + attached.File)
+	if err != nil {
+		return err
+	}
+	owner := medialibrary.Owner{Type: attached.ModelType, ID: strconv.FormatInt(attached.ModelID, 10)}
+	_, err = medialibrary.From(ctx).AddMediaFromStream(owner, attached.File, bytes.NewReader(content)).ToMediaCollection(ctx, attached.Collection)
+
+	return err
 }
 
 func clearFleet(ctx context.Context) error {

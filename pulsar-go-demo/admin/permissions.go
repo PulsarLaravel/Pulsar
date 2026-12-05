@@ -7,6 +7,7 @@ import (
 	laravel "go.laravel.com"
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/media"
 	"panel.local/panel/permission"
 
 	"app/models"
@@ -39,6 +40,13 @@ func ActivityListeners() []laravel.Listener {
 		activity.Observe(Unavailabilities),
 		activity.Observe(Users),
 	)
+}
+
+func MediaListeners() []laravel.Listener {
+	return []laravel.Listener{
+		media.Observe[models.Car](),
+		media.Observe[models.Company](),
+	}
 }
 
 func PermissionResources() []panel.ResourceDefinition {

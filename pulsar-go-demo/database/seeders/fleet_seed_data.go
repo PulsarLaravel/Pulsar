@@ -88,6 +88,11 @@ const fleetSeedJSON = `{
     {"taggable_type": "car", "taggable_id": 6, "type": "features", "names": ["Wi-Fi", "Massage seats"]},
     {"taggable_type": "driver", "taggable_id": 1, "type": "languages", "names": ["English", "Spanish"]},
     {"taggable_type": "driver", "taggable_id": 2, "type": "languages", "names": ["English", "French"]}
+  ],
+  "media": [
+    {"model_type": "company", "model_id": 1, "collection": "logo", "file": "acme-logo.png"},
+    {"model_type": "car", "model_id": 1, "collection": "photos", "file": "car-1-front.jpg"},
+    {"model_type": "car", "model_id": 1, "collection": "registration", "file": "car-1-registration.pdf"}
   ]
 }
 `

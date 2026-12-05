@@ -35,8 +35,12 @@ require (
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/cors v1.11.1 // indirect
+	github.com/spatie/image-go v0.1.1 // indirect
+	github.com/spatie/image-optimizer-go v0.1.0 // indirect
 	github.com/spatie/laravel-markdown-go v0.1.3 // indirect
+	github.com/spatie/laravel-medialibrary-go v0.1.1 // indirect
 	github.com/spatie/laravel-translatable-go v0.1.1 // indirect
+	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect

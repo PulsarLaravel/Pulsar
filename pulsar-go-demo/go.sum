@@ -75,10 +75,16 @@ github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0t
 github.com/rogpeppe/go-internal v1.14.1/go.mod h1:MaRKkUm5W0goXpeCfT7UZI6fk/L7L7so1lCWt35ZSgc=
 github.com/rs/cors v1.11.1 h1:eU3gRzXLRK57F5rKMGMZURNdIG4EoAmX8k94r9wXWHA=
 github.com/rs/cors v1.11.1/go.mod h1:XyqrcTp5zjWr1wsJ8PIRZssZ8b/WMcMf71DJnit4EMU=
+github.com/spatie/image-go v0.1.1 h1:52C8x6JWXU3HhqRX7sflOBzkfmK+yLhThiqVRZ6GACQ=
+github.com/spatie/image-go v0.1.1/go.mod h1:CCNBU/SHoQsVkxe1Oizn8Qw76x9Lhaw1TZT+gfXARVM=
+github.com/spatie/image-optimizer-go v0.1.0 h1:gVCTQCrAG8BX3QvdNslb3jHkaxJjkwl/MMOEcFTCKY0=
+github.com/spatie/image-optimizer-go v0.1.0/go.mod h1:mTma5R7b+RlibS+SZ2PjjAFkTXhAJdc0EnDRJ1cy9ss=
 github.com/spatie/laravel-activitylog-go v0.1.2 h1:5IjJsKcMj/KNCf4fYv3j81WbpvHppTzh76boS8eoMq8=
 github.com/spatie/laravel-activitylog-go v0.1.2/go.mod h1:KALhKp9CH7QzoUKJ95nnV34sKJ8HqJIKHnUHvsi1RN0=
 github.com/spatie/laravel-markdown-go v0.1.3 h1:4sUqsrCsyoVamLXh4Avss7Fb3YYmsMftrwWtC/poEEw=
 github.com/spatie/laravel-markdown-go v0.1.3/go.mod h1:9SsTrq/2Mo3xWR0zcJ6Ri5oYMyxWuwT18ltADo8xtbY=
+github.com/spatie/laravel-medialibrary-go v0.1.1 h1:0O1RiHEGLVR6Zcvlo+NP2cTtzBF/hSBRAXfHk6oy9qA=
+github.com/spatie/laravel-medialibrary-go v0.1.1/go.mod h1:dNKiiaZPRzW+PDtxa6TRzCMPq7Gf8uBKPmDiG14JsT0=
 github.com/spatie/laravel-permission-go v0.1.3 h1:aPT34xlJjfpJLCnuq1vqoDXdogudTW3mUaSl0/eonVI=
 github.com/spatie/laravel-permission-go v0.1.3/go.mod h1:kIVRTz0Yg7uXvyisK4Vrz0QitrOwSWw7LY1CMPkg6Ts=
 github.com/spatie/laravel-tags-go v0.1.2 h1:xjVGTEY3zCP1io724GkOTaTILmJZ7mOXaY/ZYrsjvOY=
@@ -89,6 +95,8 @@ github.com/spatie/opening-hours-go v0.1.0 h1:8MGshzkzIBaGIug4DqdqB8YW1Rz3nZ0uZin
 github.com/spatie/opening-hours-go v0.1.0/go.mod h1:5ejYUX8fMx/dDDxW+srpAenPHcsHLVmSnEbVzJRuLjM=
 github.com/spatie/period-go v0.1.0 h1:oui2yZHYT93B62s4EdYuSnEi/yN66jlisAlKhDAWl2M=
 github.com/spatie/period-go v0.1.0/go.mod h1:sXvwFyD+TaLlhfW4CyWa2toVy8k+Bxh7liWfj8n9vSg=
+github.com/spatie/temporary-directory-go v0.1.0 h1:lR5EPDXqbyyhtJHcwqiN6cm0t6xwgeoZ64XQU22uiKI=
+github.com/spatie/temporary-directory-go v0.1.0/go.mod h1:bnHAQ/yO6CWYnEOShMFQC5TmjWmg4Oxiq8pVBqLOZjk=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/yuin/goldmark v1.8.7 h1:XT/tNqCIbabh0ln675w4x3dv04kQBKi8NwYqi9IJaxI=

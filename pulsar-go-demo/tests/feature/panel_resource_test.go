@@ -53,7 +53,7 @@ func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 	if _, listed := values["unavailabilities"]; listed {
 		t.Fatal("Read returned the unavailabilities relation; it reads only the car's own columns")
 	}
-	if columns := len(admin.Cars.Fields) - 3; len(values) != columns {
+	if columns := len(admin.Cars.Fields) - 5; len(values) != columns {
 		t.Fatalf("Read returned %d attributes, want the %d declared column fields", len(values), columns)
 	}
 }

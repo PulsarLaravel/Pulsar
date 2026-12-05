@@ -7,6 +7,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/media"
 
 	"app/models"
 	"app/policies"
@@ -21,6 +22,7 @@ var Companies = panel.Resource[models.Company, models.User]{
 		panel.Text("Primary contact", "primary_contact").Max(120),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.Text("Website", "website").Max(200).HideFromIndex(),
+		media.Image[models.Company]("Logo", "logo").Accept("image/png", "image/jpeg").MaxSize(2 * 1024 * 1024),
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Locations", "locations", "locations", "company_id"),
 		activity.Field(),

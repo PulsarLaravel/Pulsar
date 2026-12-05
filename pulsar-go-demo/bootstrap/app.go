@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	activitylog "github.com/spatie/laravel-activitylog-go"
+	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-permission-go"
 	spatietags "github.com/spatie/laravel-tags-go"
 	laravel "go.laravel.com"
@@ -16,6 +17,7 @@ import (
 	"panel.local/panel"
 	"panel.local/panel/activity"
 	"panel.local/panel/markdown"
+	"panel.local/panel/media"
 	"panel.local/panel/permission"
 
 	"app/admin"
@@ -59,7 +61,7 @@ func Options() laravel.Options {
 
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
-		Listeners: slices.Concat(listeners.All, admin.ActivityListeners()),
+		Listeners: slices.Concat(listeners.All, admin.ActivityListeners(), admin.MediaListeners()),
 		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
@@ -78,6 +80,7 @@ func Packages(change ...func(*panel.Options)) []laravel.Package {
 		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
 		activitylog.New(activity.Spatie[models.User]()),
 		spatietags.New(),
+		medialibrary.New(media.Configure("company", "car")),
 		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}
 }

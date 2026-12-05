@@ -12,6 +12,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/media"
 	"panel.local/panel/tags"
 
 	"app/models"
@@ -39,6 +40,8 @@ var Cars = panel.Resource[models.Car, models.User]{
 		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}).Filterable(),
 		tags.Field[models.Car]("Features", "features", "features"),
 		panel.Markdown("Notes", "notes"),
+		media.Images[models.Car]("Photos", "photos").Accept("image/jpeg", "image/png"),
+		media.File[models.Car]("Registration", "registration").Accept("application/pdf"),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 		activity.Field(),

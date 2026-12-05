@@ -36,7 +36,7 @@ type mediaStore struct {
 }
 
 func newMediaStore() *mediaStore {
-	return &mediaStore{owners: map[int64][]storedMedia{}}
+	return &mediaStore{next: 1000, owners: map[int64][]storedMedia{}}
 }
 
 func (store *mediaStore) hooks(field string) panel.MediaHooks[models.Company] {
@@ -60,7 +60,7 @@ func (store *mediaStore) hooks(field string) panel.MediaHooks[models.Company] {
 
 			return items, nil
 		},
-		Sync: func(ctx context.Context, company models.Company, kept []int64, added []panel.StagedUpload) error {
+		Sync: func(ctx context.Context, company models.Company, slots []panel.MediaSlot) error {
 			store.mu.Lock()
 			defer store.mu.Unlock()
 			current := store.owners[company.ID]
@@ -70,14 +70,16 @@ func (store *mediaStore) hooks(field string) panel.MediaHooks[models.Company] {
 					next = append(next, media)
 				}
 			}
-			for _, id := range kept {
-				for _, media := range current {
-					if media.id == id {
-						next = append(next, media)
+			for _, slot := range slots {
+				if slot.Upload == nil {
+					for _, media := range current {
+						if media.id == slot.ID {
+							next = append(next, media)
+						}
 					}
+					continue
 				}
-			}
-			for _, upload := range added {
+				upload := slot.Upload
 				content, err := storage.From(ctx).Disk(upload.Disk).Get(ctx, upload.Key)
 				if err != nil {
 					return err
@@ -125,7 +127,7 @@ func clientWithMediaCompanies(t *testing.T, store *mediaStore) *laraveltest.Clie
 			}
 			companies := admin.Companies
 			companies.Fields = append(slices.Clone(companies.Fields),
-				panel.Image("Logo", "logo", store.hooks("logo")).Accept("image/png", "image/jpeg"),
+				panel.Image("Emblem", "emblem", store.hooks("emblem")).Accept("image/png", "image/jpeg"),
 				panel.Images("Gallery", "gallery", store.hooks("gallery")).Accept("image/png").MaxFiles(2),
 				panel.File("Brochure", "brochure", store.hooks("brochure")).Accept("application/pdf").MaxSize(2048),
 			)
@@ -173,15 +175,15 @@ func TestUploadingStagesTheFile(t *testing.T) {
 	client := clientWithMediaCompanies(t, newMediaStore())
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	result := stage(t, client, &admin, "logo", logoFile())
+	result := stage(t, client, &admin, "emblem", logoFile())
 
 	if len(result.Token) != 64 || result.Name != "acme.png" || result.MimeType != "image/png" || result.Size == 0 {
 		t.Fatalf("staged = %+v", result)
 	}
 	_, descriptors := companyRecord(t, client, &admin, "/admin/resources/companies/1/edit")
-	logo := descriptors["logo"]
-	if logo["component"] != "image" || logo["upload_url"] != "/admin/uploads/companies/logo" || logo["max_size"] != float64(10485760) {
-		t.Fatalf("logo descriptor = %v", logo)
+	logo := descriptors["emblem"]
+	if logo["component"] != "image" || logo["upload_url"] != "/admin/uploads/companies/emblem" || logo["max_size"] != float64(10485760) {
+		t.Fatalf("emblem descriptor = %v", logo)
 	}
 	if accept := toStrings(logo["accept"]); !slices.Equal(accept, []string{"image/png", "image/jpeg"}) {
 		t.Fatalf("accept = %v", accept)
@@ -227,37 +229,37 @@ func TestUploadingToAFieldThatIsntMediaIsForbidden(t *testing.T) {
 	client.ActingAs(&admin).Upload("/admin/uploads/nowhere/logo", nil, logoFile()).AssertNotFound()
 }
 
-func TestAPanelWithoutMediaFieldsForbidsUploads(t *testing.T) {
+func TestAResourceWithoutMediaFieldsForbidsUploads(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).Upload("/admin/uploads/companies/logo", nil, logoFile()).AssertForbidden()
+	client.ActingAs(&admin).Upload("/admin/uploads/drivers/photo", nil, logoFile()).AssertForbidden()
 }
 
 func TestSavingAttachesUploadsAndThePanelServesThem(t *testing.T) {
 	store := newMediaStore()
 	client := clientWithMediaCompanies(t, store)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	upload := stage(t, client, &admin, "logo", logoFile())
+	upload := stage(t, client, &admin, "emblem", logoFile())
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"logo": []any{map[string]any{"upload": upload.Token}}}).AssertRedirect("/admin/resources/companies/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{map[string]any{"upload": upload.Token}}}).AssertRedirect("/admin/resources/companies/1")
 
 	values, _ := companyRecord(t, client, &admin, "/admin/resources/companies/1")
-	logo := values["logo"].([]any)
+	logo := values["emblem"].([]any)
 	if len(logo) != 1 {
-		t.Fatalf("logo = %v", values["logo"])
+		t.Fatalf("emblem = %v", values["emblem"])
 	}
 	item := logo[0].(map[string]any)
-	if item["id"] != float64(1) || item["name"] != "acme.png" || item["mime_type"] != "image/png" || item["url"] != "/admin/resources/companies/1/media/1" || item["thumbnail_url"] != "/admin/resources/companies/1/media/1/thumb" {
-		t.Fatalf("logo item = %v", item)
+	if item["id"] != float64(1001) || item["name"] != "acme.png" || item["mime_type"] != "image/png" || item["url"] != "/admin/resources/companies/1/media/1001" || item["thumbnail_url"] != "/admin/resources/companies/1/media/1001/thumb" {
+		t.Fatalf("emblem item = %v", item)
 	}
-	if body := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1/thumb").AssertOK().Body; !strings.HasPrefix(body, "thumb:") {
+	if body := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1001/thumb").AssertOK().Body; !strings.HasPrefix(body, "thumb:") {
 		t.Fatalf("thumbnail body = %q", body)
 	}
-	if body := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1").AssertOK().Body; !strings.HasPrefix(body, ":") {
+	if body := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1001").AssertOK().Body; !strings.HasPrefix(body, ":") {
 		t.Fatalf("original body = %q", body)
 	}
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"logo": []any{map[string]any{"upload": upload.Token}}}).AssertUnprocessable()
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{map[string]any{"upload": upload.Token}}}).AssertUnprocessable()
 }
 
 func TestRemovingAndKeepingMedia(t *testing.T) {
@@ -268,7 +270,7 @@ func TestRemovingAndKeepingMedia(t *testing.T) {
 	second := stage(t, client, &admin, "gallery", webtest.FakeImage("file", "two.png", 2, 2))
 	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"gallery": []any{map[string]any{"upload": first.Token}, map[string]any{"upload": second.Token}}}).AssertRedirect("/admin/resources/companies/1")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"gallery": []any{map[string]any{"id": 2}}}).AssertRedirect("/admin/resources/companies/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"gallery": []any{map[string]any{"id": 1002}}}).AssertRedirect("/admin/resources/companies/1")
 
 	values, _ := companyRecord(t, client, &admin, "/admin/resources/companies/1")
 	gallery := values["gallery"].([]any)
@@ -285,15 +287,15 @@ func TestAFailedSaveAttachesNothingAndTheTokenStillWorks(t *testing.T) {
 	store := newMediaStore()
 	client := clientWithMediaCompanies(t, store)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	upload := stage(t, client, &admin, "logo", logoFile())
+	upload := stage(t, client, &admin, "emblem", logoFile())
 	logo := []any{map[string]any{"upload": upload.Token}}
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"name": "", "logo": logo}).AssertUnprocessable()
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"name": "", "emblem": logo}).AssertUnprocessable()
 
 	if store.count() != 0 {
 		t.Fatalf("a failed save attached %d media", store.count())
 	}
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"logo": logo}).AssertRedirect("/admin/resources/companies/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": logo}).AssertRedirect("/admin/resources/companies/1")
 }
 
 func TestForeignTokensAndIdsAreInvalid(t *testing.T) {
@@ -301,37 +303,37 @@ func TestForeignTokensAndIdsAreInvalid(t *testing.T) {
 	client := clientWithMediaCompanies(t, store)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
-	theirs := stage(t, client, &coordinator, "logo", logoFile())
+	theirs := stage(t, client, &coordinator, "emblem", logoFile())
 	elsewhere := stage(t, client, &admin, "gallery", webtest.FakeImage("file", "one.png", 2, 2))
-	globex := stage(t, client, &admin, "logo", logoFile())
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/2", map[string]any{"logo": []any{map[string]any{"upload": globex.Token}}}).AssertRedirect("/admin/resources/companies/2")
+	globex := stage(t, client, &admin, "emblem", logoFile())
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/2", map[string]any{"emblem": []any{map[string]any{"upload": globex.Token}}}).AssertRedirect("/admin/resources/companies/2")
 
 	for name, item := range map[string]map[string]any{
 		"another user's token":   {"upload": theirs.Token},
 		"another field's token":  {"upload": elsewhere.Token},
 		"an unknown token":       {"upload": strings.Repeat("ab", 32)},
-		"another record's media": {"id": 1},
+		"another record's media": {"id": 1001},
 		"a malformed item":       {"url": "/x"},
 	} {
-		body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"logo": []any{item}}).AssertUnprocessable().Body
-		if !strings.Contains(body, "The selected Logo is invalid.") {
+		body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{item}}).AssertUnprocessable().Body
+		if !strings.Contains(body, "The selected Emblem is invalid.") {
 			t.Fatalf("%s: body = %s", name, body)
 		}
 	}
 	if store.count() != 1 {
-		t.Fatalf("media count = %d, want only Globex's logo", store.count())
+		t.Fatalf("media count = %d, want only Globex's emblem", store.count())
 	}
 }
 
 func TestTooManyMediaItemsAreRefused(t *testing.T) {
 	client := clientWithMediaCompanies(t, newMediaStore())
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	first := stage(t, client, &admin, "logo", logoFile())
-	second := stage(t, client, &admin, "logo", logoFile())
+	first := stage(t, client, &admin, "emblem", logoFile())
+	second := stage(t, client, &admin, "emblem", logoFile())
 
-	body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"logo": []any{map[string]any{"upload": first.Token}, map[string]any{"upload": second.Token}}}).AssertUnprocessable().Body
+	body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{map[string]any{"upload": first.Token}, map[string]any{"upload": second.Token}}}).AssertUnprocessable().Body
 
-	if !strings.Contains(body, "The Logo field must not have more than 1 items.") {
+	if !strings.Contains(body, "The Emblem field must not have more than 1 items.") {
 		t.Fatalf("body = %s", body)
 	}
 }
@@ -341,11 +343,11 @@ func TestServingMediaKeepsToTheRecordAndItsScope(t *testing.T) {
 	client := clientWithMediaCompanies(t, store)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
-	upload := stage(t, client, &admin, "logo", logoFile())
-	client.ActingAs(&admin).PutJSON("/admin/resources/companies/2", map[string]any{"logo": []any{map[string]any{"upload": upload.Token}}}).AssertRedirect("/admin/resources/companies/2")
+	upload := stage(t, client, &admin, "emblem", logoFile())
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/2", map[string]any{"emblem": []any{map[string]any{"upload": upload.Token}}}).AssertRedirect("/admin/resources/companies/2")
 
-	client.ActingAs(&coordinator).Get("/admin/resources/companies/2/media/1").AssertNotFound()
-	client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1").AssertNotFound()
-	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1/poster").AssertNotFound()
-	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1").AssertOK()
+	client.ActingAs(&coordinator).Get("/admin/resources/companies/2/media/1001").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1001").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1001/poster").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1001").AssertOK()
 }
