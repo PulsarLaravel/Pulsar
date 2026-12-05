@@ -76,3 +76,40 @@ test('destructive actions look destructive', () => {
     expect(screen.getByRole('button', { name: 'Cancel' }).className).toContain('bg-destructive');
     expect(screen.getByRole('button', { name: 'Check out' }).className).not.toContain('bg-destructive');
 });
+
+test('an action with a media field uploads to its own url and posts the upload references', async () => {
+    const fetched = vi.fn().mockResolvedValue(new Response(JSON.stringify({ token: 't7', name: 'scratch.png', size: 10, mime_type: 'image/png' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetched);
+    const withPhotos = props();
+    withPhotos.actions = [
+        {
+            ...checkOut,
+            fields: [
+                ...checkOut.fields,
+                {
+                    attribute: 'damage_photos',
+                    label: 'Damage photos',
+                    component: 'images',
+                    required: false,
+                    visibility: { index: false, detail: false, form: true },
+                    accept: ['image/png'],
+                    max_size: 10485760,
+                    max_files: 10,
+                    upload_url: '/admin/uploads/cars/actions/check-out/damage_photos',
+                },
+            ],
+        },
+    ];
+    const { visits } = renderPage('Panel/ResourceDetail', ResourceDetail, withPhotos);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Check out' }));
+    const dialog = screen.getByRole('alertdialog');
+    await userEvent.type(within(dialog).getByLabelText(/Odometer/), '12000');
+    await userEvent.type(within(dialog).getByLabelText(/Fuel/), '80');
+    await userEvent.upload(within(dialog).getByLabelText('Damage photos'), new File(['png'], 'scratch.png', { type: 'image/png' }));
+    await within(dialog).findByText('scratch.png');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Check out' }));
+
+    expect(fetched.mock.calls[0][0]).toBe('/admin/uploads/cars/actions/check-out/damage_photos');
+    expect(visits.mock.calls[0][1]?.data).toEqual(expect.objectContaining({ ids: [1], damage_photos: [{ upload: 't7' }] }));
+});
