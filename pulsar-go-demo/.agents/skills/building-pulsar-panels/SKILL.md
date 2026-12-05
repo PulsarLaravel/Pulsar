@@ -52,6 +52,9 @@ the installed version.
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.
 - For a saved, named view with its own query (overdue, expiring soon), add a `panel.Lens` to `Lenses` rather than a
   new resource over the same model.
+- When a change has its own rules (a status transition, a side effect), add a `panel.Action` to `Actions` and call
+  the app's existing domain function from `Run`. Use `Can` for "only when pending", mark it `Bulk` only if it makes
+  sense on many records at once, and never edit status columns through the form.
 - Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 

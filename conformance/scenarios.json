@@ -410,5 +410,152 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "reservations-index",
+    "method": "GET",
+    "path": "/admin/resources/reservations",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "reservation-detail-actions",
+    "method": "GET",
+    "path": "/admin/resources/reservations/13",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "reservation-check-out",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/check-out",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        13
+      ],
+      "odometer": 99999,
+      "fuel": 80,
+      "notes": "Clean"
+    },
+    "referer": "/admin/resources/reservations/13",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "reservation-check-in-invalid",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/check-in",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        9
+      ],
+      "odometer": 1,
+      "fuel": 50
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "reservations-bulk-cancel",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/cancel",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        13,
+        14,
+        9
+      ]
+    },
+    "referer": "/admin/resources/reservations",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "reservations-bulk-cancel-out-of-scope",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/cancel",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        13,
+        16
+      ]
+    },
+    "referer": "/admin/resources/reservations",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "reservation-check-out-several-ids",
+    "method": "POST",
+    "path": "/admin/resources/reservations/actions/check-out",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        13,
+        14
+      ],
+      "odometer": 99999,
+      "fuel": 80
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "cars-take-out-of-rotation",
+    "method": "POST",
+    "path": "/admin/resources/cars/actions/take-out-of-rotation",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "ids": [
+        1,
+        3
+      ],
+      "from": "2027-01-05",
+      "until": "2027-01-06",
+      "reason": "maintenance"
+    },
+    "referer": "/admin/resources/cars",
+    "follow": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
   }
 ]
