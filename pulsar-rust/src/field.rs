@@ -117,6 +117,22 @@ pub struct Field<M, U> {
     link_text: Option<&'static str>,
 }
 
+pub trait TimestampValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {
+    fn moment(&self) -> Option<Timestamp>;
+}
+
+impl TimestampValue for Timestamp {
+    fn moment(&self) -> Option<Timestamp> {
+        Some(*self)
+    }
+}
+
+impl TimestampValue for Option<Timestamp> {
+    fn moment(&self) -> Option<Timestamp> {
+        *self
+    }
+}
+
 pub trait TextValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {}
 
 impl TextValue for String {}
@@ -153,16 +169,17 @@ impl<M: Model, U> Field<M, U> {
         Self::bind(label, "date", column)
     }
 
-    pub fn datetime(label: &'static str, column: Column<M, Timestamp>) -> Self
+    pub fn datetime<T: TimestampValue>(label: &'static str, column: Column<M, T>) -> Self
     where
-        Column<M, Timestamp>: Copy + Send + Sync + 'static,
+        Column<M, T>: Copy + Send + Sync + 'static,
     {
         let mut field = Self::bind(label, "datetime", column);
         field.hide_form = true;
         field.read = Arc::new(move |model: &M| {
-            let timestamp: Timestamp = *column.get(model);
-
-            json!(timestamp.format("%Y-%m-%dT%H:%M:%SZ"))
+            column
+                .get(model)
+                .moment()
+                .map_or(Value::Null, |timestamp| json!(timestamp.format("%Y-%m-%dT%H:%M:%SZ")))
         });
 
         field

@@ -45,7 +45,7 @@ use serde_json::{Map, Value};
 
 pub use action::{Action, ActionInput};
 pub use dashboard::{Bar, Dashboard, Day, Metric, Period};
-pub use field::{Field, ForeignKey, SelectOption, TextValue, View};
+pub use field::{Field, ForeignKey, SelectOption, TextValue, TimestampValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;

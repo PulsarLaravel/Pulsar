@@ -1,15 +1,19 @@
+use std::future::Future;
+use std::pin::Pin;
+
 use laravel::auth::Access;
 use laravel::db::{Builder, col};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, ToSpan};
-use panel::{Action, ActionInput, Field, Lens, Resource};
-use serde_json::Value;
+use panel::{Action, ActionInput, Field, Lens, Resource, SelectOption};
+use serde_json::{Value, json};
 use spatie_calendar_links::Link;
 
-use super::CarsResource;
 use super::locations::company_location_ids;
+use super::users::UsersResource;
+use super::{CarsResource, DriversResource};
 use crate::fleet;
-use crate::models::{Car, Location, Reservation, User};
+use crate::models::{Car, Driver, Location, Reservation, User};
 use crate::policies::ReservationPolicy;
 
 pub struct ReservationsResource;
@@ -25,6 +29,8 @@ impl Resource for ReservationsResource {
     fn fields() -> Vec<Field<Reservation, User>> {
         vec![
             Field::belongs_to::<CarsResource>("Car", Reservation::car_id),
+            Field::belongs_to::<UsersResource>("Executive", Reservation::user_id),
+            Field::belongs_to::<DriversResource>("Driver", Reservation::driver_id),
             Field::datetime("Starts", Reservation::starts_at),
             Field::datetime("Ends", Reservation::ends_at),
             Field::badge("Status", Reservation::status)
@@ -36,6 +42,7 @@ impl Resource for ReservationsResource {
                 ])
                 .filterable(),
             Field::text("Flight number", Reservation::flight_number),
+            Field::datetime("Arrival", Reservation::arrival_at).hide_from_index(),
             Field::url_input("Google Calendar", "google_calendar")
                 .link_text("Add to Google Calendar")
                 .hide_from_index()
@@ -77,6 +84,15 @@ impl Resource for ReservationsResource {
                 .destructive()
                 .confirm("Cancel the selected reservations?")
                 .can(in_status("pending")),
+            Action::new("assign-driver", "Assign driver", assign_driver)
+                .fields(vec![
+                    Field::select_input("Driver", "driver_id", driver_options).required(),
+                ])
+                .can(in_status("pending")),
+            Action::new("remove-driver", "Remove driver", remove_driver)
+                .destructive()
+                .confirm("Remove the driver from this reservation?")
+                .can(|_user, reservation| reservation.status == "pending" && reservation.driver_id.is_some()),
         ]
     }
 
@@ -189,6 +205,41 @@ async fn check_in(_user: User, reservation: Reservation, input: ActionInput) -> 
 
 async fn cancel(_user: User, reservation: Reservation, _input: ActionInput) -> laravel::Result<()> {
     fleet::cancel(reservation.id).await
+}
+
+fn driver_options(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + '_>> {
+    Box::pin(async {
+        let mut locations = Location::query().order_by(Location::name.asc());
+        if let Some(company_id) = crate::policies::team_company() {
+            locations = locations.filter(Location::company_id.eq(company_id));
+        }
+        let mut options = Vec::new();
+        for location in locations.get().await? {
+            let drivers = Driver::query()
+                .filter(Driver::location_id.eq(location.id))
+                .order_by(Driver::name.asc())
+                .get()
+                .await?;
+            for driver in drivers {
+                options.push(SelectOption::new(json!(driver.id.to_string()), driver.name).group(location.name.clone()));
+            }
+        }
+
+        Ok(options)
+    })
+}
+
+async fn assign_driver(_user: User, reservation: Reservation, input: ActionInput) -> laravel::Result<()> {
+    let driver_id = input
+        .text("driver_id")
+        .parse()
+        .map_err(|_| laravel::validation::InvalidInput::new().with("driver_id", "That driver does not exist."))?;
+
+    fleet::assign_driver(reservation.id, driver_id).await
+}
+
+async fn remove_driver(_user: User, reservation: Reservation, _input: ActionInput) -> laravel::Result<()> {
+    fleet::remove_driver(reservation.id).await
 }
 
 async fn calendar_link(reservation: Reservation, render: fn(&Link) -> String) -> laravel::Result<Value> {

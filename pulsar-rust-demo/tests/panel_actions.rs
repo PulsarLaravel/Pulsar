@@ -66,8 +66,14 @@ async fn detail_lists_runnable_actions(app: Application) -> laravel::Result<()> 
     let page = page_at(&app, &admin, RESERVATION_PAGE).await;
 
     let props = &page["props"];
-    assert_eq!(keys(&props["actions"]), ["check-out", "check-in", "cancel"]);
-    assert_eq!(keys(&props["record"]["can"]["actions"]), ["check-out", "cancel"]);
+    assert_eq!(
+        keys(&props["actions"]),
+        ["check-out", "check-in", "cancel", "assign-driver", "remove-driver"]
+    );
+    assert_eq!(
+        keys(&props["record"]["can"]["actions"]),
+        ["check-out", "cancel", "assign-driver", "remove-driver"]
+    );
     let check_in: Vec<&str> = props["actions"][1]["fields"]
         .as_array()
         .expect("fields")

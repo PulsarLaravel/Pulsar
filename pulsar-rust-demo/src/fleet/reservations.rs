@@ -156,6 +156,43 @@ fn check_readings(odometer: i64, minimum: i64, minimum_label: &str, fuel: i64) -
     Err(errors.into())
 }
 
+pub async fn assign_driver(reservation_id: u64, driver_id: u64) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        let mut reservation = reservation_in(reservation_id, "pending").await?;
+        let car = Car::find_or_fail(reservation.car_id).await?;
+        let Some(driver) = Driver::find(driver_id).await? else {
+            return Err(InvalidInput::new()
+                .with("driver_id", "That driver does not exist.")
+                .into());
+        };
+        if driver.location_id != car.location_id {
+            return Err(InvalidInput::new()
+                .with("driver_id", "That driver is based at another location.")
+                .into());
+        }
+        if !driver_available(driver.id, reservation.starts_at, reservation.ends_at, reservation.id).await? {
+            return Err(InvalidInput::new()
+                .with("driver_id", "That driver is not available for those dates.")
+                .into());
+        }
+        update!(reservation {
+            driver_id: Some(driver.id)
+        })
+        .await?;
+        Ok(())
+    })
+    .await
+}
+
+pub async fn remove_driver(reservation_id: u64) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        let mut reservation = reservation_in(reservation_id, "pending").await?;
+        update!(reservation { driver_id: None::<u64> }).await?;
+        Ok(())
+    })
+    .await
+}
+
 async fn reservation_in(reservation_id: u64, required_status: &str) -> laravel::Result<Reservation> {
     let reservation = Reservation::find_or_fail(reservation_id).await?;
     if reservation.status != required_status {

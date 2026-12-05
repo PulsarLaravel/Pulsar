@@ -82,7 +82,7 @@ stop the app with an error that names the problem.
 | `Field::morph_to(label, type_column, id_column).type_of::<R>(value)` | morph_to | One type and id column pair pointing at several resources. Lists and detail pages only. |
 | `Field::morph_many::<R>(label, name)` | morph_many | Like `has_many`, for the other side of a `morph_to`. Detail page only, with no "Create" button. |
 | `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
-| `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
+| `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. Bind a `Timestamp` or an `Option<Timestamp>` column; a missing value shows "—". |
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
 | `Field::color(label, column)` | color | A `#rrggbb` hex color, stored lowercase. |
 | `Field::url(label, column)` | url | An absolute `http` or `https` address. Lists and detail pages show a link that opens in a new tab; `.link_text(text)` shows that text instead of the address. `max` limits the length. `Field::url_input(label, name)` is the same without a column. |
