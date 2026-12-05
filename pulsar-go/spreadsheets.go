@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -105,12 +106,27 @@ func (res Resource[M, U]) exportRows(ctx context.Context, search string, params 
 		values := reflect.ValueOf(record)
 		row := []any{exportCell(values.FieldByIndex(columns["id"]).Interface(), format)}
 		for _, field := range fields {
-			row = append(row, exportCell(values.FieldByIndex(columns[field.attribute]).Interface(), format))
+			value := values.FieldByIndex(columns[field.attribute]).Interface()
+			if field.translatable() {
+				row = append(row, translationsCell(value))
+				continue
+			}
+			row = append(row, exportCell(value, format))
 		}
 		rows = append(rows, row)
 	}
 
 	return headers, rows, nil
+}
+
+func translationsCell(value any) string {
+	stored := map[string]any{}
+	if encoded, err := json.Marshal(value); err == nil {
+		json.Unmarshal(encoded, &stored)
+	}
+	encoded, _ := json.Marshal(stored)
+
+	return string(encoded)
 }
 
 func exportCell(value any, format string) any {

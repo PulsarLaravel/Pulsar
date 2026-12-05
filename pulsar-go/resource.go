@@ -448,8 +448,8 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 			continue
 		}
 		if field.translatable() {
-			if !present {
-				if field.required && !partial {
+			if !present || value == nil {
+				if field.required && (!partial || present) {
 					invalid.Add(field.attribute, field.requiredMessage())
 				}
 				continue

@@ -1,6 +1,10 @@
 package feature_test
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -8,8 +12,10 @@ import (
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"panel.local/panel"
+	"panel.local/panel/spreadsheet"
 	"panel.local/panel/translatable"
 
 	"app/admin"
@@ -173,5 +179,48 @@ func TestTranslatableFieldsInToolSchemas(t *testing.T) {
 	language := map[string]any{"description": "Pickup instructions", "type": "string", "maxLength": float64(500)}
 	if pickup["type"] != "object" || pickup["additionalProperties"] != false || !reflect.DeepEqual(pickup["properties"], map[string]any{"en": language, "fr": language}) {
 		t.Fatalf("pickup = %v", pickup)
+	}
+}
+
+func TestExportsWriteTranslationsAsJSON(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	content := client.ActingAs(&admin).Get("/admin/resources/locations/export/csv").AssertOK().Body
+	headers, rows, err := spreadsheet.New().Read(context.Background(), "csv", []byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	column := slices.Index(headers, "pickup_instructions")
+	for _, row := range rows {
+		if fmt.Sprint(row[0]) != "1" {
+			continue
+		}
+		var translations map[string]string
+		if err := json.Unmarshal([]byte(fmt.Sprint(row[column])), &translations); err != nil || !reflect.DeepEqual(translations, map[string]string{"en": pickupEnglish, "fr": pickupFrench}) {
+			t.Fatalf("cell = %v (%v)", row[column], err)
+		}
+		return
+	}
+	t.Fatalf("no location 1 in %v", rows)
+}
+
+func TestImportsReadTranslationsFromJSON(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	var file bytes.Buffer
+	rows := [][]any{{int64(1), ""}, {int64(2), `{"fr": "Porte 2"}`}}
+	if err := spreadsheet.New().Write(context.Background(), "csv", &file, []string{"id", "pickup_instructions"}, rows); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).WithoutRedirects().Upload("/admin/resources/locations/import", nil, webtest.File{Field: "file", Name: "locations.csv", Content: file.Bytes()}).AssertRedirect("/admin/resources/locations")
+
+	if stored := storedPickup(t, client, 2); !reflect.DeepEqual(stored, map[string]string{"fr": "Porte 2"}) {
+		t.Fatalf("location 2 = %v", stored)
+	}
+	if stored := storedPickup(t, client, 1); !reflect.DeepEqual(stored, map[string]string{"en": pickupEnglish, "fr": pickupFrench}) {
+		t.Fatalf("location 1 = %v", stored)
 	}
 }

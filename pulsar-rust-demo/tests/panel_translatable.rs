@@ -1,6 +1,8 @@
 use laravel::auth::Access;
 use laravel::db::Builder;
+use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
+use panel::spreadsheet::Cell;
 use panel::{ErasedResource, Field, Resource};
 use serde_json::{Value, json};
 
@@ -363,4 +365,49 @@ fn a_translatable_field_cant_be_searchable() {
         error,
         r#"panel: translatable field "pickup_instructions" on "locations" can't be searchable"#
     );
+}
+
+#[laravel::test]
+async fn exports_write_translations_as_json(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    let response = app.get("/admin/resources/locations/export/csv").acting_as(&admin).await;
+    let (headers, rows) = panel::spreadsheet::simple_excel()
+        .read("csv", &response.text().into_bytes())
+        .expect("the export reads back");
+
+    let column = headers.iter().position(|header| header == "pickup_instructions").expect("the column");
+    let first = rows
+        .iter()
+        .find(|row| matches!(&row[0], Cell::Integer(1)) || matches!(&row[0], Cell::Text(id) if id == "1"))
+        .expect("location 1");
+    let Cell::Text(cell) = &first[column] else {
+        panic!("cell = {:?}", first[column]);
+    };
+    assert_eq!(serde_json::from_str::<Value>(cell)?, json!({ "en": ENGLISH, "fr": FRENCH }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn imports_read_translations_from_json(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let headers = ["id".to_owned(), "pickup_instructions".to_owned()];
+    let rows = [
+        vec![Cell::Integer(1), Cell::Text(String::new())],
+        vec![Cell::Integer(2), Cell::Text(r#"{"fr": "Porte 2"}"#.to_owned())],
+    ];
+    let content = panel::spreadsheet::simple_excel().write("csv", &headers, &rows).expect("a csv file");
+
+    let response = app
+        .post("/admin/resources/locations/import")
+        .acting_as(&admin)
+        .attach("file", Attachment::from_data(content, "locations.csv"))
+        .await;
+
+    assert_eq!(response.status(), 302, "{}", response.text());
+    assert_eq!(stored(2).await?, json!({ "fr": "Porte 2" }));
+    assert_eq!(stored(1).await?, json!({ "en": ENGLISH, "fr": FRENCH }));
+    Ok(())
 }

@@ -304,9 +304,21 @@ pub(crate) fn import_id(cell: &Cell) -> Result<Option<u64>, ()> {
     }
 }
 
+pub(crate) const TRANSLATIONS: &str = "translations";
+
 pub(crate) fn import_value(component: &str, cell: Cell) -> Value {
     if matches!(&cell, Cell::Empty) || matches!(&cell, Cell::Text(text) if text.is_empty()) {
         return Value::Null;
+    }
+    if component == TRANSLATIONS {
+        let Cell::Text(text) = cell else {
+            return Value::Null;
+        };
+
+        return match serde_json::from_str::<Value>(&text) {
+            Ok(Value::Object(translations)) => Value::Object(translations),
+            _ => Value::String(text),
+        };
     }
     if component == "number" || component == "belongs_to" {
         if let Some(number) = whole_number(&cell) {

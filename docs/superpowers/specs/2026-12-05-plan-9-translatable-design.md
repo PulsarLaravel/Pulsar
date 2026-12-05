@@ -27,8 +27,9 @@ executives flying in from abroad read in their own language.
   - Empty translations are dropped before saving; all messages go under the field's attribute.
 - **Descriptor:** `locales` (array of strings), present only on translatable fields.
 - **Tools:** `{type: "object", properties: {<locale>: <inner schema>}, additionalProperties: false}`.
-- **Not supported:** `Searchable`, filters, export and import of translatable fields (boot fails for `Searchable`;
-  export writes the list value; import leaves the field out).
+- **Not supported:** `Searchable` (boot fails) and filters.
+- **Export and import:** exports write the translations as a JSON object; imports read the same JSON through the same
+  rules; a blank cell (or `null`) leaves the translations as they are, as for any other field.
 
 ## Integration
 

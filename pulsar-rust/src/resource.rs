@@ -759,11 +759,11 @@ fn import_columns<R: Resource>(headers: &[String]) -> (Vec<ImportColumn>, Vec<St
             continue;
         };
         if field.is_column() && field.is_editable() {
-            columns.push(ImportColumn::Field(
-                index,
-                field.attribute,
-                field.component(),
-            ));
+            let component = match field.translator() {
+                Some(_) => crate::spreadsheet::TRANSLATIONS,
+                None => field.component(),
+            };
+            columns.push(ImportColumn::Field(index, field.attribute, component));
         }
     }
 
@@ -2146,8 +2146,8 @@ where
             continue;
         }
         if field.translator().is_some() {
-            let Some(posted) = values.get(&attribute) else {
-                if field.is_required() && !partial {
+            let Some(posted) = values.get(&attribute).filter(|posted| !posted.is_null()) else {
+                if field.is_required() && (!partial || values.contains_key(&attribute)) {
                     errors.add(attribute, field.required_message());
                 }
                 continue;

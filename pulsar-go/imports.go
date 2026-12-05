@@ -3,6 +3,7 @@ package panel
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -310,6 +311,14 @@ func importID(cell any) (*int64, bool) {
 func importValue(field Field, cell any) any {
 	if cell == nil || cell == "" {
 		return nil
+	}
+	if field.translatable() {
+		var translations map[string]any
+		if err := json.Unmarshal([]byte(cellText(cell)), &translations); err == nil {
+			return translations
+		}
+
+		return cellText(cell)
 	}
 	if field.component == "number" || field.component == "belongs_to" {
 		if number, ok := wholeNumber(cell); ok {
