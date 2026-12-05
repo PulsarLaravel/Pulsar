@@ -18,7 +18,7 @@ function PopoverContent({
                 align={align}
                 sideOffset={sideOffset}
                 className={cn(
-                    'z-50 w-auto rounded-md border bg-popover p-0 text-popover-foreground shadow-md outline-hidden',
+                    'pointer-events-auto z-50 w-auto rounded-md border bg-popover p-0 text-popover-foreground shadow-md outline-hidden',
                     className,
                 )}
                 {...props}
