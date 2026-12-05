@@ -126,6 +126,10 @@ func Spatie[U any]() func(*activitylog.Config) {
 				entry.Properties = activitylog.Attributes{}
 			}
 			entry.Properties["source"] = Source
+			if source, tool := panel.ToolCall(ctx); source != "" {
+				entry.Properties["source"] = source
+				entry.Properties["tool"] = tool
+			}
 
 			return nil
 		})

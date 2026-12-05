@@ -46,6 +46,7 @@ type ResourceDefinition interface {
 	serveMedia(ctx context.Context, id, mediaID int64, conversion string) (*web.Response, error)
 	exportRows(ctx context.Context, search string, params url.Values, format string) ([]string, [][]any, error)
 	importRows(ctx context.Context, headers []string, rows [][]any, format string) (int, []string, error)
+	tools(singular func(key string) string) []tool
 }
 
 func validateResources(definitions []ResourceDefinition) error {
