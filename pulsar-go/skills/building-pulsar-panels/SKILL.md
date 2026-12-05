@@ -24,6 +24,7 @@ for the task:
 | Adding the package, configuring it in `bootstrap/app.go`, removing the app's own login | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `Share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
+| Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -55,6 +56,9 @@ the installed version.
 - When a change has its own rules (a status transition, a side effect), add a `panel.Action` to `Actions` and call
   the app's existing domain function from `Run`. Use `Can` for "only when pending", mark it `Bulk` only if it makes
   sense on many records at once, and never edit status columns through the form.
+- For numbers on the home page, add a `panel.Dashboard` to `Options.Dashboards`. Prefer `TrendMetric` and
+  `PartitionMetric`, which count for you; write a `ValueMetric` or `ProgressMetric` function only for what they
+  can't express, and build it on the query it's given so the scope applies.
 - Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 

@@ -79,4 +79,5 @@ func ConfigurePanel(options *panel.Options) {
 		return map[string]any{"support_email": "help@fleet.test"}, nil
 	}
 	options.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, admin.Locations, admin.Reservations, admin.Unavailabilities}
+	options.Dashboards = []panel.Dashboard{admin.Fleet}
 }

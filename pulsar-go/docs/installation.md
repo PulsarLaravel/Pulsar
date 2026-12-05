@@ -49,6 +49,7 @@ func configurePanel(options *panel.Options) {
 | `User` | Describes the signed-in user for the page props. It should return `id`, `name` and `email`. |
 | `Share` | Adds props to every panel page. See [Login and shared props](login.md#adding-your-own-props). |
 | `Path` | The URL prefix. `ADMIN_PATH` in `.env` sets it, for example `ADMIN_PATH=/backoffice`. |
+| `Dashboards` | The dashboards, the first one on the home page. See [Dashboards and metrics](dashboards.md). |
 
 ## Remove your app's own login
 

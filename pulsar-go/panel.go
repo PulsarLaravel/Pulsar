@@ -23,12 +23,13 @@ var dist embed.FS
 var views embed.FS
 
 type Options struct {
-	Path      string
-	Name      string
-	Gate      func(r *web.Request) (bool, error)
-	User      func(r *web.Request) (any, error)
-	Share     func(r *web.Request) (map[string]any, error)
-	Resources []ResourceDefinition
+	Path       string
+	Name       string
+	Gate       func(r *web.Request) (bool, error)
+	User       func(r *web.Request) (any, error)
+	Share      func(r *web.Request) (map[string]any, error)
+	Resources  []ResourceDefinition
+	Dashboards []Dashboard
 }
 
 type Panel struct {
@@ -57,6 +58,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	}
 	p.options.Path = NormalizePath(p.options.Path)
 	if err := validateResources(p.options.Resources); err != nil {
+		return err
+	}
+	if err := ValidateDashboards(p.options.Dashboards); err != nil {
 		return err
 	}
 	p.registry = make(map[string]ResourceDefinition, len(p.options.Resources))
@@ -91,6 +95,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 
 		admin := signedIn.Middleware(gate{allows: p.options.Gate})
 		admin.Get("/", p.dashboard).Name("panel.home")
+		admin.Get("/dashboards/{key}", p.dashboard)
 		admin.Get("/resources/{key}", p.index).Name("panel.index")
 		admin.Get("/resources/{key}/new", p.createForm).Name("panel.create")
 		admin.Post("/resources/{key}", p.store).Name("panel.store")
@@ -105,7 +110,43 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 }
 
 func (p *Panel) dashboard(r *web.Request) *web.Response {
-	return p.Render(r, "Panel/Dashboard", map[string]any{"dashboard": nil, "dashboards": []any{}, "metrics": []any{}})
+	links := make([]map[string]any, 0, len(p.options.Dashboards))
+	for _, dashboard := range p.options.Dashboards {
+		links = append(links, map[string]any{"key": dashboard.Key, "label": dashboard.Label, "href": p.options.Path + "/dashboards/" + dashboard.Key})
+	}
+	props := map[string]any{"dashboard": nil, "dashboards": links, "metrics": []any{}}
+
+	shown, found := p.chosenDashboard(r.PathValue("key"))
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	if shown == nil {
+		return p.Render(r, "Panel/Dashboard", props)
+	}
+	metrics, err := shown.metrics(r.Context(), r.URL.Query())
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["dashboard"] = map[string]any{"key": shown.Key, "label": shown.Label}
+	props["metrics"] = metrics
+
+	return p.Render(r, "Panel/Dashboard", props)
+}
+
+func (p *Panel) chosenDashboard(key string) (*Dashboard, bool) {
+	if key == "" && len(p.options.Dashboards) == 0 {
+		return nil, true
+	}
+	if key == "" {
+		return &p.options.Dashboards[0], true
+	}
+	for index := range p.options.Dashboards {
+		if p.options.Dashboards[index].Key == key {
+			return &p.options.Dashboards[index], true
+		}
+	}
+
+	return nil, false
 }
 
 func signedIn(r *web.Request) bool {
