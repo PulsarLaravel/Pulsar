@@ -248,6 +248,53 @@ Lenses: []panel.Lens[models.Driver, models.User]{
 - Keys follow the resource-key rules. A bad key, two lenses with one key, a lens without a `Query`, and a lens field
   or `OrderBy` naming a missing column all fail at boot. An unknown lens is a 404.
 
+## Actions
+
+An action is a named operation on records, such as "Check in" or "Cancel". Use one when a change has its own rules
+or side effects, instead of letting admins edit the columns directly.
+
+```go
+Actions: []panel.Action[models.Reservation, models.User]{
+    {
+        Key:    "check-in",
+        Label:  "Check in",
+        Fields: []panel.Field{panel.Number("Odometer", "odometer").Required().Min(0)},
+        Can:    inStatus("active"),
+        Run:    checkIn,
+    },
+    {
+        Key:         "cancel",
+        Label:       "Cancel",
+        Bulk:        true,
+        Destructive: true,
+        Confirm:     "Cancel the selected reservations?",
+        Can:         inStatus("pending"),
+        Run:         cancel,
+    },
+},
+
+func checkIn(ctx context.Context, as *models.User, reservation models.Reservation, input panel.Input) error {
+    return fleet.CheckIn(ctx, reservation.ID, input.Int("odometer"))
+}
+```
+
+- `Run` is called once per record, with the validated input. Read it with `input.Int`, `input.Text`, `input.Date`,
+  `input.Decimal` or `input.Value`. Return a `*web.InputError` to report a rule failure on a field. Any other error
+  is a server error. Each run is the app's own: wrap it in a transaction if it writes more than one row.
+- `Can` is optional. It decides whether the action applies to a record, such as only pending reservations. Without
+  it, anyone who can view the record may run the action.
+- `Fields` makes the action open a form. Action fields use `Text`, `Number`, `Select`, `Date` and `Decimal`, with the
+  same rules and messages as the resource form. Their names are free, except `ids`.
+- `Confirm` asks before running. `Destructive` styles the button as dangerous.
+- `Bulk` lets the action run on rows selected on the list and lens pages. Other actions run from the detail page,
+  one record at a time.
+- Every record goes through the `Scope` and the `View` policy before `Can` and `Run`. A record outside them is
+  reported as not found and never runs, and the list's `ViewAny` is needed to run anything.
+- After a run, the page shows a toast such as `Cancel: 2 of 3 done. Reservation #9: not allowed.` For a single
+  record, field errors from `Run` show beside the form's fields instead.
+- Keys follow the resource-key rules. A bad key, two actions with one key, an action without `Run`, and an action
+  field of another kind all fail at boot.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

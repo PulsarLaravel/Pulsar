@@ -29,6 +29,7 @@ type ResourceDefinition interface {
 	relationIndex(ctx context.Context, link relationLink, parentID int64, search string, page pagination.Page) (map[string]any, error)
 	morphValue(name, parentKey string) (string, bool)
 	singularLabel() string
+	runAction(ctx context.Context, key string, body map[string]any) (actionOutcome, bool, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {

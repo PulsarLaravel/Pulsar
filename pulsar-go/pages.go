@@ -172,6 +172,27 @@ func (p *Panel) destroy(r *web.Request) *web.Response {
 	return web.Redirect(p.options.Path + "/resources/" + r.PathValue("key"))
 }
 
+func (p *Panel) runAction(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	body, err := r.JSON[map[string]any]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	outcome, found, err := definition.runAction(r.Context(), r.PathValue("action"), body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	inertia.Flash(r, "toast", outcome.toast)
+
+	return web.Back()
+}
+
 func viaOf(r *web.Request) viaParent {
 	query := r.URL.Query()
 	id, err := strconv.ParseInt(query.Get("via_id"), 10, 64)
@@ -248,6 +269,10 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	if err != nil {
 		return nil, err
 	}
+	actions, err := res.describeActions(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	return map[string]any{
 		"resource":   resource,
@@ -257,7 +282,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"search":     search,
 		"filters":    filters,
 		"lenses":     res.lensLinks(ctx),
-		"actions":    []any{},
+		"actions":    actions,
 	}, nil
 }
 
@@ -319,15 +344,24 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 		return hidden[descriptor["attribute"].(string)]
 	})
 
+	actions, err := res.describeActions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	runnable, err := res.runnableActions(ctx, record, true)
+	if err != nil {
+		return nil, err
+	}
+
 	props := map[string]any{
 		"resource": resource,
 		"fields":   fields,
-		"actions":  []any{},
+		"actions":  actions,
 		"record": map[string]any{
 			"id":     res.idOf(record),
 			"title":  res.title(record),
 			"values": res.values(record, "detail", related),
-			"can":    map[string]any{"update": update, "delete": deletable, "actions": []string{}},
+			"can":    map[string]any{"update": update, "delete": deletable, "actions": runnable},
 		},
 	}
 	maps.Copy(props, relations)
@@ -469,10 +503,15 @@ func (res Resource[M, U]) row(ctx context.Context, record M, related map[string]
 		return nil, err
 	}
 
+	actions, err := res.runnableActions(ctx, record, view)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
 		"id":     res.idOf(record),
 		"values": res.values(record, "index", related),
-		"can":    map[string]any{"view": view, "update": update, "delete": deletable, "actions": []string{}},
+		"can":    map[string]any{"view": view, "update": update, "delete": deletable, "actions": actions},
 	}, nil
 }
 

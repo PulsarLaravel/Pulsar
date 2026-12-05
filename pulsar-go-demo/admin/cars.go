@@ -7,6 +7,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"panel.local/panel"
 
@@ -63,6 +65,19 @@ var Cars = panel.Resource[models.Car, models.User]{
 			},
 		},
 	},
+	Actions: []panel.Action[models.Car, models.User]{
+		{
+			Key:   "take-out-of-rotation",
+			Label: "Take out of rotation",
+			Bulk:  true,
+			Fields: []panel.Field{
+				panel.Date("From", "from").Required(),
+				panel.Date("Until", "until").Required(),
+				panel.Select("Reason", "reason", rotationReasons).Required(),
+			},
+			Run: takeOutOfRotation,
+		},
+	},
 	Title: func(car models.Car) string {
 		return fmt.Sprintf("%d %s %s · %s", car.Year, car.Make, car.Model, car.LicensePlate)
 	},
@@ -106,4 +121,31 @@ func fuelOptions(context.Context) ([]panel.Option, error) {
 		{Value: "hybrid", Label: "Hybrid"},
 		{Value: "ev", Label: "EV"},
 	}, nil
+}
+
+func rotationReasons(context.Context) ([]panel.Option, error) {
+	return []panel.Option{
+		{Value: "cleaning", Label: "Cleaning"},
+		{Value: "maintenance", Label: "Maintenance"},
+		{Value: "other", Label: "Other"},
+	}, nil
+}
+
+func takeOutOfRotation(ctx context.Context, _ *models.User, car models.Car, input panel.Input) error {
+	from := input.Date("from")
+	until := input.Date("until")
+	if until.Before(from) {
+		var invalid validation.Errors
+		invalid.Add("until", "The until date must be on or after the from date.")
+
+		return &web.InputError{Fields: invalid}
+	}
+
+	return model.Create(ctx, &models.Unavailability{
+		UnavailableType: "car",
+		UnavailableID:   car.ID,
+		StartsAt:        from.In(time.UTC),
+		EndsAt:          until.AddDays(1).In(time.UTC),
+		Reason:          input.Text("reason"),
+	})
 }

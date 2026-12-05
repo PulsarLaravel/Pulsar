@@ -98,6 +98,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/{id}/{page}", p.recordPage).Name("panel.edit")
 		admin.Put("/resources/{key}/{id}", p.update).Name("panel.update")
 		admin.Delete("/resources/{key}/{id}", p.destroy).Name("panel.destroy")
+		admin.Post("/resources/{key}/actions/{action}", p.runAction)
 	})
 
 	return nil

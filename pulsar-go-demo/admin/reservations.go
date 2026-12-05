@@ -10,6 +10,7 @@ import (
 
 	"panel.local/panel"
 
+	"app/fleet"
 	"app/models"
 	"app/policies"
 )
@@ -41,6 +42,31 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 		{Key: "overdue", Label: "Overdue returns", Query: overdueReturns, OrderBy: []panel.Order{panel.Asc("ends_at")}},
 		{Key: "airport-pickups", Label: "Upcoming airport pickups", Query: airportPickups, OrderBy: []panel.Order{panel.Asc("starts_at")}},
 	},
+	Actions: []panel.Action[models.Reservation, models.User]{
+		{
+			Key:    "check-out",
+			Label:  "Check out",
+			Fields: []panel.Field{odometerField(), fuelField(), panel.Text("Notes", "notes").Max(500)},
+			Can:    inStatus("pending"),
+			Run:    checkOut,
+		},
+		{
+			Key:    "check-in",
+			Label:  "Check in",
+			Fields: []panel.Field{odometerField(), fuelField(), panel.Text("Notes", "notes").Max(500), panel.Text("Damage", "damage").Max(2000)},
+			Can:    inStatus("active"),
+			Run:    checkIn,
+		},
+		{
+			Key:         "cancel",
+			Label:       "Cancel",
+			Bulk:        true,
+			Destructive: true,
+			Confirm:     "Cancel the selected reservations?",
+			Can:         inStatus("pending"),
+			Run:         cancel,
+		},
+	},
 	Title: func(reservation models.Reservation) string {
 		return fmt.Sprintf("Reservation #%d", reservation.ID)
 	},
@@ -67,4 +93,30 @@ func airportPickups(ctx context.Context, _ *models.User, query *model.Builder[mo
 		WhereEq("status", "pending").
 		WhereRaw("flight_number IS NOT NULL AND flight_number <> ''").
 		WhereRaw("datetime(starts_at) >= datetime(?) AND datetime(starts_at) <= datetime(?)", now.Format(sqlTime), now.Add(48*time.Hour).Format(sqlTime)), nil
+}
+
+func odometerField() panel.Field {
+	return panel.Number("Odometer", "odometer").Required().Min(0).Suffix("mi")
+}
+
+func fuelField() panel.Field {
+	return panel.Number("Fuel", "fuel").Required().Min(0).Max(100).Suffix("%")
+}
+
+func inStatus(status string) func(context.Context, *models.User, models.Reservation) (bool, error) {
+	return func(_ context.Context, _ *models.User, reservation models.Reservation) (bool, error) {
+		return reservation.Status == status, nil
+	}
+}
+
+func checkOut(ctx context.Context, _ *models.User, reservation models.Reservation, input panel.Input) error {
+	return fleet.CheckOut(ctx, reservation.ID, input.Int("odometer"), input.Int("fuel"), input.Text("notes"))
+}
+
+func checkIn(ctx context.Context, _ *models.User, reservation models.Reservation, input panel.Input) error {
+	return fleet.CheckIn(ctx, reservation.ID, input.Int("odometer"), input.Int("fuel"), input.Text("notes"), input.Text("damage"))
+}
+
+func cancel(ctx context.Context, _ *models.User, reservation models.Reservation, _ panel.Input) error {
+	return fleet.Cancel(ctx, reservation.ID)
 }

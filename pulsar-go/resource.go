@@ -37,6 +37,7 @@ type Resource[M, U any] struct {
 	Title   func(record M) string
 	Filters []Filter[M, U]
 	Lenses  []Lens[M, U]
+	Actions []Action[M, U]
 }
 
 func (res Resource[M, U]) title(record M) string {
@@ -88,7 +89,11 @@ func (res Resource[M, U]) Validate() error {
 		return err
 	}
 
-	return res.validateLenses()
+	if err := res.validateLenses(); err != nil {
+		return err
+	}
+
+	return res.validateActions()
 }
 
 func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string]any, error) {
@@ -208,26 +213,12 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 			}
 			continue
 		}
-		converted, err := convert(value, model.FieldByIndex(columns[field.attribute]).Type)
-		if err != nil {
-			invalid.Add(field.attribute, field.typeMessage(describe(model.FieldByIndex(columns[field.attribute]).Type)))
-			continue
-		}
-		converted, message := field.normalize(converted)
-		if message != "" {
-			invalid.Add(field.attribute, message)
-			continue
-		}
-		if message := field.boundsMessage(converted); message != "" {
-			invalid.Add(field.attribute, message)
-			continue
-		}
-		allowed, err := field.allowsOption(ctx, converted)
+		converted, message, err := checkValue(ctx, field, value, model.FieldByIndex(columns[field.attribute]).Type)
 		if err != nil {
 			return nil, err
 		}
-		if !allowed {
-			invalid.Add(field.attribute, field.selectedMessage())
+		if message != "" {
+			invalid.Add(field.attribute, message)
 			continue
 		}
 		taken, err := res.valueTaken(ctx, field, converted, id)
@@ -245,6 +236,29 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 	}
 
 	return typed, nil
+}
+
+func checkValue(ctx context.Context, field Field, value any, target reflect.Type) (any, string, error) {
+	converted, err := convert(value, target)
+	if err != nil {
+		return nil, field.typeMessage(describe(target)), nil
+	}
+	converted, message := field.normalize(converted)
+	if message != "" {
+		return nil, message, nil
+	}
+	if message := field.boundsMessage(converted); message != "" {
+		return nil, message, nil
+	}
+	allowed, err := field.allowsOption(ctx, converted)
+	if err != nil {
+		return nil, "", err
+	}
+	if !allowed {
+		return nil, field.selectedMessage(), nil
+	}
+
+	return converted, "", nil
 }
 
 func (res Resource[M, U]) valueTaken(ctx context.Context, field Field, value any, id *int64) (bool, error) {
