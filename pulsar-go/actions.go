@@ -198,7 +198,7 @@ func (res Resource[M, U]) runAction(ctx context.Context, key string, body map[st
 
 	var failures []actionFailure
 	for _, id := range ids {
-		reason, err := res.runOne(ctx, action, id, input)
+		reason, err := res.runAndRecord(ctx, action, id, input)
 		var invalid *web.InputError
 		if errors.As(err, &invalid) && len(ids) == 1 {
 			return actionOutcome{}, true, err
@@ -216,6 +216,22 @@ func (res Resource[M, U]) runAction(ctx context.Context, key string, body map[st
 	}
 
 	return actionOutcome{toast: actionSummary(action.Label, res.Name, len(ids), failures)}, true, nil
+}
+
+func (res Resource[M, U]) runAndRecord(ctx context.Context, action Action[M, U], id int64, input Input) (string, error) {
+	ran := actionRanHook(ctx)
+	if ran == nil {
+		return res.runOne(ctx, action, id, input)
+	}
+
+	return db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
+		reason, err := res.runOne(ctx, action, id, input)
+		if err != nil || reason != "" {
+			return reason, err
+		}
+
+		return "", ran(ctx, res.Key, action.Key, id)
+	})
 }
 
 func (res Resource[M, U]) runOne(ctx context.Context, action Action[M, U], id int64, input Input) (string, error) {

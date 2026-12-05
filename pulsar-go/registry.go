@@ -18,6 +18,7 @@ type ResourceDefinition interface {
 	ResourceKey() string
 	ResourceLabel() string
 	ActionList() []ActionInfo
+	ColumnValues(record any) map[string]any
 	Validate() error
 	navLabel() string
 	listed(ctx context.Context) (bool, error)

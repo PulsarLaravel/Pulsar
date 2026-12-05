@@ -19,6 +19,16 @@ type teamKey struct{}
 
 type actionGateKey struct{}
 
+type actionRanKey struct{}
+
+type inPanelKey struct{}
+
+func InPanel(ctx context.Context) bool {
+	inside, _ := ctx.Value(inPanelKey{}).(bool)
+
+	return inside
+}
+
 func WithTeam(ctx context.Context, team string) context.Context {
 	return context.WithValue(ctx, teamKey{}, team)
 }
@@ -46,10 +56,20 @@ func actionGated(ctx context.Context, resource, action string) (bool, error) {
 	return gate(ctx, resource, action)
 }
 
+func actionRanHook(ctx context.Context) func(ctx context.Context, resource, action string, id any) error {
+	ran, _ := ctx.Value(actionRanKey{}).(func(ctx context.Context, resource, action string, id any) error)
+
+	return ran
+}
+
 type teamsKey struct{}
 
 func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
 	ctx := withActionGate(r.Context(), p.options.ActionGate)
+	ctx = context.WithValue(ctx, inPanelKey{}, true)
+	if p.options.ActionRan != nil {
+		ctx = context.WithValue(ctx, actionRanKey{}, p.options.ActionRan)
+	}
 	if p.options.Teams == nil || !signedIn(r) {
 		return r.WithContext(ctx), nil
 	}

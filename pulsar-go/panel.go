@@ -33,6 +33,7 @@ type Options struct {
 	Dashboards []Dashboard
 	Teams      func(r *web.Request) ([]Team, error)
 	ActionGate func(ctx context.Context, resource, action string) (bool, error)
+	ActionRan  func(ctx context.Context, resource, action string, id any) error
 }
 
 type Panel struct {

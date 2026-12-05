@@ -122,8 +122,16 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 		return nil, err
 	}
 
+	return res.ColumnValues(record), nil
+}
+
+func (res Resource[M, U]) ColumnValues(record any) map[string]any {
+	typed, ok := record.(M)
+	if !ok {
+		return nil
+	}
 	columns := columnsOf[M]()
-	values := reflect.ValueOf(record)
+	values := reflect.ValueOf(typed)
 	read := make(map[string]any, len(res.Fields))
 	for _, field := range res.Fields {
 		if field.isColumn() {
@@ -131,7 +139,7 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 		}
 	}
 
-	return read, nil
+	return read
 }
 
 func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values map[string]any) error {
@@ -153,7 +161,7 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if len(typed) > 0 {
-			if _, err := model.Query[M]().WhereEq("id", id).Update(ctx, typed); err != nil {
+			if err := model.Update(ctx, &record, typed); err != nil {
 				return err
 			}
 		}
@@ -287,9 +295,7 @@ func (res Resource[M, U]) Delete(ctx context.Context, as *U, id int64) error {
 		return err
 	}
 
-	_, err = model.Query[M]().WhereEq("id", id).Delete(ctx)
-
-	return err
+	return model.Delete(ctx, &record)
 }
 
 func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]any, id *int64, partial bool) (db.Values, map[string][]any, error) {
