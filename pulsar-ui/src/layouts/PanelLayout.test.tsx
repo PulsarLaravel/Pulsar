@@ -38,3 +38,12 @@ test('choosing another team posts it', async () => {
 
     expect(visits).toHaveBeenCalledWith('/admin/team', expect.objectContaining({ method: 'post', data: { team: '2' } }));
 });
+
+test('a panel that does not describe its users still offers search and sign out', async () => {
+    const { visits } = renderPage('Panel/Dashboard', Dashboard, { ...example<DashboardProps>('Panel/Dashboard'), auth: { user: null } });
+
+    expect(screen.getByRole('combobox', { name: /search/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(visits).toHaveBeenCalledWith('/admin/logout', expect.objectContaining({ method: 'post' }));
+});

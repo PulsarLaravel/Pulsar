@@ -68,7 +68,7 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 <Link href={panel.path} className="mb-6 text-lg font-semibold">
                     {panel.name}
                 </Link>
-                {auth.user && <GlobalSearch panelPath={panel.path} />}
+                <GlobalSearch panelPath={panel.path} />
                 {team && <TeamSwitcher team={team} path={panel.path} />}
                 <nav className="flex flex-col gap-1">
                     {navigation.map((item) => (
@@ -77,24 +77,22 @@ export default function PanelLayout({ title, children }: { title: string; childr
                         </Link>
                     ))}
                 </nav>
-                {auth.user && (
-                    <div className="mt-auto flex flex-col gap-2 border-t pt-4 text-sm">
-                        <span className="font-medium">{auth.user.name}</span>
-                        {panel.tokens_url && (
-                            <Link href={panel.tokens_url} className="text-muted-foreground underline-offset-4 hover:underline">
-                                API tokens
-                            </Link>
-                        )}
-                        <Button variant="outline" size="sm" onClick={() => router.post(`${panel.path}/logout`)}>
-                            Sign out
-                        </Button>
-                    </div>
-                )}
+                <div className="mt-auto flex flex-col gap-2 border-t pt-4 text-sm">
+                    {auth.user && <span className="font-medium">{auth.user.name}</span>}
+                    {panel.tokens_url && (
+                        <Link href={panel.tokens_url} className="text-muted-foreground underline-offset-4 hover:underline">
+                            API tokens
+                        </Link>
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => router.post(`${panel.path}/logout`)}>
+                        Sign out
+                    </Button>
+                </div>
             </aside>
             <main className="flex-1 p-8">
                 <div className="mb-6 flex items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold">{title}</h1>
-                    {panel.ai_url && auth.user && (
+                    {panel.ai_url && (
                         <Button type="button" variant="outline" onClick={() => setAssisting((open) => !open)}>
                             Assistant
                         </Button>
