@@ -63,6 +63,65 @@
     "schema": "dashboard"
   },
   {
+    "name": "fleet-dashboard",
+    "method": "GET",
+    "path": "/admin/dashboards/fleet",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "dashboard"
+  },
+  {
+    "name": "fleet-dashboard-coordinator",
+    "method": "GET",
+    "path": "/admin",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "dashboard"
+  },
+  {
+    "name": "fleet-dashboard-range",
+    "method": "GET",
+    "path": "/admin?range_completed=30&range_reservations-per-day=14",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "dashboard"
+  },
+  {
+    "name": "fleet-dashboard-bogus-range",
+    "method": "GET",
+    "path": "/admin?range_completed=999&range_reservations-per-day=abc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "dashboard"
+  },
+  {
+    "name": "dashboard-unknown",
+    "method": "GET",
+    "path": "/admin/dashboards/nope",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "cars-index",
     "method": "GET",
     "path": "/admin/resources/cars",
