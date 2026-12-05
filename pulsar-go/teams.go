@@ -23,6 +23,8 @@ type actionRanKey struct{}
 
 type inPanelKey struct{}
 
+type markdownKey struct{}
+
 func InPanel(ctx context.Context) bool {
 	inside, _ := ctx.Value(inPanelKey{}).(bool)
 
@@ -62,6 +64,12 @@ func actionRanHook(ctx context.Context) func(ctx context.Context, resource, acti
 	return ran
 }
 
+func markdownRenderer(ctx context.Context) func(ctx context.Context, source string) (string, error) {
+	render, _ := ctx.Value(markdownKey{}).(func(ctx context.Context, source string) (string, error))
+
+	return render
+}
+
 type teamsKey struct{}
 
 func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
@@ -69,6 +77,9 @@ func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
 	ctx = context.WithValue(ctx, inPanelKey{}, true)
 	if p.options.ActionRan != nil {
 		ctx = context.WithValue(ctx, actionRanKey{}, p.options.ActionRan)
+	}
+	if p.options.RenderMarkdown != nil {
+		ctx = context.WithValue(ctx, markdownKey{}, p.options.RenderMarkdown)
 	}
 	if p.options.Teams == nil || !signedIn(r) {
 		return r.WithContext(ctx), nil

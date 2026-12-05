@@ -37,7 +37,7 @@ func (f Field) hasMany() bool {
 }
 
 func (f Field) isColumn() bool {
-	return !f.hasMany() && !f.morphMany() && !f.morphTo() && !f.checklist() && f.computed == nil
+	return !f.hasMany() && !f.morphMany() && !f.morphTo() && !f.listed() && f.computed == nil
 }
 
 type relationLink struct {

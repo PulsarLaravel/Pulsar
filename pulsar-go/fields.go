@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -130,6 +131,95 @@ func (f Field) checklist() bool {
 	return f.component == "checklist"
 }
 
+func (f Field) tags() bool {
+	return f.component == "tags"
+}
+
+func (f Field) listed() bool {
+	return f.checklist() || f.tags()
+}
+
+func (f Field) markdown() bool {
+	return f.component == "markdown"
+}
+
+func Markdown(label, attribute string) Field {
+	return Field{component: "markdown", label: label, attribute: attribute, hideIndex: true}
+}
+
+func Tags[M any](label, attribute string, suggest func(ctx context.Context) ([]string, error), load func(ctx context.Context, record M) ([]string, error), save func(ctx context.Context, record M, names []string) error) Field {
+	return Field{
+		component: "tags",
+		label:     label,
+		attribute: attribute,
+		hideIndex: true,
+		options: func(ctx context.Context) ([]Option, error) {
+			names, err := suggest(ctx)
+			if err != nil {
+				return nil, err
+			}
+			options := make([]Option, 0, len(names))
+			for _, name := range names {
+				options = append(options, Option{Value: name, Label: name})
+			}
+
+			return options, nil
+		},
+		load: func(ctx context.Context, record any) ([]any, error) {
+			names, err := load(ctx, record.(M))
+			if err != nil {
+				return nil, err
+			}
+			values := make([]any, 0, len(names))
+			for _, name := range names {
+				values = append(values, name)
+			}
+
+			return values, nil
+		},
+		save: func(ctx context.Context, record any, values []any) error {
+			names := make([]string, 0, len(values))
+			for _, value := range values {
+				names = append(names, value.(string))
+			}
+
+			return save(ctx, record.(M), names)
+		},
+	}
+}
+
+const (
+	maxTags      = 20
+	maxTagLength = 50
+)
+
+func (f Field) checkTags(value any) ([]any, string) {
+	posted, ok := value.([]any)
+	if !ok {
+		return nil, f.typeMessage("list")
+	}
+	names := make([]any, 0, len(posted))
+	for _, item := range posted {
+		text, ok := item.(string)
+		if !ok {
+			return nil, f.typeMessage("list")
+		}
+		name := strings.TrimSpace(text)
+		if name == "" || slices.Contains(names, any(name)) {
+			continue
+		}
+		if utf8.RuneCountInString(name) > maxTagLength {
+			return nil, f.message("tag_max", "Each tag may not be longer than 50 characters.")
+		}
+		names = append(names, name)
+	}
+	if len(names) > maxTags {
+		return nil, f.message("tags_max", "There may not be more than 20 tags.")
+	}
+
+	return names, ""
+}
+
 func DateTime(label, attribute string) Field {
 	return Field{component: "datetime", label: label, attribute: attribute, hideForm: true}
 }
@@ -232,6 +322,9 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	}
 	if f.maxDecimal != nil {
 		descriptor["max"] = f.maxDecimal.String()
+	}
+	if f.markdown() {
+		descriptor["rendered"] = markdownRenderer(ctx) != nil
 	}
 	if f.options != nil {
 		options, err := f.options(ctx)

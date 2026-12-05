@@ -357,6 +357,9 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 	if err := res.loadChecklists(ctx, record, "detail", values); err != nil {
 		return nil, err
 	}
+	if err := res.renderMarkdown(ctx, values); err != nil {
+		return nil, err
+	}
 
 	props := map[string]any{
 		"resource": resource,
@@ -397,7 +400,7 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 			if field.visibleIn("form") {
 				values[field.attribute] = nil
 			}
-			if field.checklist() && field.visibleIn("form") {
+			if field.listed() && field.visibleIn("form") {
 				values[field.attribute] = []any{}
 			}
 		}
@@ -663,4 +666,24 @@ func encodeValue(value any) any {
 	}
 
 	return value
+}
+
+func (res Resource[M, U]) renderMarkdown(ctx context.Context, values map[string]any) error {
+	render := markdownRenderer(ctx)
+	if render == nil {
+		return nil
+	}
+	for _, field := range res.Fields {
+		source, ok := values[field.attribute].(string)
+		if !field.markdown() || !ok || source == "" {
+			continue
+		}
+		html, err := render(ctx, source)
+		if err != nil {
+			return err
+		}
+		values[field.attribute] = html
+	}
+
+	return nil
 }

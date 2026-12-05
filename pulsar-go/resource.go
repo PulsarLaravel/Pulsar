@@ -260,7 +260,7 @@ func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists ma
 
 func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view string, encoded map[string]any) error {
 	for _, field := range res.Fields {
-		if !field.checklist() || !field.visibleIn(view) {
+		if !field.listed() || !field.visibleIn(view) {
 			continue
 		}
 		values, err := field.load(ctx, record)
@@ -274,6 +274,15 @@ func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view str
 	}
 
 	return nil
+}
+
+func (res Resource[M, U]) checkListed(ctx context.Context, field Field, value any) ([]any, string, error) {
+	if !field.tags() {
+		return res.checkList(ctx, field, value)
+	}
+	names, message := field.checkTags(value)
+
+	return names, message, nil
 }
 
 func (res Resource[M, U]) checkList(ctx context.Context, field Field, value any) ([]any, string, error) {
@@ -346,14 +355,14 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 			continue
 		}
 		value, present := values[field.attribute]
-		if field.checklist() {
+		if field.listed() {
 			if !present {
 				continue
 			}
 			if value == nil {
 				value = []any{}
 			}
-			chosen, message, err := res.checkList(ctx, field, value)
+			chosen, message, err := res.checkListed(ctx, field, value)
 			if err != nil {
 				return nil, nil, err
 			}

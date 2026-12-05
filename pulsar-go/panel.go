@@ -34,6 +34,8 @@ type Options struct {
 	Teams      func(r *web.Request) ([]Team, error)
 	ActionGate func(ctx context.Context, resource, action string) (bool, error)
 	ActionRan  func(ctx context.Context, resource, action string, id any) error
+
+	RenderMarkdown func(ctx context.Context, source string) (string, error)
 }
 
 type Panel struct {
