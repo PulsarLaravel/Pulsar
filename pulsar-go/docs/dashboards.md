@@ -8,6 +8,7 @@ page at `/admin/dashboards/{key}`. Each metric counts records of one resource: i
 options.Dashboards = []panel.Dashboard{{
     Key:   "fleet",
     Label: "Fleet overview",
+    Icon:  "layout-dashboard", // optional, shown in the sidebar's Dashboards section
     Metrics: []panel.Metric{
         panel.ValueMetric("cars-out", "Cars out today", admin.Reservations, carsOut),
         panel.ValueMetric("completed", "Completed reservations", admin.Reservations, completed).Ranges(7, 30),

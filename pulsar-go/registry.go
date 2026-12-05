@@ -26,6 +26,8 @@ type ResourceDefinition interface {
 	ScopedIDs(ctx context.Context) (*db.Query, error)
 	Validate() error
 	navLabel() string
+	navGroup() string
+	navIcon() string
 	listed(ctx context.Context) (bool, error)
 	index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error)
 	lens(ctx context.Context, key, search string, page pagination.Page, params url.Values) (map[string]any, bool, error)

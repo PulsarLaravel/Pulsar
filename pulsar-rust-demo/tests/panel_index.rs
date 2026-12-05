@@ -218,20 +218,28 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
     let admin = user("admin@fleet.test").await?;
     let props = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
 
+    let keys: Vec<&str> = props["navigation"]
+        .as_array()
+        .expect("navigation")
+        .iter()
+        .filter(|item| item["section"] == "resources")
+        .map(|item| item["key"].as_str().unwrap_or_default())
+        .collect();
+
     assert_eq!(
-        props["navigation"],
-        serde_json::json!([
-            { "key": CarsResource::KEY, "label": "Cars", "href": "/admin/resources/cars" },
-            { "key": "companies", "label": "Companies", "href": "/admin/resources/companies" },
-            { "key": DriversResource::KEY, "label": "Drivers", "href": "/admin/resources/drivers" },
-            { "key": "locations", "label": "Locations", "href": "/admin/resources/locations" },
-            { "key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations" },
-            { "key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities" },
-            { "key": "users", "label": "Users", "href": "/admin/resources/users" },
-            { "key": "activity", "label": "Activity", "href": "/admin/resources/activity" },
-            { "key": "roles", "label": "Roles", "href": "/admin/resources/roles" },
-            { "key": "permissions", "label": "Permissions", "href": "/admin/resources/permissions" },
-        ])
+        keys,
+        [
+            CarsResource::KEY,
+            "companies",
+            DriversResource::KEY,
+            "locations",
+            "reservations",
+            "unavailabilities",
+            "users",
+            "activity",
+            "roles",
+            "permissions",
+        ]
     );
     Ok(())
 }

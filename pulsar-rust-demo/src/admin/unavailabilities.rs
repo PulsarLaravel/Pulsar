@@ -17,6 +17,8 @@ impl Resource for UnavailabilitiesResource {
 
     const KEY: &'static str = "unavailabilities";
     const LABEL: &'static str = "Unavailabilities";
+    const GROUP: Option<&'static str> = Some("Fleet");
+    const ICON: Option<&'static str> = Some("calendar-x");
     const NAME: &'static str = "Unavailability";
 
     fn fields() -> Vec<Field<Unavailability, User>> {

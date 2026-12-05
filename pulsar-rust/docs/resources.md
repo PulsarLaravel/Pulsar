@@ -53,6 +53,8 @@ impl Resource for CarsResource {
 | --- | --- |
 | `KEY` | The URL segment, so `KEY = "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
 | `LABEL` | The name in the navigation. |
+| `GROUP` | Optional, `Some("Fleet")`. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
+| `ICON` | Optional, `Some("car")`. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
 | `NAME` | The singular name used in error messages, such as `Car has no editable field "status".` |
 | `fields()` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `view_any`, `create`, `view`, `update`, `delete` | Who may see the list, add a record, and open, change or delete one. |

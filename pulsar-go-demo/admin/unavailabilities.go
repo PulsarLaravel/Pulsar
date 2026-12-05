@@ -18,6 +18,8 @@ const companyUnavailabilities = `((unavailable_type = 'car' AND unavailable_id I
 var Unavailabilities = panel.Resource[models.Unavailability, models.User]{
 	Key:   "unavailabilities",
 	Label: "Unavailabilities",
+	Group: "Fleet",
+	Icon:  "calendar-x",
 	Name:  "Unavailability",
 	Fields: []panel.Field{
 		panel.MorphTo("Applies to", "unavailable", panel.MorphType("car", "cars"), panel.MorphType("driver", "drivers")),

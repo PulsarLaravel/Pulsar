@@ -49,12 +49,14 @@ test('revoking asks first and then deletes the token', async () => {
     expect(visits).toHaveBeenCalledWith('/admin/tokens/2', expect.objectContaining({ method: 'delete' }));
 });
 
-test('the user menu links to the tokens page only when it exists', () => {
+test('the user menu links to the tokens page only when it exists', async () => {
     const shown = props();
     const { unmount } = renderPage('Panel/Tokens', Tokens, { ...shown, auth: { user: { id: 1, name: 'Ada Admin', email: 'admin@fleet.test' } } });
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
     expect(screen.getByRole('link', { name: 'API tokens' })).toHaveAttribute('href', '/admin/tokens');
     unmount();
 
     renderPage('Panel/Tokens', Tokens, { ...shown, auth: { user: { id: 1, name: 'Ada Admin', email: 'admin@fleet.test' } }, panel: { ...shown.panel, tokens_url: null } });
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
     expect(screen.queryByRole('link', { name: 'API tokens' })).not.toBeInTheDocument();
 });

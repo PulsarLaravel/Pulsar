@@ -26,6 +26,7 @@ test('a flashed toast is shown', async () => {
 test('signing out posts to the panel logout route', async () => {
     const { visits } = renderPage('Panel/Dashboard', Dashboard, example<DashboardProps>('Panel/Dashboard'));
 
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(visits).toHaveBeenCalledWith('/admin/logout', expect.objectContaining({ method: 'post' }));

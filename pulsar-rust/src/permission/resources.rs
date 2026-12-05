@@ -233,6 +233,8 @@ impl<C: Permissions> Resource for RolesResource<C> {
 
     const KEY: &'static str = "roles";
     const LABEL: &'static str = "Roles";
+    const GROUP: Option<&'static str> = Some("Admin");
+    const ICON: Option<&'static str> = Some("shield");
     const NAME: &'static str = "Role";
 
     fn fields() -> Vec<Field<PanelRole, C::User>> {
@@ -326,6 +328,8 @@ impl<C: Permissions> Resource for PermissionsResource<C> {
 
     const KEY: &'static str = "permissions";
     const LABEL: &'static str = "Permissions";
+    const GROUP: Option<&'static str> = Some("Admin");
+    const ICON: Option<&'static str> = Some("key-round");
     const NAME: &'static str = "Permission";
 
     fn fields() -> Vec<Field<PanelPermission, C::User>> {

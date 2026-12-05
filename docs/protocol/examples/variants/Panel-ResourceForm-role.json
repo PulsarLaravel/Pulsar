@@ -17,7 +17,10 @@
         {
             "key": "cars",
             "label": "Cars",
-            "href": "/admin/resources/cars"
+            "href": "/admin/resources/cars",
+            "section": "resources",
+            "group": "Fleet",
+            "icon": "car"
         }
     ],
     "errors": {},

@@ -14,6 +14,7 @@ import (
 var Fleet = panel.Dashboard{
 	Key:   "fleet",
 	Label: "Fleet overview",
+	Icon:  "layout-dashboard",
 	Metrics: []panel.Metric{
 		panel.ValueMetric("cars-out", "Cars out today", Reservations, carsOut),
 		panel.ValueMetric("completed", "Completed reservations", Reservations, completedReservations).Ranges(7, 30),

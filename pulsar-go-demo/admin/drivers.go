@@ -18,6 +18,8 @@ import (
 var Drivers = panel.Resource[models.Driver, models.User]{
 	Key:   "drivers",
 	Label: "Drivers",
+	Group: "Fleet",
+	Icon:  "user-round",
 	Name:  "Driver",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(80).Searchable(),

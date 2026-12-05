@@ -27,6 +27,8 @@ impl<C: Permissions<User = User>> Resource for UsersResource<C> {
 
     const KEY: &'static str = "users";
     const LABEL: &'static str = "Users";
+    const GROUP: Option<&'static str> = Some("Customers");
+    const ICON: Option<&'static str> = Some("users");
     const NAME: &'static str = "User";
 
     fn fields() -> Vec<Field<User, User>> {

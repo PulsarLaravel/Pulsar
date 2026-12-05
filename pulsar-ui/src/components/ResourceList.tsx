@@ -1,4 +1,5 @@
 import { Link, router } from '@inertiajs/react';
+import { Search } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { BulkActions } from '@/components/BulkActions';
@@ -57,24 +58,25 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
     }
 
     return (
-        <>
-            <div className="mb-4 flex items-center justify-between gap-4">
-                <div className="flex w-full items-center gap-4">
-                    <form onSubmit={submitSearch} className="w-full max-w-sm">
-                        <Input type="search" name="search" defaultValue={search} aria-label={`Search ${resource.label}`} placeholder="Search" />
+        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <form onSubmit={submitSearch} className="relative w-full max-w-xs">
+                        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input type="search" name="search" defaultValue={search} aria-label={`Search ${resource.label}`} placeholder={`Search ${resource.label.toLowerCase()}`} className="pl-9" />
                     </form>
                     <FilterMenu filters={filters} onChange={changeFilters} />
                     {lenses.length > 0 && (
-                        <nav aria-label="Lenses" className="flex gap-3 text-sm">
+                        <nav aria-label="Lenses" className="flex flex-wrap gap-1.5 text-sm">
                             {lenses.map((lens) => (
-                                <Link key={lens.key} href={lens.href} className="text-muted-foreground underline-offset-4 hover:underline">
+                                <Link key={lens.key} href={lens.href} className="rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary">
                                     {lens.label}
                                 </Link>
                             ))}
                         </nav>
                     )}
                 </div>
-                {toolbar}
+                <div className="flex items-center gap-2">{toolbar}</div>
             </div>
             <BulkActions panelPath={panel.path} resourceKey={resource.key} actions={actions} selected={chosen} onDone={() => setSelected([])} />
             <ResourceTable
@@ -88,6 +90,6 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                     ? { selected, toggle, toggleAll }
                     : undefined}
             />
-        </>
+        </div>
     );
 }

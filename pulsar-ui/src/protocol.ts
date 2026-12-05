@@ -150,6 +150,18 @@ export interface NavigationItem {
     key: string;
     label: string;
     href: string;
+    /**
+     * Dashboards are listed first, then resources.
+     */
+    section: 'dashboards' | 'resources';
+    /**
+     * Resources sharing a group are listed under its name; null lists the resource on its own.
+     */
+    group: string | null;
+    /**
+     * A lucide icon name such as car or map-pin; the UI shows a monogram for null or a name it doesn't ship.
+     */
+    icon: string | null;
 }
 export interface ValidationErrors {
     [k: string]: string | string[];

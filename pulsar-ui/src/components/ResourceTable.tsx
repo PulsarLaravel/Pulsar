@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, Eye, Pencil } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -23,19 +24,34 @@ type ResourceTableProps = {
 };
 
 function PageControl({ page, label, pageHref, onPage }: { page: number; label: string } & Pick<ResourceTableProps, 'pageHref' | 'onPage'>) {
+    const icon = label === 'Previous'
+        ? <ChevronLeft aria-hidden="true" className="size-4" />
+        : <ChevronRight aria-hidden="true" className="size-4" />;
     if (pageHref) {
         return (
             <Button asChild variant="outline" size="sm">
-                <Link href={pageHref(page)}>{label}</Link>
+                <Link href={pageHref(page)} aria-label={label}>
+                    {label === 'Previous' && icon}
+                    {label}
+                    {label === 'Next' && icon}
+                </Link>
             </Button>
         );
     }
 
     return (
-        <Button type="button" variant="outline" size="sm" onClick={() => onPage?.(page)}>
+        <Button type="button" variant="outline" size="sm" aria-label={label} onClick={() => onPage?.(page)}>
+            {label === 'Previous' && icon}
             {label}
+            {label === 'Next' && icon}
         </Button>
     );
+}
+
+function shownRange(pagination: Pagination, count: number) {
+    const first = (pagination.page - 1) * pagination.per_page + 1;
+
+    return `${first}–${first + count - 1} of ${pagination.total}`;
 }
 
 export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection }: ResourceTableProps) {
@@ -52,8 +68,8 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 <TableHeader>
                     <TableRow>
                         {selection && (
-                            <TableHead className="w-8">
-                                <input type="checkbox" aria-label="Select all on this page" checked={allSelected} onChange={selection.toggleAll} />
+                            <TableHead className="w-10">
+                                <input type="checkbox" className="size-4 accent-primary" aria-label="Select all on this page" checked={allSelected} onChange={selection.toggleAll} />
                             </TableHead>
                         )}
                         {fields.map((field) => (
@@ -67,7 +83,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 <TableBody>
                     {rows.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={columns} className="py-8 text-center text-muted-foreground">
+                            <TableCell colSpan={columns} className="py-16 text-center text-muted-foreground">
                                 No {resource.label.toLowerCase()} found.
                             </TableCell>
                         </TableRow>
@@ -78,6 +94,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                                 <TableCell>
                                     <input
                                         type="checkbox"
+                                        className="size-4 accent-primary"
                                         aria-label={`Select ${singular} ${row.id}`}
                                         checked={selection.selected.includes(row.id)}
                                         onChange={() => selection.toggle(row.id)}
@@ -93,26 +110,37 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                                     </TableCell>
                                 );
                             })}
-                            <TableCell className="text-right">
-                                {row.can.view && (
-                                    <Button asChild variant="link" size="sm">
-                                        <Link href={`${base}/${row.id}`}>View</Link>
-                                    </Button>
-                                )}
-                                {row.can.update && (
-                                    <Button asChild variant="link" size="sm">
-                                        <Link href={`${base}/${row.id}/edit`}>Edit</Link>
-                                    </Button>
-                                )}
+                            <TableCell className="w-px text-right">
+                                <div className="flex justify-end gap-1">
+                                    {row.can.view && (
+                                        <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                                            <Link href={`${base}/${row.id}`} aria-label="View" title="View">
+                                                <Eye aria-hidden="true" className="size-4" />
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    {row.can.update && (
+                                        <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                                            <Link href={`${base}/${row.id}/edit`} aria-label="Edit" title="Edit">
+                                                <Pencil aria-hidden="true" className="size-4" />
+                                            </Link>
+                                        </Button>
+                                    )}
+                                </div>
                             </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
             </Table>
-            {pagination.last_page > 1 && (
-                <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm">
+            {rows.length > 0 && (
+                <nav aria-label="Pagination" className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
                     <span>
-                        Page {pagination.page} of {pagination.last_page}
+                        {shownRange(pagination, rows.length)}
+                        {pagination.last_page > 1 && (
+                            <span className="ml-3">
+                                Page {pagination.page} of {pagination.last_page}
+                            </span>
+                        )}
                     </span>
                     <div className="flex gap-2">
                         {pagination.page > 1 && (

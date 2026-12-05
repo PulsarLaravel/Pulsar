@@ -8,6 +8,7 @@ use crate::models::{Car, Location, Reservation, User};
 
 pub fn fleet() -> Dashboard<User> {
     Dashboard::new("fleet", "Fleet overview")
+        .icon("layout-dashboard")
         .metric(Metric::value::<ReservationsResource, _, _>(
             "cars-out",
             "Cars out today",

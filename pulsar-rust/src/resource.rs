@@ -45,6 +45,8 @@ pub trait Resource: Send + Sync + 'static {
     const LABEL: &'static str;
     const NAME: &'static str;
     const GLOBALLY_SEARCHABLE: bool = true;
+    const GROUP: Option<&'static str> = None;
+    const ICON: Option<&'static str> = None;
 
     fn fields() -> Vec<Field<Self::Model, Self::User>>;
 
@@ -108,6 +110,10 @@ pub trait ErasedResource<U>: Send + Sync {
     fn key(&self) -> &'static str;
 
     fn label(&self) -> &'static str;
+
+    fn group(&self) -> Option<&'static str>;
+
+    fn icon(&self) -> Option<&'static str>;
 
     fn action_list(&self) -> Vec<(&'static str, &'static str)>;
 
@@ -262,6 +268,14 @@ where
 
     fn label(&self) -> &'static str {
         R::LABEL
+    }
+
+    fn group(&self) -> Option<&'static str> {
+        R::GROUP
+    }
+
+    fn icon(&self) -> Option<&'static str> {
+        R::ICON
     }
 
     fn action_list(&self) -> Vec<(&'static str, &'static str)> {

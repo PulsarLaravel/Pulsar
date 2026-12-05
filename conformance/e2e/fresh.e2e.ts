@@ -10,6 +10,7 @@ test("a fresh app's panel works with the one-line install", async ({ page }) => 
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "Admin" }).first()).toBeVisible();
 
+  await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
 });

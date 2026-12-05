@@ -22,6 +22,8 @@ import (
 var Cars = panel.Resource[models.Car, models.User]{
 	Key:   "cars",
 	Label: "Cars",
+	Group: "Fleet",
+	Icon:  "car",
 	Name:  "Car",
 	Fields: []panel.Field{
 		panel.Number("Year", "year").Required().Min(1990).Max(2100),

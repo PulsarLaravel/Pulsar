@@ -25,6 +25,8 @@ impl Resource for CarsResource {
 
     const KEY: &'static str = "cars";
     const LABEL: &'static str = "Cars";
+    const GROUP: Option<&'static str> = Some("Fleet");
+    const ICON: Option<&'static str> = Some("car");
     const NAME: &'static str = "Car";
 
     fn fields() -> Vec<Field<Car, User>> {

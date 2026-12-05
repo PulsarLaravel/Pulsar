@@ -17,6 +17,8 @@ impl Resource for DriversResource {
 
     const KEY: &'static str = "drivers";
     const LABEL: &'static str = "Drivers";
+    const GROUP: Option<&'static str> = Some("Fleet");
+    const ICON: Option<&'static str> = Some("user-round");
     const NAME: &'static str = "Driver";
 
     fn fields() -> Vec<Field<Driver, User>> {

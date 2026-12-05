@@ -89,10 +89,13 @@ test('the last page has no next link and the first page no previous link', () =>
     expect(within(firstNavigation).queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
 });
 
-test('a single page shows no pagination at all', () => {
+test('a single page shows its range without page controls', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
 
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+    const footer = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(footer).toHaveTextContent(/^1–\d+ of \d+$/);
+    expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
 });
 
 test('choosing a filter visits the index without a page number', async () => {

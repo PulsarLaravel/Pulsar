@@ -84,20 +84,21 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []any{
-		map[string]any{"key": "cars", "label": "Cars", "href": "/admin/resources/cars"},
-		map[string]any{"key": "companies", "label": "Companies", "href": "/admin/resources/companies"},
-		map[string]any{"key": "drivers", "label": "Drivers", "href": "/admin/resources/drivers"},
-		map[string]any{"key": "locations", "label": "Locations", "href": "/admin/resources/locations"},
-		map[string]any{"key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations"},
-		map[string]any{"key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities"},
-		map[string]any{"key": "users", "label": "Users", "href": "/admin/resources/users"},
-		map[string]any{"key": "activity", "label": "Activity", "href": "/admin/resources/activity"},
-		map[string]any{"key": "roles", "label": "Roles", "href": "/admin/resources/roles"},
-		map[string]any{"key": "permissions", "label": "Permissions", "href": "/admin/resources/permissions"},
+	want := []string{"cars", "companies", "drivers", "locations", "reservations", "unavailabilities", "users", "activity", "roles", "permissions"}
+	got := []string{}
+	for _, item := range page.Props["navigation"].([]any) {
+		described := item.(map[string]any)
+		if described["section"] != "resources" {
+			continue
+		}
+		key := described["key"].(string)
+		if described["label"] == "" || described["href"] != "/admin/resources/"+key {
+			t.Fatalf("item = %v", described)
+		}
+		got = append(got, key)
 	}
-	if !reflect.DeepEqual(page.Props["navigation"], want) {
-		t.Fatalf("navigation = %#v, want %#v", page.Props["navigation"], want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("navigation keys = %v, want %v", got, want)
 	}
 }
 

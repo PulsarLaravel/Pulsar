@@ -401,6 +401,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             describe: self.describe.clone(),
             share: self.share.clone(),
             resources: registry.clone(),
+            dashboards: self
+                .dashboards
+                .iter()
+                .map(|dashboard| (dashboard.key, dashboard.label, dashboard.icon))
+                .collect(),
         });
         let exclude = self.exclude_app_inertia;
         let hooks = teams::Hooks {

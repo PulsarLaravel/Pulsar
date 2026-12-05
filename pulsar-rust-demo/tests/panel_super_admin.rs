@@ -42,7 +42,13 @@ async fn a_manager_cant_make_themselves_super_admin(app: Application) -> laravel
     app.seed(seeders::fleet).await;
     let coordinator = system_manager().await?;
 
-    let status = put_roles(&app, &coordinator, &coordinator, json!(["fleet-manager", "super-admin"])).await;
+    let status = put_roles(
+        &app,
+        &coordinator,
+        &coordinator,
+        json!(["fleet-manager", "super-admin"]),
+    )
+    .await;
 
     assert_eq!(status, 422);
     assert!(!holds_super_admin(&coordinator).await?);

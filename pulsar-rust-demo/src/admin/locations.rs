@@ -14,6 +14,8 @@ impl Resource for LocationsResource {
 
     const KEY: &'static str = "locations";
     const LABEL: &'static str = "Locations";
+    const GROUP: Option<&'static str> = Some("Fleet");
+    const ICON: Option<&'static str> = Some("map-pin");
     const NAME: &'static str = "Location";
 
     fn fields() -> Vec<Field<Location, User>> {

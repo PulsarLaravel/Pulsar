@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -43,7 +43,53 @@ test('a panel that does not describe its users still offers search and sign out'
     const { visits } = renderPage('Panel/Dashboard', Dashboard, { ...example<DashboardProps>('Panel/Dashboard'), auth: { user: null } });
 
     expect(screen.getByRole('combobox', { name: /search/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(visits).toHaveBeenCalledWith('/admin/logout', expect.objectContaining({ method: 'post' }));
+});
+
+const navigation: DashboardProps['navigation'] = [
+    { key: 'dashboard-fleet', label: 'Fleet overview', href: '/admin', section: 'dashboards', group: null, icon: 'layout-dashboard' },
+    { key: 'cars', label: 'Cars', href: '/admin/resources/cars', section: 'resources', group: 'Fleet', icon: 'car' },
+    { key: 'drivers', label: 'Drivers', href: '/admin/resources/drivers', section: 'resources', group: 'Fleet', icon: 'not-an-icon' },
+    { key: 'roles', label: 'Roles', href: '/admin/resources/roles', section: 'resources', group: 'Access', icon: null },
+    { key: 'notes', label: 'Notes', href: '/admin/resources/notes', section: 'resources', group: null, icon: null },
+];
+
+function withNavigation() {
+    return renderPage('Panel/Dashboard', Dashboard, { ...example<DashboardProps>('Panel/Dashboard'), navigation });
+}
+
+test('the sidebar lists dashboards, then resources under their groups', () => {
+    withNavigation();
+
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(sidebar).getByText('Dashboards')).toBeInTheDocument();
+    expect(within(sidebar).getByText('Resources')).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: 'Fleet' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(sidebar).getByRole('button', { name: 'Access' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Notes' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Fleet overview' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('known icons draw, others fall back to a monogram', () => {
+    withNavigation();
+
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(sidebar).getByRole('link', { name: 'Cars' }).querySelector('svg')).not.toBeNull();
+    expect(within(sidebar).getByRole('link', { name: 'Drivers' }).querySelector('svg')).toBeNull();
+    expect(within(sidebar).getByRole('link', { name: 'Drivers' })).toHaveTextContent('D');
+});
+
+test('a group collapses and expands', async () => {
+    withNavigation();
+
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    await userEvent.click(within(sidebar).getByRole('button', { name: 'Fleet' }));
+
+    expect(within(sidebar).queryByRole('link', { name: 'Cars' })).not.toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: 'Fleet' })).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(within(sidebar).getByRole('button', { name: 'Fleet' }));
+    expect(within(sidebar).getByRole('link', { name: 'Cars' })).toBeInTheDocument();
 });

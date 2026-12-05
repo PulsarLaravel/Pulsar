@@ -36,6 +36,8 @@ var Cars = panel.Resource[models.Car, models.User]{
 | --- | --- |
 | `Key` | The URL segment, so `Key: "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
 | `Label` | The name in the navigation. |
+| `Group` | Optional. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
+| `Icon` | Optional. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
 | `Name` | The singular name used in error messages, such as `Car has no editable field "status".` |
 | `Fields` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `Policy` | Who may see the list, open a record, create, change, or delete one. |

@@ -31,6 +31,8 @@ type Resource[M, U any] struct {
 	Key      string
 	Label    string
 	Name     string
+	Group    string
+	Icon     string
 	Fields   []Field
 	Policy   Policy[M, U]
 	Scope    func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
@@ -70,6 +72,14 @@ func (res Resource[M, U]) ActionList() []ActionInfo {
 
 func (res Resource[M, U]) navLabel() string {
 	return res.Label
+}
+
+func (res Resource[M, U]) navGroup() string {
+	return res.Group
+}
+
+func (res Resource[M, U]) navIcon() string {
+	return res.Icon
 }
 
 func (res Resource[M, U]) listed(ctx context.Context) (bool, error) {

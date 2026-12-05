@@ -243,6 +243,8 @@ func Resource[U any](config Config[U], subjects ...panel.ResourceDefinition) pan
 		Key:    "activity",
 		Label:  "Activity",
 		Name:   "Activity",
+		Group:  "Admin",
+		Icon:   "history",
 		Fields: fields,
 		Policy: panel.Policy[Record, U]{
 			ViewAny: view,

@@ -14,6 +14,8 @@ impl Resource for CompaniesResource {
 
     const KEY: &'static str = "companies";
     const LABEL: &'static str = "Companies";
+    const GROUP: Option<&'static str> = Some("Customers");
+    const ICON: Option<&'static str> = Some("building-2");
     const NAME: &'static str = "Company";
 
     fn fields() -> Vec<Field<Company, User>> {

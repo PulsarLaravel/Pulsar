@@ -24,6 +24,8 @@ impl Resource for ReservationsResource {
 
     const KEY: &'static str = "reservations";
     const LABEL: &'static str = "Reservations";
+    const GROUP: Option<&'static str> = Some("Fleet");
+    const ICON: Option<&'static str> = Some("calendar-check");
     const NAME: &'static str = "Reservation";
 
     fn fields() -> Vec<Field<Reservation, User>> {

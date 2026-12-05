@@ -9,6 +9,7 @@ use panel::{Bar, Dashboard, Metric, Period};
 
 pub fn fleet() -> Dashboard<User> {
     Dashboard::new("fleet", "Fleet overview")
+        .icon("layout-dashboard") // optional, shown in the sidebar's Dashboards section
         .metric(Metric::value::<ReservationsResource, _, _>("cars-out", "Cars out today", cars_out))
         .metric(Metric::value::<ReservationsResource, _, _>("completed", "Completed reservations", completed).ranges([7, 30]))
         .metric(

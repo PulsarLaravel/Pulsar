@@ -47,8 +47,33 @@ func (p *Panel) presentUser(r *web.Request) (any, error) {
 	return p.options.User(r)
 }
 
+func orNil(text string) any {
+	if text == "" {
+		return nil
+	}
+
+	return text
+}
+
 func (p *Panel) navigation(r *web.Request) ([]map[string]any, error) {
 	items := []map[string]any{}
+	if !signedIn(r) {
+		return items, nil
+	}
+	for index, dashboard := range p.options.Dashboards {
+		href := p.options.Path + "/dashboards/" + dashboard.Key
+		if index == 0 {
+			href = p.options.Path
+		}
+		items = append(items, map[string]any{
+			"key":     "dashboard-" + dashboard.Key,
+			"label":   dashboard.Label,
+			"href":    href,
+			"section": "dashboards",
+			"group":   nil,
+			"icon":    orNil(dashboard.Icon),
+		})
+	}
 	for _, definition := range p.options.Resources {
 		listed, err := definition.listed(r.Context())
 		if err != nil {
@@ -59,9 +84,12 @@ func (p *Panel) navigation(r *web.Request) ([]map[string]any, error) {
 		}
 		key := definition.ResourceKey()
 		items = append(items, map[string]any{
-			"key":   key,
-			"label": definition.navLabel(),
-			"href":  p.options.Path + "/resources/" + key,
+			"key":     key,
+			"label":   definition.navLabel(),
+			"href":    p.options.Path + "/resources/" + key,
+			"section": "resources",
+			"group":   orNil(definition.navGroup()),
+			"icon":    orNil(definition.navIcon()),
 		})
 	}
 

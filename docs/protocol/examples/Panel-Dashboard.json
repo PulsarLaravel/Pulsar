@@ -14,9 +14,20 @@
     },
     "navigation": [
         {
+            "key": "dashboard-fleet",
+            "label": "Fleet overview",
+            "href": "/admin",
+            "section": "dashboards",
+            "group": null,
+            "icon": "layout-dashboard"
+        },
+        {
             "key": "cars",
             "label": "Cars",
-            "href": "/admin/resources/cars"
+            "href": "/admin/resources/cars",
+            "section": "resources",
+            "group": "Fleet",
+            "icon": "car"
         }
     ],
     "errors": {},

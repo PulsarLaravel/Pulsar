@@ -28,6 +28,7 @@ pub struct Shared<U> {
     pub describe: Option<Describe<U>>,
     pub share: Option<Share>,
     pub resources: Registry<U>,
+    pub dashboards: Vec<(&'static str, &'static str, Option<&'static str>)>,
 }
 
 impl<U: Authenticatable> Shared<U> {
@@ -73,6 +74,20 @@ impl<U: Authenticatable> Shared<U> {
         };
 
         let mut items = Vec::new();
+        for (index, (key, label, icon)) in self.dashboards.iter().enumerate() {
+            let href = match index {
+                0 => self.path.clone(),
+                _ => format!("{}/dashboards/{key}", self.path),
+            };
+            items.push(json!({
+                "key": format!("dashboard-{key}"),
+                "label": label,
+                "href": href,
+                "section": "dashboards",
+                "group": null,
+                "icon": icon,
+            }));
+        }
         for resource in self.resources.iter() {
             if !resource.navigable(user).await? {
                 continue;
@@ -82,6 +97,9 @@ impl<U: Authenticatable> Shared<U> {
                 "key": key,
                 "label": resource.label(),
                 "href": format!("{}/resources/{key}", self.path),
+                "section": "resources",
+                "group": resource.group(),
+                "icon": resource.icon(),
             }));
         }
 

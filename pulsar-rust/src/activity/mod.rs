@@ -183,6 +183,8 @@ where
 
     const KEY: &'static str = "activity";
     const LABEL: &'static str = "Activity";
+    const GROUP: Option<&'static str> = Some("Admin");
+    const ICON: Option<&'static str> = Some("history");
     const NAME: &'static str = "Activity";
 
     fn fields() -> Vec<Field<PanelActivity, C::User>> {

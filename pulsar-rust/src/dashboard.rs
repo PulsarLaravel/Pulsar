@@ -378,6 +378,7 @@ impl<U: Clone + Send + Sync + 'static> Metric<U> {
 pub struct Dashboard<U> {
     pub(crate) key: &'static str,
     pub(crate) label: &'static str,
+    pub(crate) icon: Option<&'static str>,
     metrics: Vec<Metric<U>>,
 }
 
@@ -386,6 +387,7 @@ impl<U> Clone for Dashboard<U> {
         Self {
             key: self.key,
             label: self.label,
+            icon: self.icon,
             metrics: self.metrics.clone(),
         }
     }
@@ -396,8 +398,15 @@ impl<U: Clone + Send + Sync + 'static> Dashboard<U> {
         Self {
             key,
             label,
+            icon: None,
             metrics: Vec::new(),
         }
+    }
+
+    pub fn icon(mut self, icon: &'static str) -> Self {
+        self.icon = Some(icon);
+
+        self
     }
 
     pub fn metric(mut self, metric: Metric<U>) -> Self {

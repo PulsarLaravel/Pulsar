@@ -21,6 +21,7 @@ const dayLayout = "2006-01-02"
 type Dashboard struct {
 	Key     string
 	Label   string
+	Icon    string
 	Metrics []Metric
 }
 

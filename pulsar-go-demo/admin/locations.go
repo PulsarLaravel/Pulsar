@@ -18,6 +18,8 @@ import (
 var Locations = panel.Resource[models.Location, models.User]{
 	Key:   "locations",
 	Label: "Locations",
+	Group: "Fleet",
+	Icon:  "map-pin",
 	Name:  "Location",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(120).Searchable(),

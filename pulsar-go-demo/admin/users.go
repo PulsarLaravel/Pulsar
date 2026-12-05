@@ -16,6 +16,8 @@ import (
 var Users = panel.Resource[models.User, models.User]{
 	Key:   "users",
 	Label: "Users",
+	Group: "Customers",
+	Icon:  "users",
 	Name:  "User",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(120).Searchable(),

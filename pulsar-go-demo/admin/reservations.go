@@ -24,6 +24,8 @@ const companyReservations = `car_id IN (SELECT cars.id FROM cars JOIN locations 
 var Reservations = panel.Resource[models.Reservation, models.User]{
 	Key:   "reservations",
 	Label: "Reservations",
+	Group: "Fleet",
+	Icon:  "calendar-check",
 	Name:  "Reservation",
 	Fields: []panel.Field{
 		panel.BelongsTo("Car", "car_id", "cars"),
