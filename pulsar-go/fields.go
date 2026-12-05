@@ -40,6 +40,7 @@ type Field struct {
 	foreignKey string
 	morphName  string
 	morphTypes []MorphTypeMapping
+	filterable bool
 }
 
 func Text(label, attribute string) Field {

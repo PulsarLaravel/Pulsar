@@ -3,7 +3,9 @@ package admin
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 
 	"panel.local/panel"
@@ -25,12 +27,12 @@ var Cars = panel.Resource[models.Car, models.User]{
 			"required": "Every car needs a license plate.",
 			"unique":   "That plate is already registered to another car.",
 		}),
-		panel.BelongsTo("Location", "location_id", "locations").Required(),
+		panel.BelongsTo("Location", "location_id", "locations").Required().Filterable(),
 		panel.Color("Color", "color").HideFromIndex(),
 		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
-		panel.Select("Fuel type", "fuel_type", fuelOptions).Required(),
+		panel.Select("Fuel type", "fuel_type", fuelOptions).Required().Filterable(),
 		panel.Number("Seats", "seats").Required().Min(1).Max(9).HideFromIndex(),
-		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}),
+		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}).Filterable(),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 	},
@@ -42,6 +44,9 @@ var Cars = panel.Resource[models.Car, models.User]{
 		Delete:  policies.DeleteCar,
 	},
 	Scope: carScope,
+	Filters: []panel.Filter[models.Car, models.User]{
+		panel.DateRangeFilter("available", "Available between", availableBetween),
+	},
 	Title: func(car models.Car) string {
 		return fmt.Sprintf("%d %s %s · %s", car.Year, car.Make, car.Model, car.LicensePlate)
 	},
@@ -49,6 +54,29 @@ var Cars = panel.Resource[models.Car, models.User]{
 
 func carScope(ctx context.Context, as *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
 	return atCompanyLocations(ctx, as, query)
+}
+
+const carIsFree = `NOT EXISTS (
+	SELECT 1 FROM unavailabilities
+	WHERE unavailable_type = 'car' AND unavailable_id = cars.id AND datetime(starts_at) < datetime(?) AND datetime(ends_at) > datetime(?)
+) AND NOT EXISTS (
+	SELECT 1 FROM reservations
+	WHERE car_id = cars.id AND status IN ('pending', 'active') AND datetime(starts_at) < datetime(?) AND datetime(ends_at) > datetime(?)
+)`
+
+const sqlTime = "2006-01-02 15:04:05"
+
+func availableBetween(_ context.Context, _ *models.User, query *model.Builder[models.Car], from, to *date.Date) (*model.Builder[models.Car], error) {
+	start := "0001-01-01 00:00:00"
+	if from != nil {
+		start = from.In(time.UTC).Format(sqlTime)
+	}
+	end := "9999-12-31 23:59:59"
+	if to != nil {
+		end = to.AddDays(1).In(time.UTC).Format(sqlTime)
+	}
+
+	return query.WhereRaw(carIsFree, end, start, end, start), nil
 }
 
 func fuelOptions(context.Context) ([]panel.Option, error) {

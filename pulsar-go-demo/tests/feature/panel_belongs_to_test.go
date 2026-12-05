@@ -70,8 +70,8 @@ func TestBelongsToTitlesLoadInOneQuery(t *testing.T) {
 	if got := len(rowsOf(t, page)); got != 25 {
 		t.Fatalf("rows = %d, want 25", got)
 	}
-	if got := locationQueries.Load(); got != 1 {
-		t.Fatalf("location queries = %d for 25 rows, want 1", got)
+	if got := locationQueries.Load(); got != 2 {
+		t.Fatalf("location queries = %d for 25 rows, want 2: the row titles and the Location filter's options", got)
 	}
 }
 

@@ -179,41 +179,21 @@
     "search": "FLT-0001",
     "filters": [
         {
-            "key": "status",
-            "label": "Status",
-            "kind": "select",
-            "options": [
-                {
-                    "value": "available",
-                    "label": "Available"
-                },
-                {
-                    "value": "out",
-                    "label": "Out"
-                },
-                {
-                    "value": "maintenance",
-                    "label": "Maintenance"
-                }
-            ],
-            "value": null
-        },
-        {
             "key": "location_id",
             "label": "Location",
             "kind": "select",
             "options": [
                 {
-                    "value": 1,
-                    "label": "Acme O'Hare Garage"
+                    "value": 3,
+                    "label": "Acme JFK Garage"
                 },
                 {
                     "value": 2,
                     "label": "Acme Loop Garage"
                 },
                 {
-                    "value": 3,
-                    "label": "Acme JFK Garage"
+                    "value": 1,
+                    "label": "Acme O'Hare Garage"
                 }
             ],
             "value": null
@@ -238,6 +218,26 @@
                 {
                     "value": "ev",
                     "label": "EV"
+                }
+            ],
+            "value": null
+        },
+        {
+            "key": "status",
+            "label": "Status",
+            "kind": "select",
+            "options": [
+                {
+                    "value": "available",
+                    "label": "Available"
+                },
+                {
+                    "value": "maintenance",
+                    "label": "Maintenance"
+                },
+                {
+                    "value": "out",
+                    "label": "Out"
                 }
             ],
             "value": null

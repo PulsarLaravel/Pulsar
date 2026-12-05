@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 
 	"panel.local/panel"
@@ -17,15 +19,15 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 	Name:  "Driver",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(80).Searchable(),
-		panel.BelongsTo("Location", "location_id", "locations").Required(),
+		panel.BelongsTo("Location", "location_id", "locations").Required().Filterable(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.Text("Email", "email").Max(120).Searchable(),
 		panel.Text("License number", "license_number").Required().Max(20).Unique().Searchable().Messages(map[string]string{
 			"unique": "That license is already on file for another driver.",
 		}),
-		panel.Date("License expiry", "license_expiry").Required(),
+		panel.Date("License expiry", "license_expiry").Required().Filterable(),
 		panel.Decimal("Rating", "rating").Places(2).MinDecimal("0").MaxDecimal("5"),
-		panel.Badge("Status", "status").Map(map[string]string{"active": "success", "inactive": "neutral"}),
+		panel.Badge("Status", "status").Map(map[string]string{"active": "success", "inactive": "neutral"}).Filterable(),
 		panel.DateTime("Updated", "updated_at"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 	},
@@ -37,9 +39,23 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 		Delete:  policies.DeleteDriver,
 	},
 	Scope: driverScope,
+	Filters: []panel.Filter[models.Driver, models.User]{
+		panel.BooleanFilter("unavailable", "Unavailable this week", unavailableThisWeek),
+	},
 	Title: func(driver models.Driver) string { return driver.Name },
 }
 
 func driverScope(ctx context.Context, as *models.User, query *model.Builder[models.Driver]) (*model.Builder[models.Driver], error) {
 	return atCompanyLocations(ctx, as, query)
+}
+
+const driverIsAway = `EXISTS (
+	SELECT 1 FROM unavailabilities
+	WHERE unavailable_type = 'driver' AND unavailable_id = drivers.id AND datetime(starts_at) < datetime(?) AND datetime(ends_at) > datetime(?)
+)`
+
+func unavailableThisWeek(ctx context.Context, _ *models.User, query *model.Builder[models.Driver]) (*model.Builder[models.Driver], error) {
+	now := date.Now(ctx).UTC()
+
+	return query.WhereRaw(driverIsAway, now.Add(7*24*time.Hour).Format(sqlTime), now.Format(sqlTime)), nil
 }

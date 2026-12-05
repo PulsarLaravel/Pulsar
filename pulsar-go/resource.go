@@ -28,13 +28,14 @@ type Policy[M, U any] struct {
 }
 
 type Resource[M, U any] struct {
-	Key    string
-	Label  string
-	Name   string
-	Fields []Field
-	Policy Policy[M, U]
-	Scope  func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
-	Title  func(record M) string
+	Key     string
+	Label   string
+	Name    string
+	Fields  []Field
+	Policy  Policy[M, U]
+	Scope   func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
+	Title   func(record M) string
+	Filters []Filter[M, U]
 }
 
 func (res Resource[M, U]) title(record M) string {
@@ -82,7 +83,7 @@ func (res Resource[M, U]) Validate() error {
 		}
 	}
 
-	return nil
+	return res.validateFilters()
 }
 
 func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string]any, error) {

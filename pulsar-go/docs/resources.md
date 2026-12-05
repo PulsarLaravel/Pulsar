@@ -185,6 +185,42 @@ what the user can see.
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags tell the page which
 actions to offer, and they are computed from the same policies the server enforces.
 
+## Filters
+
+A filter narrows the list. It always runs after the resource's `Scope`, so it can never show more than the user
+could already see.
+
+Mark a field `.Filterable()` for a filter with no query code:
+
+| Field | Filter |
+| --- | --- |
+| `Select` | a select of the field's options; `column = value` |
+| `Badge` | a select of the `Map` keys, sorted, labelled with a capital first letter |
+| `BelongsTo` | a select of the related resource's records in scope, as on the form |
+| `Date`, `DateTime` | a from–to date range; the `to` day is included whole |
+
+`.Filterable()` on any other field fails at boot with `panel: field "make" on "cars" can't be filtered`.
+
+For anything one column can't express, add a custom filter to `Filters`:
+
+```go
+Filters: []panel.Filter[models.Car, models.User]{
+    panel.DateRangeFilter("available", "Available between", availableBetween),
+},
+```
+
+- `panel.SelectFilter(key, label, options, apply)` gets the chosen option's value as a string.
+- `panel.BooleanFilter(key, label, apply)` runs when the box is ticked.
+- `panel.DateRangeFilter(key, label, apply)` gets `from` and `to` as `*date.Date`; either may be `nil`.
+
+`apply` receives the context, the signed-in user and the scoped query, and returns the narrowed query. Keys use
+lowercase letters, digits and underscores, and two filters on a resource can't share one. Field filters come first,
+in field order, then custom filters.
+
+Filters live in the URL: `filter_<key>=<value>`, `filter_<key>=1`, and `filter_<key>_from` / `filter_<key>_to` as
+`YYYY-MM-DD`. A value outside a select's options (another company's location, say), a boolean other than `1`, a date
+in another format and an unknown key are ignored. The page reports only the filters that applied.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

@@ -167,7 +167,7 @@ describe('filters and lenses', () => {
     test('the index example lists its filters and lenses', () => {
         const index = example('Panel-ResourceIndex');
 
-        expect(index.filters.map((filter: { key: string }) => filter.key)).toEqual(['status', 'location_id', 'fuel_type', 'available']);
+        expect(index.filters.map((filter: { key: string }) => filter.key)).toEqual(['location_id', 'fuel_type', 'status', 'available']);
         expect(index.lenses).toEqual([
             { key: 'high-mileage', label: 'High mileage', href: '/admin/resources/cars/lenses/high-mileage' },
         ]);

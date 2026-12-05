@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -31,7 +32,7 @@ func (p *Panel) index(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.index(r.Context(), r.URL.Query().Get("search"), r.Page(indexPerPage))
+	props, err := definition.index(r.Context(), r.URL.Query().Get("search"), r.Page(indexPerPage), r.URL.Query())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -169,7 +170,7 @@ func (p *Panel) resource(r *web.Request) (ResourceDefinition, bool) {
 	return nil, false
 }
 
-func (res Resource[M, U]) index(ctx context.Context, search string, page pagination.Page) (map[string]any, error) {
+func (res Resource[M, U]) index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error) {
 	if err := res.Validate(); err != nil {
 		return nil, err
 	}
@@ -178,6 +179,10 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 	}
 
 	query, err := res.scoped(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query, filters, err := res.filtered(ctx, query, params)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +211,7 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		"rows":       rows,
 		"pagination": map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":     search,
-		"filters":    []any{},
+		"filters":    filters,
 		"lenses":     []any{},
 	}, nil
 }

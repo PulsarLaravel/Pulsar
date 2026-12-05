@@ -28,7 +28,7 @@ var Unavailabilities = panel.Resource[models.Unavailability, models.User]{
 			"sick":        "danger",
 			"other":       "neutral",
 		}),
-		panel.DateTime("Starts", "starts_at"),
+		panel.DateTime("Starts", "starts_at").Filterable(),
 		panel.DateTime("Ends", "ends_at"),
 		panel.Text("Notes", "notes").HideFromIndex(),
 	},
