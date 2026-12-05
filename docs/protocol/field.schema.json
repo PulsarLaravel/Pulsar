@@ -146,6 +146,14 @@
                 "null"
             ],
             "description": "For url fields: text to show instead of the address."
+        },
+        "locales": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "minItems": 1,
+            "description": "For translatable fields: the languages, the default first. The detail and form values are then a map of language to text."
         }
     },
     "$defs": {
@@ -156,7 +164,7 @@
         },
         "value": {
             "title": "FieldValue",
-            "tsType": "string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[]",
+            "tsType": "string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[] | Translations",
             "if": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
@@ -194,6 +202,9 @@
                         "items": {
                             "$ref": "#/$defs/mediaItem"
                         }
+                    },
+                    {
+                        "$ref": "#/$defs/translations"
                     }
                 ]
             }
@@ -949,6 +960,13 @@
                         "null"
                     ]
                 }
+            }
+        },
+        "translations": {
+            "title": "Translations",
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
             }
         }
     }

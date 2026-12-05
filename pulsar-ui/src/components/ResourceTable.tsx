@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { fieldComponents } from '@/fields';
+import { componentsFor } from '@/fields';
 import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
 
 export type RowSelection = {
@@ -85,7 +85,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                                 </TableCell>
                             )}
                             {fields.map((field) => {
-                                const Index = fieldComponents(field.component).Index;
+                                const Index = componentsFor(field).Index;
 
                                 return (
                                     <TableCell key={field.attribute}>

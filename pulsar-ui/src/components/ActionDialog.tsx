@@ -12,7 +12,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { fieldComponents, typedValues } from '@/fields';
+import { componentsFor, typedValues } from '@/fields';
 import type { ResourceAction } from '@/protocol';
 
 export function actionUrl(panelPath: string, resourceKey: string, actionKey: string) {
@@ -74,7 +74,7 @@ export function ActionButton({ action, url, ids, size = 'default', onDone = () =
                         </p>
                     )}
                     {action.fields.map((field) => {
-                        const Input = fieldComponents(field.component).Form;
+                        const Input = componentsFor(field).Form;
                         if (!Input) {
                             return null;
                         }

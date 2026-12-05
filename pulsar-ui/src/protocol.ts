@@ -42,7 +42,7 @@ export type Timestamp = string;
  * via the `definition` "value".
  */
 export type FieldValue =
-    string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[];
+    string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[] | Translations;
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "actionKeys".
@@ -303,6 +303,12 @@ export interface FieldDescriptor {
      * For url fields: text to show instead of the address.
      */
     link_text?: string | null;
+    /**
+     * For translatable fields: the languages, the default first. The detail and form values are then a map of language to text.
+     *
+     * @minItems 1
+     */
+    locales?: [string, ...string[]];
 }
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
@@ -422,6 +428,13 @@ export interface MediaItem {
     mime_type: string;
     url: string;
     thumbnail_url: string | null;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "translations".
+ */
+export interface Translations {
+    [k: string]: string;
 }
 export interface ResourceRecord {
     id: number;

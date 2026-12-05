@@ -14,7 +14,7 @@ import {
 import { ActionButton, actionUrl } from '@/components/ActionDialog';
 import { RelationCard, RelationSkeleton } from '@/components/RelationCard';
 import { Button } from '@/components/ui/button';
-import { fieldComponents } from '@/fields';
+import { componentsFor } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceDetailProps } from '@/protocol';
 
@@ -58,7 +58,7 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
             </div>
             <dl className="grid max-w-3xl grid-cols-[12rem_1fr] gap-x-6 gap-y-3 rounded-lg border p-6">
                 {values.map((field) => {
-                    const Detail = fieldComponents(field.component).Detail;
+                    const Detail = componentsFor(field).Detail;
 
                     return (
                         <div key={field.attribute} className="contents">

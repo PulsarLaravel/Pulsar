@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '@/protocol';
+import type { FieldDescriptor, Translations } from '@/protocol';
 
 import { BadgeField } from './BadgeField';
 import { BelongsToField } from './BelongsToField';
@@ -14,6 +14,7 @@ import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
 import { TagsField } from './TagsField';
 import { TextField } from './TextField';
+import { translatable, translationValues } from './TranslatableField';
 import { UrlField } from './UrlField';
 import type { FieldComponents } from './types';
 
@@ -41,10 +42,19 @@ export function fieldComponents(component: FieldDescriptor['component']): FieldC
     return fields[component] ?? fields.text;
 }
 
+export function componentsFor(field: FieldDescriptor): FieldComponents {
+    const components = fieldComponents(field.component);
+    if (!field.locales) {
+        return components;
+    }
+
+    return translatable(components);
+}
+
 export function typedValues(
     descriptors: FieldDescriptor[],
     submitted: Record<string, unknown>,
-): Record<string, string | number | (string | number)[] | MediaReference[] | null> {
+): Record<string, string | number | (string | number)[] | MediaReference[] | Translations | null> {
     return Object.fromEntries(
         descriptors
             .filter((field) => field.visibility.form)
@@ -53,6 +63,9 @@ export function typedValues(
 }
 
 function typedValue(field: FieldDescriptor, submitted: unknown) {
+    if (field.locales) {
+        return translationValues(field, submitted);
+    }
     if (field.component === 'checklist') {
         return checkedValues(field, submitted);
     }
