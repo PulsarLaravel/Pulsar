@@ -70,9 +70,11 @@ Error responses:
   attribute,
   label,
   component: "text" | "number" | "select" | "datetime" | "date" | "decimal" | "color" | "badge"
-           | "belongs_to" | "has_many" | "morph_to" | "morph_many" | "checklist" | "markdown" | "tags",
+           | "belongs_to" | "has_many" | "morph_to" | "morph_many" | "checklist" | "markdown" | "tags"
+           | "image" | "images" | "file",
   required: bool,
   min?, max?, suffix?, grouped?, places?, rendered?,
+  accept?: [mime type], max_size?, max_files?, upload_url?,
   options?: [{value, label}],
   resource?, locked?,
   types?: [{value, resource, label}],
@@ -206,6 +208,22 @@ posts an array of names. `options` are suggestions, not a limit: any name may be
 drops empty ones and repeats, and answers 422 on the field when a name is longer than 50 characters
 (`Each tag may not be longer than 50 characters.`) or there are more than 20 (`There may not be more than 20
 tags.`).
+
+**Media.** `image`, `images` and `file` fields aren't columns. Their value is a list of
+`{id, name, size, mime_type, url, thumbnail_url}`: `url` and `thumbnail_url` are panel paths that serve the file only
+to a user who may view the record, and `thumbnail_url` is `null` for anything but an image field. `image` and `file`
+hold at most one item; `images` at most `max_files`. `accept` lists the MIME types allowed (empty: any) and `max_size`
+is in bytes.
+
+Files are uploaded before the form is saved: the UI posts each one as multipart `file` to the field's `upload_url`,
+with the `X-XSRF-TOKEN` header, and gets `{token, name, size, mime_type}` back. The server judges the type from the
+file's bytes, not its name, and answers 422 with `errors.file` (`The file field must be a file of type: pdf.`,
+`The file field must not be greater than 10240 kilobytes.`, `The file field is required.`) or 403 when the user
+can't write that resource or field. A form then posts the field as a list of `{"id": n}` (keep) and
+`{"upload": "token"}` (add). Saving keeps the listed media in order, deletes the rest and attaches the uploads, in
+the record's transaction. A token that isn't the user's, was made for another field or expired (24 hours), or an
+id that isn't already the record's, is `The selected {label} is invalid.`; too many items is
+`The {label} field must not have more than {n} items.`
 
 **Teams.** When the panel has teams, every page shares `team`: `{current: {id, label} | null, options: [{id,
 label}]}`, ids as strings. Without teams, or for a guest, `team` is `null`. The current team is kept in the

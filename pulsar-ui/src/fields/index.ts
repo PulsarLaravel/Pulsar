@@ -9,6 +9,7 @@ import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
 import { DecimalField } from './DecimalField';
 import { MarkdownField } from './MarkdownField';
+import { FileField, ImageField, ImagesField } from './MediaFields';
 import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
 import { TagsField } from './TagsField';
@@ -29,6 +30,9 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     checklist: ChecklistField,
     markdown: MarkdownField,
     tags: TagsField,
+    image: ImageField,
+    images: ImagesField,
+    file: FileField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {
@@ -38,7 +42,7 @@ export function fieldComponents(component: FieldDescriptor['component']): FieldC
 export function typedValues(
     descriptors: FieldDescriptor[],
     submitted: Record<string, unknown>,
-): Record<string, string | number | (string | number)[] | null> {
+): Record<string, string | number | (string | number)[] | MediaReference[] | null> {
     return Object.fromEntries(
         descriptors
             .filter((field) => field.visibility.form)
@@ -52,6 +56,9 @@ function typedValue(field: FieldDescriptor, submitted: unknown) {
     }
     if (field.component === 'tags') {
         return tagNames(submitted);
+    }
+    if (field.component === 'image' || field.component === 'images' || field.component === 'file') {
+        return mediaReferences(submitted);
     }
     if (submitted === undefined || submitted === '') {
         return null;
@@ -83,4 +90,21 @@ function tagNames(submitted: unknown) {
     }
 
     return submitted.map((name) => String(name).trim()).filter((name) => name !== '');
+}
+
+type MediaReference = { id: number } | { upload: string };
+
+function mediaReferences(submitted: unknown): MediaReference[] {
+    if (typeof submitted !== 'string') {
+        return [];
+    }
+    try {
+        const parsed = JSON.parse(submitted);
+
+        return Array.isArray(parsed)
+            ? parsed
+            : [];
+    } catch {
+        return [];
+    }
 }

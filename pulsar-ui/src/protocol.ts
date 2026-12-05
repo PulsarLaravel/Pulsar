@@ -33,7 +33,8 @@ export type Timestamp = string;
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "value".
  */
-export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue | (string | number)[];
+export type FieldValue =
+    string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[];
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "actionKeys".
@@ -246,7 +247,10 @@ export interface FieldDescriptor {
         | 'decimal'
         | 'checklist'
         | 'markdown'
-        | 'tags';
+        | 'tags'
+        | 'image'
+        | 'images'
+        | 'file';
     required: boolean;
     min?: number | string;
     max?: number | string;
@@ -261,6 +265,10 @@ export interface FieldDescriptor {
     };
     places?: number;
     rendered?: boolean;
+    accept?: string[];
+    max_size?: number;
+    max_files?: number;
+    upload_url?: string;
     visibility: {
         index: boolean;
         detail: boolean;
@@ -373,6 +381,18 @@ export interface ResourceAction {
     destructive: boolean;
     confirm: string | null;
     fields: FieldDescriptors;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "mediaItem".
+ */
+export interface MediaItem {
+    id: number;
+    name: string;
+    size: number;
+    mime_type: string;
+    url: string;
+    thumbnail_url: string | null;
 }
 export interface ResourceRecord {
     id: number;

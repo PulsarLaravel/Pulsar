@@ -36,7 +36,10 @@
                 "decimal",
                 "checklist",
                 "markdown",
-                "tags"
+                "tags",
+                "image",
+                "images",
+                "file"
             ]
         },
         "required": {
@@ -98,6 +101,24 @@
         "rendered": {
             "type": "boolean"
         },
+        "accept": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "max_size": {
+            "type": "integer",
+            "minimum": 1
+        },
+        "max_files": {
+            "type": "integer",
+            "minimum": 1
+        },
+        "upload_url": {
+            "type": "string",
+            "pattern": "^/"
+        },
         "visibility": {
             "type": "object",
             "additionalProperties": false,
@@ -127,7 +148,7 @@
         },
         "value": {
             "title": "FieldValue",
-            "tsType": "string | number | boolean | null | RelatedValue | MorphValue | (string | number)[]",
+            "tsType": "string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[]",
             "if": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
@@ -158,6 +179,12 @@
                                 "string",
                                 "number"
                             ]
+                        }
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/mediaItem"
                         }
                     }
                 ]
@@ -877,6 +904,44 @@
                     "$ref": "#/$defs/progressMetric"
                 }
             ]
+        },
+        "mediaItem": {
+            "title": "MediaItem",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "id",
+                "name",
+                "size",
+                "mime_type",
+                "url",
+                "thumbnail_url"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "mime_type": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string",
+                    "pattern": "^/"
+                },
+                "thumbnail_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            }
         }
     }
 }
