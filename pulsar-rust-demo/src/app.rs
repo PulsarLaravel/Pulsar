@@ -102,6 +102,7 @@ pub fn media_library(config: &laravel::config::Config) -> MediaLibrary {
     panel::media::private_disk(&mut library);
     panel::media::register::<CarsResource>(&mut library);
     panel::media::register::<CompaniesResource>(&mut library);
+    panel::media::register::<ReservationsResource>(&mut library);
 
     library
 }

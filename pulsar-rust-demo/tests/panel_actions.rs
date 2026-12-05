@@ -80,7 +80,7 @@ async fn detail_lists_runnable_actions(app: Application) -> laravel::Result<()> 
         .iter()
         .filter_map(|field| field["attribute"].as_str())
         .collect();
-    assert_eq!(check_in, ["odometer", "fuel", "notes", "damage"]);
+    assert_eq!(check_in, ["odometer", "fuel", "notes", "damage", "damage_photos"]);
     Ok(())
 }
 
@@ -333,6 +333,18 @@ cars_with_actions!(
     vec![Action::new("close", "Close", nothing).fields(vec![Field::badge("Status", Car::status)])]
 );
 cars_with_actions!(
+    StrayMediaAction,
+    vec![Action::new("close", "Close", nothing).fields(vec![panel::media::images("Scans", "scans")])]
+);
+cars_with_actions!(
+    BulkMediaAction,
+    vec![
+        Action::new("close", "Close", nothing)
+            .bulk()
+            .fields(vec![panel::media::images("Photos", "photos")])
+    ]
+);
+cars_with_actions!(
     IdsAction,
     vec![Action::new("close", "Close", nothing).fields(vec![Field::text_input("Ids", "ids")])]
 );
@@ -360,7 +372,7 @@ fn action_fields_use_form_components() {
 
     assert_eq!(
         error,
-        r#"panel: action "close" on "cars" can't ask for "status": only text, number, select and date fields can"#
+        r#"panel: action "close" on "cars" can't ask for "status": only text, number, select, date and media fields can"#
     );
 }
 
@@ -369,4 +381,24 @@ fn action_fields_cant_be_named_ids() {
     let error = panel::Erased::<IdsAction>::default().validate().unwrap_err();
 
     assert_eq!(error, r#"panel: action "close" on "cars" can't name a field "ids""#);
+}
+
+#[test]
+fn action_media_fields_must_be_resource_media_fields() {
+    let error = panel::Erased::<StrayMediaAction>::default().validate().unwrap_err();
+
+    assert_eq!(
+        error,
+        r#"panel: action "close" on "cars" has media field "scans" that isn't a media field of the resource"#
+    );
+}
+
+#[test]
+fn bulk_actions_cant_have_media_fields() {
+    let error = panel::Erased::<BulkMediaAction>::default().validate().unwrap_err();
+
+    assert_eq!(
+        error,
+        r#"panel: bulk action "close" on "cars" can't have media field "photos""#
+    );
 }

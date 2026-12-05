@@ -43,6 +43,7 @@ impl Resource for ReservationsResource {
                 .filterable(),
             Field::text("Flight number", Reservation::flight_number),
             Field::datetime("Arrival", Reservation::arrival_at).hide_from_index(),
+            damage_photos_field().hide_from_index(),
             Field::url_input("Google Calendar", "google_calendar")
                 .link_text("Add to Google Calendar")
                 .hide_from_index()
@@ -77,6 +78,7 @@ impl Resource for ReservationsResource {
                     fuel_field(),
                     Field::text_input("Notes", "notes").max(500),
                     Field::text_input("Damage", "damage").max(2000),
+                    damage_photos_field(),
                 ])
                 .can(in_status("active")),
             Action::new("cancel", "Cancel", cancel)
@@ -161,6 +163,12 @@ fn airport_pickups(_user: &User, query: Builder<Reservation>) -> Builder<Reserva
         .filter(Reservation::starts_at.ge(now))
         .filter(Reservation::starts_at.le(now.plus(48.hours())))
         .order_by(Reservation::starts_at.asc())
+}
+
+fn damage_photos_field() -> Field<Reservation, User> {
+    panel::media::images("Damage photos", "damage_photos")
+        .accept(["image/jpeg", "image/png"])
+        .max_files(10)
 }
 
 fn odometer_field() -> Field<Reservation, User> {

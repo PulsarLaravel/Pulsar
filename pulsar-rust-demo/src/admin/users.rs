@@ -39,6 +39,7 @@ impl<C: Permissions<User = User>> Resource for UsersResource<C> {
                 .searchable(),
             Field::belongs_to::<CompaniesResource>("Company", User::company_id),
             Field::text("Title", User::title).max(120),
+            Field::markdown("Preferences", User::preferences),
             roles_field::<C>(),
         ]
     }

@@ -359,6 +359,33 @@ pub(crate) struct UploadForm {
     file: Option<UploadedFile>,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct ActionUploadParams {
+    key: String,
+    action: String,
+    field: String,
+}
+
+pub(crate) async fn action_upload<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<ActionUploadParams>,
+    Valid(form): Valid<UploadForm>,
+) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let Some(rules) = resource
+        .action_upload_rules(&user, &params.action, &params.field)
+        .await?
+    else {
+        laravel::abort!(403);
+    };
+
+    stage(&user, &params.key, &params.field, &rules, form).await
+}
+
 pub(crate) async fn upload<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
@@ -372,7 +399,18 @@ pub(crate) async fn upload<U: Authenticatable>(
     let Some(rules) = resource.upload_rules(&user, &params.field).await? else {
         laravel::abort!(403);
     };
-    if let Some(problem) = upload_problem(&rules, form.file.as_ref()) {
+
+    stage(&user, &params.key, &params.field, &rules, form).await
+}
+
+async fn stage<U: Authenticatable>(
+    user: &U,
+    resource: &str,
+    attribute: &str,
+    rules: &UploadRules,
+    form: UploadForm,
+) -> laravel::Result<Response> {
+    if let Some(problem) = upload_problem(rules, form.file.as_ref()) {
         return Ok(upload_failure(problem));
     }
     let Some(file) = form.file else {
@@ -381,7 +419,7 @@ pub(crate) async fn upload<U: Authenticatable>(
 
     let token = new_token();
     let name = safe_file_name(file.client_name());
-    let directory = staging_directory(&owner_of(&user), &params.key, &params.field, &token);
+    let directory = staging_directory(&owner_of(user), resource, attribute, &token);
     let content = file.bytes().await?;
     storage::disk(&upload_disk().await?)?
         .put(&format!("{directory}/{name}"), content)
@@ -483,6 +521,26 @@ pub(crate) async fn save<M: Model, U: Authenticatable + Clone>(
     }
 
     (media.hooks.sync)(user.clone(), record, slots).await
+}
+
+pub(crate) async fn append<M: Model, U: Authenticatable + Clone>(
+    user: &U,
+    resource: &str,
+    field: &Field<M, U>,
+    record: M,
+    references: Vec<Value>,
+) -> laravel::Result<()> {
+    let Some(media) = field.media_parts() else {
+        return Ok(());
+    };
+    let current = (media.hooks.load)(user.clone(), record.clone()).await?;
+    let mut kept: Vec<Value> = current
+        .iter()
+        .map(|item| json!({ "id": item.id }))
+        .collect();
+    kept.extend(references);
+
+    save(user, resource, field, record, kept).await
 }
 
 pub(crate) async fn clear_staged(user: &str, resource: &str, lists: &[(&'static str, Vec<Value>)]) {

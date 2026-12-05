@@ -167,6 +167,13 @@ pub trait ErasedResource<U>: Send + Sync {
         attribute: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Option<crate::media::UploadRules>>>;
 
+    fn action_upload_rules<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        attribute: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Option<crate::media::UploadRules>>>;
+
     fn serve_media<'a>(
         &'a self,
         user: &'a U,
@@ -423,6 +430,27 @@ where
             }
 
             Ok(crate::media::upload_rules(&R::fields(), attribute))
+        })
+    }
+
+    fn action_upload_rules<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        attribute: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Option<crate::media::UploadRules>>> {
+        Box::pin(async move {
+            if !R::view_any(user).await?.allowed() {
+                return Ok(None);
+            }
+            let Some(action) = R::actions().into_iter().find(|listed| listed.key == action) else {
+                return Ok(None);
+            };
+            if !crate::action_allowed(user, R::KEY, action.key).await? {
+                return Ok(None);
+            }
+
+            Ok(crate::media::upload_rules(&action.fields, attribute))
         })
     }
 
@@ -1129,9 +1157,13 @@ fn validate_actions<R: Resource>() -> Result<(), String> {
                     R::KEY
                 ));
             }
+            if field.media_parts().is_some() {
+                check_action_media::<R>(&action, field)?;
+                continue;
+            }
             if !ACTION_COMPONENTS.contains(&field.component()) {
                 return Err(format!(
-                    "panel: action {:?} on {:?} can't ask for {:?}: only text, number, select and date fields can",
+                    "panel: action {:?} on {:?} can't ask for {:?}: only text, number, select, date and media fields can",
                     action.key,
                     R::KEY,
                     field.attribute
@@ -1151,6 +1183,33 @@ fn validate_actions<R: Resource>() -> Result<(), String> {
     Ok(())
 }
 
+fn check_action_media<R: Resource>(
+    action: &Action<R::Model, R::User>,
+    field: &Field<R::Model, R::User>,
+) -> Result<(), String> {
+    if action.bulk {
+        return Err(format!(
+            "panel: bulk action {:?} on {:?} can't have media field {:?}",
+            action.key,
+            R::KEY,
+            field.attribute
+        ));
+    }
+    let mirrored = R::fields()
+        .iter()
+        .any(|listed| listed.attribute == field.attribute && listed.media_parts().is_some());
+    if !mirrored {
+        return Err(format!(
+            "panel: action {:?} on {:?} has media field {:?} that isn't a media field of the resource",
+            action.key,
+            R::KEY,
+            field.attribute
+        ));
+    }
+
+    Ok(())
+}
+
 async fn describe_actions<R: Resource>(user: &R::User) -> laravel::Result<Vec<Value>> {
     let mut descriptors = Vec::new();
     for action in R::actions() {
@@ -1158,6 +1217,15 @@ async fn describe_actions<R: Resource>(user: &R::User) -> laravel::Result<Vec<Va
         for field in &action.fields {
             let mut descriptor = field.descriptor(user).await?;
             descriptor["visibility"] = json!({ "index": false, "detail": false, "form": true });
+            if field.media_parts().is_some() {
+                descriptor["upload_url"] = json!(format!(
+                    "{}/uploads/{}/actions/{}/{}",
+                    crate::panel_path(),
+                    R::KEY,
+                    action.key,
+                    field.attribute
+                ));
+            }
             fields.push(descriptor);
         }
         descriptors.push(json!({
@@ -1231,6 +1299,9 @@ where
             failures.push(Failure { id: *id, reason });
         }
     }
+    if failures.is_empty() {
+        crate::media::clear_staged(&crate::media::owner_of(user), R::KEY, &input.media).await;
+    }
 
     Ok(Some(summary(action.label, R::NAME, ids.len(), &failures)))
 }
@@ -1245,15 +1316,18 @@ async fn run_and_record<R: Resource>(
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
-    let Some(ran) = ran else {
+    if ran.is_none() && input.media.is_empty() {
         return run_one::<R>(user, action, id, input).await;
-    };
+    }
 
     laravel::db::transaction(async |_tx| {
         let reason = run_one::<R>(user, action, id, input).await?;
         if reason.is_some() {
             return Ok(reason);
         }
+        let Some(ran) = ran else {
+            return Ok(None);
+        };
         ran(user.clone(), R::KEY, action.key, id).await?;
 
         Ok(None)
@@ -1284,9 +1358,34 @@ where
     if !action.allows(user, &record) {
         return Ok(Some("not allowed".to_owned()));
     }
-    (action.run)(user.clone(), record, input).await?;
+    let media = input.media.clone();
+    (action.run)(user.clone(), record.clone(), input).await?;
+    append_action_media::<R>(user, action, record, media).await?;
 
     Ok(None)
+}
+
+async fn append_action_media<R: Resource>(
+    user: &R::User,
+    action: &Action<R::Model, R::User>,
+    record: R::Model,
+    media: Vec<(&'static str, Vec<Value>)>,
+) -> laravel::Result<()> {
+    for (attribute, references) in media {
+        if references.is_empty() {
+            continue;
+        }
+        let Some(field) = action
+            .fields
+            .iter()
+            .find(|field| field.attribute == attribute)
+        else {
+            continue;
+        };
+        crate::media::append(user, R::KEY, field, record.clone(), references).await?;
+    }
+
+    Ok(())
 }
 
 fn action_ids<M, U>(action: &Action<M, U>, raw: Option<&Value>) -> laravel::Result<Vec<u64>> {
@@ -1312,6 +1411,24 @@ fn action_ids<M, U>(action: &Action<M, U>, raw: Option<&Value>) -> laravel::Resu
     Ok(ids.unwrap_or_default())
 }
 
+fn action_media_references<M: Model, U>(
+    field: &Field<M, U>,
+    value: Option<&Value>,
+) -> Result<Vec<Value>, String> {
+    let references = crate::media::checked_references(field, value.unwrap_or(&Value::Null))?;
+    if references
+        .iter()
+        .any(|reference| reference.get("upload").is_none())
+    {
+        return Err(field.selected_message());
+    }
+    if references.is_empty() && field.is_required() {
+        return Err(field.required_message());
+    }
+
+    Ok(references)
+}
+
 async fn validate_action_input<M: Model, U>(
     user: &U,
     action: &Action<M, U>,
@@ -1333,8 +1450,18 @@ async fn validate_action_input<M: Model, U>(
     }
 
     let mut values = Map::new();
+    let mut media = Vec::new();
     for field in &action.fields {
         let attribute = field.attribute.to_owned();
+        if field.media_parts().is_some() {
+            match action_media_references(field, body.get(&attribute)) {
+                Ok(references) => media.push((field.attribute, references)),
+                Err(message) => {
+                    errors.add(attribute, message);
+                }
+            }
+            continue;
+        }
         let value = match body.get(&attribute) {
             Some(value) if !value.is_null() && value.as_str() != Some("") => value,
             _ => {
@@ -1357,7 +1484,7 @@ async fn validate_action_input<M: Model, U>(
         return Err(errors.into());
     }
 
-    Ok(ActionInput::new(values))
+    Ok(ActionInput::new(values, media))
 }
 
 async fn checked_value<M: Model, U>(

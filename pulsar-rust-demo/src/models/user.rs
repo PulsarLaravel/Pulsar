@@ -21,6 +21,8 @@ pub struct User {
     pub title: String,
     #[default]
     pub phone: String,
+    #[default]
+    pub preferences: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

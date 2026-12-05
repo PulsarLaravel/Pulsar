@@ -176,10 +176,9 @@ impl<M: Model, U> Field<M, U> {
         let mut field = Self::bind(label, "datetime", column);
         field.hide_form = true;
         field.read = Arc::new(move |model: &M| {
-            column
-                .get(model)
-                .moment()
-                .map_or(Value::Null, |timestamp| json!(timestamp.format("%Y-%m-%dT%H:%M:%SZ")))
+            column.get(model).moment().map_or(Value::Null, |timestamp| {
+                json!(timestamp.format("%Y-%m-%dT%H:%M:%SZ"))
+            })
         });
 
         field

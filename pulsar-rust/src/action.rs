@@ -83,11 +83,12 @@ impl<M, U> Action<M, U> {
 #[derive(Clone, Debug, Default)]
 pub struct ActionInput {
     values: Map<String, Value>,
+    pub(crate) media: Vec<(&'static str, Vec<Value>)>,
 }
 
 impl ActionInput {
-    pub(crate) fn new(values: Map<String, Value>) -> Self {
-        Self { values }
+    pub(crate) fn new(values: Map<String, Value>, media: Vec<(&'static str, Vec<Value>)>) -> Self {
+        Self { values, media }
     }
 
     pub fn value(&self, name: &str) -> Option<&Value> {

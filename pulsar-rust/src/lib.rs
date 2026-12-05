@@ -486,6 +486,10 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                                 media::show::<U>,
                             );
                             route.post("/uploads/{key}/{field}", media::upload::<U>);
+                            route.post(
+                                "/uploads/{key}/actions/{action}/{field}",
+                                media::action_upload::<U>,
+                            );
                             route.post("/team", teams::switch::<U>);
                             route.get("/search", search::search::<U>);
                             if ai_routes {
