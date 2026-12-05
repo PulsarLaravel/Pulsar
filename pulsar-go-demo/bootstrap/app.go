@@ -25,7 +25,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		Packages: []laravel.Package{panel.New(configurePanel)},
+		Packages: []laravel.Package{panel.New(ConfigurePanel)},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -65,7 +65,7 @@ func share(r *web.Request) (inertia.Props, error) {
 	}, nil
 }
 
-func configurePanel(options *panel.Options) {
+func ConfigurePanel(options *panel.Options) {
 	options.Name = "Fleet Go"
 	options.Gate = func(r *web.Request) (bool, error) {
 		return models.CurrentUser(r.Context()).IsAdmin, nil

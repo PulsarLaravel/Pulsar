@@ -8,9 +8,13 @@ import (
 	"sync/atomic"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"panel.local/panel"
 
+	"app/admin"
 	"app/bootstrap"
 	"app/models"
 	"app/tests"
@@ -137,4 +141,44 @@ func TestOnlySuperAdminsCreateLocations(t *testing.T) {
 
 	client.ActingAs(&coordinator).Get("/admin/resources/locations/new").AssertForbidden()
 	client.ActingAs(&admin).Get("/admin/resources/locations/new").AssertOK()
+}
+
+func clientWithLocations(t *testing.T, locations panel.Resource[models.Location, models.User]) *laraveltest.Client {
+	t.Helper()
+	options := bootstrap.Options()
+	options.Packages = []laravel.Package{panel.New(bootstrap.ConfigurePanel, func(panelOptions *panel.Options) {
+		panelOptions.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, locations, admin.Unavailabilities}
+	})}
+
+	return tests.NewWith(t, options).Seed("fleet")
+}
+
+func TestRelatedRecordOutsideScopeShowsOnlyItsID(t *testing.T) {
+	locations := admin.Locations
+	locations.Scope = func(_ context.Context, _ *models.User, query *model.Builder[models.Location]) (*model.Builder[models.Location], error) {
+		return query.WhereRaw("id <> ?", 1), nil
+	}
+	client := clientWithLocations(t, locations)
+	superAdmin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/cars/1")
+
+	want := map[string]any{"id": float64(1), "title": nil, "href": nil}
+	if got := page.Props["record"].(map[string]any)["values"].(map[string]any)["location_id"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("location_id = %#v, want %#v", got, want)
+	}
+}
+
+func TestRelatedRecordTheViewerCannotOpenHasNoLink(t *testing.T) {
+	locations := admin.Locations
+	locations.Policy.View = nil
+	client := clientWithLocations(t, locations)
+	superAdmin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/cars/1")
+
+	want := map[string]any{"id": float64(1), "title": "Acme O'Hare Garage", "href": nil}
+	if got := page.Props["record"].(map[string]any)["values"].(map[string]any)["location_id"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("location_id = %#v, want %#v", got, want)
+	}
 }
