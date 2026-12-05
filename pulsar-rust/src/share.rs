@@ -23,6 +23,7 @@ pub type Describe<U> = Arc<dyn Fn(&U) -> Value + Send + Sync>;
 pub struct Shared<U> {
     pub name: String,
     pub path: String,
+    pub tokens: bool,
     pub describe: Option<Describe<U>>,
     pub share: Option<Share>,
     pub resources: Registry<U>,
@@ -46,7 +47,14 @@ impl<U: Authenticatable> Shared<U> {
         for (key, value) in app {
             props.insert(key, value);
         }
-        props.insert("panel", json!({ "name": self.name, "path": self.path }));
+        let tokens_url = match self.tokens {
+            true => json!(format!("{}/tokens", self.path)),
+            false => Value::Null,
+        };
+        props.insert(
+            "panel",
+            json!({ "name": self.name, "path": self.path, "tokens_url": tokens_url }),
+        );
         props.insert("auth", json!({ "user": user }));
         props.insert("navigation", Value::Array(navigation));
         props.insert("team", crate::teams::shared_teams());

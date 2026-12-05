@@ -9,6 +9,7 @@ mod lens;
 mod login;
 #[cfg(feature = "spatie-markdown")]
 mod markdown;
+mod mcp;
 pub mod media;
 mod pages;
 #[cfg(feature = "spatie-permission")]
@@ -21,6 +22,8 @@ pub mod spreadsheet;
 #[cfg(feature = "spatie-tags")]
 pub mod tags;
 mod teams;
+mod tokens;
+mod tools;
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -32,6 +35,7 @@ use laravel::config::{Config, Env, Section};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::{Next, Request, Response};
+use laravel::model::{ComparableTo, Model};
 use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
@@ -48,10 +52,13 @@ pub use resource::{
 pub use share::Share;
 pub use spreadsheet::{Cell, Spreadsheets};
 pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id};
+pub use tokens::issue_token;
 
 pub(crate) use teams::action_allowed;
 
 use share::{Describe, Shared};
+
+laravel::db::migrations!(fn token_migrations = "database/migrations");
 
 pub const NAMESPACE: &str = "panel";
 
@@ -80,6 +87,7 @@ pub struct PanelServiceProvider<U> {
     markdown: Option<teams::MarkdownRenderer>,
     upload_disk: Option<String>,
     spreadsheets: Option<Spreadsheets>,
+    mcp: Option<tokens::FindUser<U>>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -107,6 +115,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             markdown: None,
             upload_disk: None,
             spreadsheets: None,
+            mcp: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -182,6 +191,24 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
     {
         self.markdown = Some(Arc::new(move |source| Box::pin(render(source))));
 
+        self
+    }
+
+    pub fn mcp(mut self) -> Self
+    where
+        U: Model,
+        u64: ComparableTo<<U as Model>::Key>,
+    {
+        self.mcp = Some(tokens::find_user(|id: String| async move {
+            let Ok(id) = id.parse::<u64>() else {
+                return Ok(None);
+            };
+
+            laravel::model::__query::<U>()
+                .filter(<U as Model>::META.key.eq(id))
+                .first()
+                .await
+        }));
         self
     }
 
@@ -312,9 +339,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     fn register(&self, app: &mut Registrar) {
         let path = normalize_path(&app.config().section::<PanelConfig>().path);
         let registry = Registry::new(self.resources.clone());
+        let name = self.name.clone().unwrap_or_else(|| "Admin".to_owned());
         let shared = Arc::new(Shared {
-            name: self.name.clone().unwrap_or_else(|| "Admin".to_owned()),
+            name: name.clone(),
             path: path.clone(),
+            tokens: self.mcp.is_some(),
             describe: self.describe.clone(),
             share: self.share.clone(),
             resources: registry.clone(),
@@ -326,9 +355,17 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             action_ran: self.action_ran.clone(),
         };
         let context = PanelContext::new(hooks.clone(), self.before_request.clone());
+        let token_context = tokens::TokenContext {
+            hooks: hooks.clone(),
+            before: self.before_request.clone(),
+        };
+        let mcp = self.mcp.clone();
         let gate = Gate::<U> {
             allows: self.gate.clone(),
         };
+        let gate_for_mcp = gate.clone();
+        let endpoint_path = path.clone();
+        let mcp_routes = self.mcp.is_some();
 
         app.routing().assets(NAMESPACE, laravel::embed!("dist"));
         app.views()
@@ -387,8 +424,35 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             );
                             route.post("/uploads/{key}/{field}", media::upload::<U>);
                             route.post("/team", teams::switch::<U>);
+                            if mcp_routes {
+                                route.get("/tokens", tokens::page::<U>);
+                                route.post("/tokens", tokens::create::<U>);
+                                route.delete("/tokens/{id}", tokens::revoke::<U>);
+                            }
                         });
                 });
+        });
+        let Some(find) = mcp else {
+            return;
+        };
+        app.migrations().add(token_migrations());
+        app.instance(tokens::TokenGuard::<U> { find });
+        app.instance(mcp::ServerName(name));
+        let endpoint_gate = gate_for_mcp;
+        let endpoint_path = endpoint_path;
+        app.routing().routes(move |route| {
+            route.prefix(&endpoint_path).group(|route| {
+                route.get("/mcp", mcp::method_not_allowed);
+                route.delete("/mcp", mcp::method_not_allowed);
+                route
+                    .middleware(tokens::BearerToken)
+                    .middleware(laravel::auth::Authenticate::via::<tokens::TokenGuard<U>>())
+                    .middleware(token_context.clone())
+                    .middleware(endpoint_gate.clone())
+                    .group(|route| {
+                        route.post("/mcp", mcp::endpoint::<U>);
+                    });
+            });
         });
     }
 

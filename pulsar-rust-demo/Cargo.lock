@@ -4138,6 +4138,7 @@ dependencies = [
  "panel",
  "serde",
  "serde_json",
+ "sha2",
  "spatie-laravel-activitylog",
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",

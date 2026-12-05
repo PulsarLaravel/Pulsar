@@ -16,7 +16,7 @@ const TEAM_KEY: &str = "panel.team";
 const TEAMS_KEY: &str = "panel.teams";
 const SESSION_KEY: &str = "panel.team";
 const IN_PANEL_KEY: &str = "panel.in_panel";
-const USER_KEY: &str = "panel.user";
+pub(crate) const USER_KEY: &str = "panel.user";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Team {
@@ -125,6 +125,14 @@ pub(crate) async fn action_ran_hook<U: Authenticatable>() -> laravel::Result<Opt
     let hooks = laravel::resolve::<Hooks<U>>().await?;
 
     Ok(hooks.action_ran.clone())
+}
+
+pub(crate) fn enter_panel() {
+    context::add_hidden(IN_PANEL_KEY, true);
+}
+
+pub(crate) fn share_teams(current: Option<&Team>, teams: &[Team]) {
+    context::add_hidden(TEAMS_KEY, describe(current, teams));
 }
 
 pub fn in_panel() -> bool {
