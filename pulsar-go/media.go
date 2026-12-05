@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"mime"
 	"net/http"
 	"path"
 	"reflect"
@@ -153,11 +154,13 @@ func (f Field) checkMedia(value any) ([]any, string) {
 		return nil, f.message("max_files", "The :attribute field must not have more than :max items.", ":max", strconv.Itoa(f.maxFiles))
 	}
 	references := make([]any, 0, len(posted))
+	seen := make(map[mediaReference]bool, len(posted))
 	for _, item := range posted {
 		reference, ok := parseMediaReference(item)
-		if !ok {
+		if !ok || seen[reference] {
 			return nil, f.invalidMessage()
 		}
+		seen[reference] = true
 		references = append(references, reference)
 	}
 
@@ -473,10 +476,26 @@ func (res Resource[M, U]) serveMedia(ctx context.Context, id, mediaID int64, con
 			return web.Abort(http.StatusNotFound), nil
 		}
 
-		return field.media.open(ctx, record, mediaID, conversion)
+		response, err := field.media.open(ctx, record, mediaID, conversion)
+		if err != nil || response == nil {
+			return response, err
+		}
+
+		return guardedMedia(response, items[index]), nil
 	}
 
 	return web.Abort(http.StatusNotFound), nil
+}
+
+var inlineMimeTypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "application/pdf"}
+
+func guardedMedia(response *web.Response, item MediaItem) *web.Response {
+	response = response.WithHeader("X-Content-Type-Options", "nosniff")
+	if slices.Contains(inlineMimeTypes, item.MimeType) {
+		return response
+	}
+
+	return response.WithHeader("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": item.Name}))
 }
 
 func (p *Panel) media(r *web.Request) *web.Response {

@@ -64,6 +64,9 @@ fn mime_of(name: &str) -> &'static str {
     if name.ends_with(".png") {
         return "image/png";
     }
+    if name.ends_with(".html") {
+        return "text/html";
+    }
 
     "application/pdf"
 }
@@ -148,6 +151,7 @@ impl Resource for MediaCompanies {
                 .accept(["image/png"])
                 .max_files(2),
         );
+        fields.push(Field::file("Dossier", "dossier", hooks("dossier")));
         fields.push(
             Field::file("Brochure", "brochure", hooks("brochure"))
                 .accept(["application/pdf"])
@@ -555,5 +559,86 @@ async fn serving_media_keeps_to_the_record_and_its_scope(app: Application) -> la
         .acting_as(&admin)
         .await
         .assert_status(200);
+    Ok(())
+}
+
+#[laravel::test(app = app_with_media_companies)]
+async fn repeated_media_items_are_invalid(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let first = stage(&app, &admin, "gallery", Attachment::from_data(LOGO.to_vec(), "one.png")).await;
+    app.put("/admin/resources/companies/1")
+        .acting_as(&admin)
+        .json(json!({ "gallery": upload_of(&first) }))
+        .await
+        .assert_redirect_to("/admin/resources/companies/1");
+    let second = stage(&app, &admin, "gallery", Attachment::from_data(LOGO.to_vec(), "two.png")).await;
+
+    for (name, items) in [
+        ("a repeated id", json!([{ "id": FIRST_ID }, { "id": FIRST_ID }])),
+        (
+            "a repeated token",
+            json!([{ "upload": second["token"] }, { "upload": second["token"] }]),
+        ),
+    ] {
+        let response = app
+            .put("/admin/resources/companies/1")
+            .acting_as(&admin)
+            .json(json!({ "gallery": items }))
+            .await;
+        assert_eq!(response.status(), 422, "{name}: {}", response.text());
+        assert!(response.text().contains("The selected gallery is invalid."), "{name}");
+    }
+    assert_eq!(stored(1, "gallery").await?.len(), 1);
+    Ok(())
+}
+
+#[laravel::test(app = app_with_media_companies)]
+async fn only_images_and_pdfs_are_served_inline(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let page = stage(
+        &app,
+        &admin,
+        "dossier",
+        Attachment::from_data(
+            b"<!DOCTYPE html><html><body><script>alert(1)</script></body></html>".to_vec(),
+            "page.html",
+        ),
+    )
+    .await;
+    let emblem = stage(&app, &admin, "emblem", logo()).await;
+    app.put("/admin/resources/companies/1")
+        .acting_as(&admin)
+        .json(json!({ "dossier": upload_of(&page), "emblem": upload_of(&emblem) }))
+        .await
+        .assert_redirect_to("/admin/resources/companies/1");
+
+    let image = app
+        .get("/admin/resources/companies/1/media/1001")
+        .acting_as(&admin)
+        .await;
+    let html = app
+        .get("/admin/resources/companies/1/media/1002")
+        .acting_as(&admin)
+        .await;
+
+    assert!(
+        html.header("content-disposition")
+            .unwrap_or_default()
+            .starts_with("attachment"),
+        "html disposition = {:?}",
+        html.header("content-disposition")
+    );
+    assert!(
+        !image
+            .header("content-disposition")
+            .unwrap_or_default()
+            .starts_with("attachment")
+    );
+    assert_eq!(html.header("x-content-type-options"), Some("nosniff"));
+    assert_eq!(image.header("x-content-type-options"), Some("nosniff"));
     Ok(())
 }

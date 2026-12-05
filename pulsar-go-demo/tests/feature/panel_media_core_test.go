@@ -130,6 +130,7 @@ func clientWithMediaCompanies(t *testing.T, store *mediaStore) *laraveltest.Clie
 				panel.Image("Emblem", "emblem", store.hooks("emblem")).Accept("image/png", "image/jpeg"),
 				panel.Images("Gallery", "gallery", store.hooks("gallery")).Accept("image/png").MaxFiles(2),
 				panel.File("Brochure", "brochure", store.hooks("brochure")).Accept("application/pdf").MaxSize(2048),
+				panel.File("Dossier", "dossier", store.hooks("dossier")),
 			)
 			resources[index] = companies
 		}
@@ -350,4 +351,53 @@ func TestServingMediaKeepsToTheRecordAndItsScope(t *testing.T) {
 	client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1001").AssertNotFound()
 	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1001/poster").AssertNotFound()
 	client.ActingAs(&admin).Get("/admin/resources/companies/2/media/1001").AssertOK()
+}
+
+func TestRepeatedMediaItemsAreInvalid(t *testing.T) {
+	store := newMediaStore()
+	client := clientWithMediaCompanies(t, store)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	first := stage(t, client, &admin, "gallery", webtest.FakeImage("file", "one.png", 2, 2))
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"gallery": []any{map[string]any{"upload": first.Token}}}).AssertRedirect("/admin/resources/companies/1")
+	second := stage(t, client, &admin, "gallery", webtest.FakeImage("file", "two.png", 2, 2))
+
+	for name, items := range map[string][]any{
+		"a repeated id":    {map[string]any{"id": 1001}, map[string]any{"id": 1001}},
+		"a repeated token": {map[string]any{"upload": second.Token}, map[string]any{"upload": second.Token}},
+	} {
+		body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"gallery": items}).AssertUnprocessable().Body
+		if !strings.Contains(body, "The selected gallery is invalid.") {
+			t.Fatalf("%s: body = %s", name, body)
+		}
+	}
+	if store.count() != 1 {
+		t.Fatalf("media count = %d, want 1", store.count())
+	}
+}
+
+func TestOnlyImagesAndPDFsAreServedInline(t *testing.T) {
+	store := newMediaStore()
+	client := clientWithMediaCompanies(t, store)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	page := stage(t, client, &admin, "dossier", webtest.File{Field: "file", Name: "page.html", Content: []byte("<!DOCTYPE html><html><body><script>alert(1)</script></body></html>")})
+	emblem := stage(t, client, &admin, "emblem", logoFile())
+	client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{
+		"dossier": []any{map[string]any{"upload": page.Token}},
+		"emblem":  []any{map[string]any{"upload": emblem.Token}},
+	}).AssertRedirect("/admin/resources/companies/1")
+
+	image := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1001").AssertOK()
+	html := client.ActingAs(&admin).Get("/admin/resources/companies/1/media/1002").AssertOK()
+
+	if !strings.HasPrefix(html.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("html disposition = %q", html.Header.Get("Content-Disposition"))
+	}
+	if strings.HasPrefix(image.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("image disposition = %q", image.Header.Get("Content-Disposition"))
+	}
+	for _, response := range []*webtest.Response{html, image} {
+		if response.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("nosniff missing: %v", response.Header)
+		}
+	}
 }

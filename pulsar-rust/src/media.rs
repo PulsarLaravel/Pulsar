@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
-use laravel::http::UploadedFile;
+use laravel::http::{HeaderValue, UploadedFile, header};
 use laravel::model::Model;
 use laravel::prelude::*;
 use laravel::storage;
@@ -197,10 +197,18 @@ pub(crate) fn checked_references<M: Model, U>(
             &[(":max", media.max_files.to_string())],
         ));
     }
-    posted
-        .iter()
-        .map(|item| reference_of(item).ok_or_else(|| invalid_message(field)))
-        .collect()
+    let mut references: Vec<Value> = Vec::with_capacity(posted.len());
+    for item in posted {
+        let Some(reference) = reference_of(item) else {
+            return Err(invalid_message(field));
+        };
+        if references.contains(&reference) {
+            return Err(invalid_message(field));
+        }
+        references.push(reference);
+    }
+
+    Ok(references)
 }
 
 fn reference_of(item: &Value) -> Option<Value> {
@@ -548,16 +556,63 @@ pub(crate) async fn open<M: Model, U: Clone>(
             break;
         }
 
-        return (media.hooks.open)(
+        let response = (media.hooks.open)(
             user.clone(),
             record.clone(),
             media_id,
             conversion.to_owned(),
         )
-        .await;
+        .await?;
+
+        return Ok(guarded(response, item));
     }
 
     Err(laravel::abort(404))
+}
+
+const INLINE_MIME_TYPES: [&str; 6] = [
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/avif",
+    "application/pdf",
+];
+
+fn guarded(mut response: Response, item: &MediaItem) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    if INLINE_MIME_TYPES.contains(&item.mime_type.as_str()) {
+        return response;
+    }
+    let disposition = HeaderValue::from_str(&attachment(&item.name))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+
+    response
+}
+
+fn attachment(name: &str) -> String {
+    let plain = name
+        .chars()
+        .all(|character| (' '..='~').contains(&character) && character != '"' && character != '\\');
+    if plain {
+        return format!("attachment; filename=\"{name}\"");
+    }
+    let encoded: String = name
+        .bytes()
+        .map(
+            |byte| match byte.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&byte) {
+                true => (byte as char).to_string(),
+                false => format!("%{byte:02X}"),
+            },
+        )
+        .collect();
+
+    format!("attachment; filename*=utf-8''{encoded}")
 }
 
 #[derive(Deserialize)]
