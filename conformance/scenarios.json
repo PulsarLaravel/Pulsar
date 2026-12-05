@@ -331,6 +331,20 @@
     ]
   },
   {
+    "name": "location-update-invalid-timezone",
+    "method": "PUT",
+    "path": "/admin/resources/locations/1",
+    "json": {
+      "timezone": "Mars/Base"
+    },
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "location-detail-cars",
     "method": "GET",
     "path": "/admin/resources/locations/1",

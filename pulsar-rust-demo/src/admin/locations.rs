@@ -28,7 +28,8 @@ impl Resource for LocationsResource {
             Field::text("Timezone", Location::timezone)
                 .required()
                 .max(64)
-                .hide_from_index(),
+                .hide_from_index()
+                .rule(known_timezone),
             Field::text("Phone", Location::phone).max(30).hide_from_index(),
             panel::translatable::markdown("Pickup instructions", Location::pickup_instructions)
                 .locales(["en", "fr"])
@@ -94,4 +95,11 @@ pub async fn company_location_ids() -> laravel::Result<Option<Vec<u64>>> {
         .await?;
 
     Ok(Some(locations.iter().map(|location| location.id).collect()))
+}
+
+fn known_timezone(value: &serde_json::Value) -> Option<String> {
+    let name = value.as_str().unwrap_or_default();
+    let known = laravel::time::tz::TimeZone::get(name).is_ok() && !name.is_empty();
+
+    (!known).then(|| "The timezone field must be a valid timezone.".to_owned())
 }

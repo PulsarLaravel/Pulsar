@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/model"
 
@@ -23,7 +24,7 @@ var Locations = panel.Resource[models.Location, models.User]{
 		panel.BelongsTo("Company", "company_id", "companies").Required(),
 		panel.Text("Address", "address").Required().Max(200).HideFromIndex(),
 		panel.Text("City", "city").Required().Max(80).Searchable(),
-		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex(),
+		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex().Rule(knownTimezone),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		translatable.Markdown[models.Location]("Pickup instructions", "pickup_instructions").Locales("en", "fr").Max(500).HideFromIndex(),
 		panel.ComputedContext(panel.Text("Opening hours", "opening_hours").HideFromIndex(), func(_ context.Context, location models.Location) (any, error) {
@@ -72,4 +73,13 @@ func atCompanyLocations[M any](ctx context.Context, _ *models.User, query *model
 
 func companyLocations(ctx context.Context, companyID int64) ([]models.Location, error) {
 	return model.Query[models.Location]().WhereEq("company_id", companyID).OrderBy("name").Get(ctx)
+}
+
+func knownTimezone(value any) string {
+	name, _ := value.(string)
+	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+		return "The timezone field must be a valid timezone."
+	}
+
+	return ""
 }

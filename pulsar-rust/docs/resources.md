@@ -282,6 +282,19 @@ The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/
 A failed save returns `422` with the first message per field. A successful save redirects to the record with a
 `toast` flash. Delete refuses with the policy's message as a `403`.
 
+## Your own rules
+
+`.rule` adds a check after the built-in ones. It receives the value as JSON and returns a message, or `None` to pass.
+It runs on forms, imports, tools and action fields, only for a value that is present and not empty. Several rules run
+in order; the first message wins.
+
+```rust
+Field::text("Timezone", Location::timezone).required().rule(|value| {
+    let known = value.as_str().is_some_and(|name| laravel::time::tz::TimeZone::get(name).is_ok());
+    (!known).then(|| "The timezone field must be a valid timezone.".to_owned())
+}),
+```
+
 ## Custom messages
 
 Each field can replace the messages Pulsar shows for it, keyed by rule the way Laravel keys `vin.unique`. Rules you

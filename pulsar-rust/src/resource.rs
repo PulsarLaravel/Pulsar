@@ -1529,6 +1529,9 @@ async fn checked_value<M: Model, U>(
     if !field.allows_option(user, &value).await? {
         return Ok(Err(field.selected_message()));
     }
+    if let Some(message) = field.rule_message(&value) {
+        return Ok(Err(message));
+    }
     if field.write(Values::new(), value.clone()).is_err() {
         return Ok(Err(field.type_message()));
     }
@@ -2216,6 +2219,10 @@ where
         }
         if !field.allows_option(user, value).await? {
             errors.add(attribute, field.selected_message());
+            continue;
+        }
+        if let Some(message) = field.rule_message(value) {
+            errors.add(attribute, message);
             continue;
         }
         if field.is_unique() && value_taken::<R>(&attribute, value, record).await? {

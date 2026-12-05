@@ -516,6 +516,9 @@ func checkValue(ctx context.Context, field Field, value any, target reflect.Type
 	if !allowed {
 		return nil, field.selectedMessage(), nil
 	}
+	if message := field.ruleMessage(converted); message != "" {
+		return nil, message, nil
+	}
 
 	return converted, "", nil
 }

@@ -329,6 +329,22 @@ A failed save returns `422` with the first message per field. A successful save 
 `toast` flash. Delete refuses with the policy's message, such as `This car has reservations and can't be deleted.`,
 as a `403`.
 
+## Your own rules
+
+`Rule` adds a check after the built-in ones. It receives the converted value and returns a message, or `""` to pass.
+It runs on forms, imports, tools and action fields, only for a value that is present and not empty. Several rules run
+in order; the first message wins.
+
+```go
+panel.Text("Timezone", "timezone").Required().Rule(func(value any) string {
+	name, _ := value.(string)
+	if _, err := time.LoadLocation(name); err != nil {
+		return "The timezone field must be a valid timezone."
+	}
+	return ""
+}),
+```
+
 ## Custom messages
 
 Each field can replace the messages Pulsar shows for it, keyed by rule the way Laravel keys `vin.unique`. Rules you

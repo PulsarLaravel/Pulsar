@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -50,6 +51,7 @@ type Field struct {
 	computed   func(record any) any
 	resolve    func(ctx context.Context, record any) (any, error)
 	locales    []string
+	rules      []func(value any) string
 	translate  func(ctx context.Context, record any) (any, error)
 	linkText   *string
 	media      *mediaHooks
@@ -159,6 +161,26 @@ func (f Field) Locales(locales ...string) Field {
 	f.locales = slices.Clone(locales)
 
 	return f
+}
+
+func (f Field) Rule(check func(value any) string) Field {
+	f.rules = append(slices.Clone(f.rules), check)
+
+	return f
+}
+
+func (f Field) ruleMessage(value any) string {
+	reflected := reflect.ValueOf(value)
+	if reflected.Kind() == reflect.Pointer && !reflected.IsNil() {
+		value = reflected.Elem().Interface()
+	}
+	for _, check := range f.rules {
+		if message := check(value); message != "" {
+			return message
+		}
+	}
+
+	return ""
 }
 
 func (f Field) Attribute() string {

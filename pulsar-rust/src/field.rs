@@ -57,6 +57,8 @@ type ChecklistLoad<M, U> =
 type ChecklistSave<M, U> =
     Arc<dyn Fn(U, M, Vec<Value>) -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
+type Rule = Arc<dyn Fn(&Value) -> Option<String> + Send + Sync>;
+
 pub(crate) type Translate =
     Arc<dyn Fn(Value) -> BoxFuture<'static, laravel::Result<Value>> + Send + Sync>;
 
@@ -120,6 +122,7 @@ pub struct Field<M, U> {
     link_text: Option<&'static str>,
     locales: Vec<&'static str>,
     translate: Option<Translate>,
+    rules: Vec<Rule>,
 }
 
 pub trait TimestampValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {
@@ -218,6 +221,16 @@ impl<M: Model, U> Field<M, U> {
         field.translate = Some(translate);
 
         field
+    }
+
+    pub fn rule(mut self, check: impl Fn(&Value) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.rules.push(Arc::new(check));
+
+        self
+    }
+
+    pub(crate) fn rule_message(&self, value: &Value) -> Option<String> {
+        self.rules.iter().find_map(|check| check(value))
     }
 
     pub fn locales<const N: usize>(mut self, locales: [&'static str; N]) -> Self {
@@ -592,6 +605,7 @@ impl<M: Model, U> Field<M, U> {
             link_text: None,
             locales: Vec::new(),
             translate: None,
+            rules: Vec::new(),
             filterable: false,
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
@@ -1231,6 +1245,7 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             link_text: None,
             locales: Vec::new(),
             translate: None,
+            rules: Vec::new(),
         }
     }
 }
