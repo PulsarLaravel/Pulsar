@@ -1,4 +1,5 @@
 use laravel::Application;
+use laravel::config::filesystems::LocalDisk;
 use laravel::foundation::ApplicationBuilder;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -33,5 +34,11 @@ fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
         ])
+        .with_config(|config, _| {
+            let scratch = std::env::temp_dir().join(format!("pulsar-rust-demo-tests-{}", std::process::id()));
+            config
+                .filesystems
+                .add_disk("local", LocalDisk::new(scratch.to_string_lossy().into_owned()));
+        })
         .refresh_database()
 }
