@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "run": "node run.mjs"
+    "run": "node run.mjs",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "vitest": "^5.1.2"
