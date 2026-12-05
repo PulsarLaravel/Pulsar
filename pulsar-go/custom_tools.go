@@ -78,6 +78,7 @@ func (definition Tool[In, U]) entry() tool {
 		},
 		readOnly:    definition.ReadOnly,
 		destructive: false,
+		features:    definition.Features,
 		listed: func(ctx context.Context) (bool, error) {
 			as := auth.User[U](ctx)
 			if definition.Can != nil {

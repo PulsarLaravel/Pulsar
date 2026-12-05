@@ -1,0 +1,362 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Loop forever",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_2",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_3",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_4",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_5",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_6",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_7",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_8",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_9",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_10",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_1",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_2",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_3",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_4",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_5",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_6",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_7",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_8",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_9",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_10",
+            "name": "nothing",
+            "failed": true
+          }
+        ],
+        [
+          "notice",
+          {
+            "type": "notice",
+            "text": "The assistant stopped after 10 steps."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "tool",
+      "name": "nothing"
+    },
+    {
+      "type": "notice",
+      "text": "The assistant stopped after 10 steps."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user"
+    }
+  ]
+}

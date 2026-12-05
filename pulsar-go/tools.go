@@ -21,13 +21,21 @@ type tool struct {
 	destructive bool
 	listed      func(ctx context.Context) (bool, error)
 	call        func(ctx context.Context, arguments map[string]any) ([]map[string]any, error)
+	features    []string
 }
 
 type toolCallKey struct{}
 
 type toolCall struct {
-	source string
-	name   string
+	source       string
+	name         string
+	conversation int64
+}
+
+func ToolConversation(ctx context.Context) int64 {
+	call, _ := ctx.Value(toolCallKey{}).(toolCall)
+
+	return call.conversation
 }
 
 func ToolCall(ctx context.Context) (string, string) {
@@ -127,27 +135,36 @@ func (p *Panel) callTool(ctx context.Context, params json.RawMessage) (any, *rpc
 }
 
 func runTool(ctx context.Context, each tool, arguments map[string]any) (map[string]any, error) {
-	allowed, err := each.listed(ctx)
+	blocks, failed, err := executeTool(ctx, each, arguments)
 	if err != nil {
 		return nil, err
 	}
+
+	return toolResult(blocks, failed), nil
+}
+
+func executeTool(ctx context.Context, each tool, arguments map[string]any) ([]map[string]any, bool, error) {
+	allowed, err := each.listed(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	if !allowed {
-		return failedResult(unauthorizedTool()), nil
+		return failureBlocks(unauthorizedTool()), true, nil
 	}
 	blocks, err := each.call(ctx, arguments)
 	var failure *toolFailure
 	if errors.As(err, &failure) {
-		return failedResult(failure), nil
+		return failureBlocks(failure), true, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
-	return toolResult(blocks, false), nil
+	return blocks, false, nil
 }
 
-func failedResult(failure *toolFailure) map[string]any {
-	return toolResult([]map[string]any{{"type": "error", "message": failure.message, "errors": failure.errors}}, true)
+func failureBlocks(failure *toolFailure) []map[string]any {
+	return []map[string]any{{"type": "error", "message": failure.message, "errors": failure.errors}}
 }
 
 func toolResult(blocks []map[string]any, failed bool) map[string]any {

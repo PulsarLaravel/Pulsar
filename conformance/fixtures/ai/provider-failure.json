@@ -1,0 +1,125 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Hello",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "error": true
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "notice",
+          {
+            "type": "notice",
+            "text": "The assistant is unavailable right now."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    },
+    {
+      "send": {
+        "text": "Hello again",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [
+            "Hi."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Hi."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "",
+  "transcript": [
+    {
+      "type": "user",
+      "text": "Hello"
+    },
+    {
+      "type": "notice"
+    },
+    {
+      "type": "user",
+      "text": "Hello again"
+    },
+    {
+      "type": "text",
+      "text": "Hi."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text"
+        },
+        {
+          "type": "text",
+          "text": "Hello"
+        },
+        {
+          "type": "text"
+        },
+        {
+          "type": "text",
+          "text": "Hello again"
+        }
+      ]
+    },
+    {
+      "role": "assistant"
+    }
+  ]
+}

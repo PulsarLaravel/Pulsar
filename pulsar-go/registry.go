@@ -47,6 +47,7 @@ type ResourceDefinition interface {
 	exportRows(ctx context.Context, search string, params url.Values, format string) ([]string, [][]any, error)
 	importRows(ctx context.Context, headers []string, rows [][]any, format string) (int, []string, error)
 	tools(singular func(key string) string) []tool
+	recordTitle(ctx context.Context, id int64) (string, bool, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {

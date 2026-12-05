@@ -40,6 +40,7 @@ type Options struct {
 	Spreadsheets   *Spreadsheets
 	MCP            *MCPConfig
 	Tools          []ToolDefinition
+	AI             AIProvider
 	ToolGate       func(ctx context.Context, name string) (bool, error)
 }
 
@@ -123,12 +124,20 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/{id}/media/{media}", p.media)
 		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
+		if p.options.AI != nil {
+			admin.Get("/ai/conversation", p.aiConversation)
+			admin.Post("/ai/messages", p.aiSend)
+			admin.Post("/ai/conversations/{id}/confirm", p.aiConfirm)
+		}
 		if p.options.MCP != nil {
 			admin.Get("/tokens", p.tokensPage)
 			admin.Post("/tokens", p.createToken)
 			admin.Delete("/tokens/{id}", p.revokeToken)
 		}
 	})
+	if p.options.AI != nil {
+		app.Migrations(aiMigration)
+	}
 	if p.options.MCP != nil {
 		app.Migrations(tokenMigration)
 		app.Bare(func(route *routing.Router, cfg *config.Config) {

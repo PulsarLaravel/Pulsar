@@ -129,6 +129,9 @@ func Spatie[U any]() func(*activitylog.Config) {
 			if source, tool := panel.ToolCall(ctx); source != "" {
 				entry.Properties["source"] = source
 				entry.Properties["tool"] = tool
+				if conversation := panel.ToolConversation(ctx); conversation > 0 {
+					entry.Properties["conversation"] = conversation
+				}
 			}
 
 			return nil

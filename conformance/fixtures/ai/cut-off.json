@@ -1,0 +1,96 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Delete car 1",
+        "context": {
+          "resource": "cars",
+          "record": 1,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [
+            "Deleting"
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Deleting"
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "cars_delete",
+              "input": {
+                "id": 1
+              }
+            }
+          ],
+          "stop_reason": "max_tokens"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Deleting"
+          }
+        ],
+        [
+          "notice",
+          {
+            "type": "notice",
+            "text": "The answer was cut off."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "cars",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "text",
+      "text": "Deleting"
+    },
+    {
+      "type": "notice",
+      "text": "The answer was cut off."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": true,
+          "content": "The answer was cut off before this call ran."
+        }
+      ]
+    }
+  ]
+}

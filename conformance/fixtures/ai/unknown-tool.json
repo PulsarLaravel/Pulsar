@@ -1,0 +1,113 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Do something odd",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "nothing",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [
+            "Sorry."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Sorry."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_1",
+            "name": "nothing",
+            "title": "nothing",
+            "failed": true,
+            "blocks": [
+              {
+                "type": "error",
+                "message": "Unknown tool \"nothing\".",
+                "errors": {}
+              }
+            ]
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Sorry."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "tool",
+      "name": "nothing",
+      "failed": true
+    },
+    {
+      "type": "text",
+      "text": "Sorry."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant"
+    }
+  ]
+}

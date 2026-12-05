@@ -1,0 +1,172 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Hello",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\n</context>",
+      "provider": [
+        {
+          "deltas": [
+            "Hi ",
+            "Ada."
+          ],
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "sig-1"
+            },
+            {
+              "type": "text",
+              "text": "Hi Ada."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Hi "
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Ada."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    },
+    {
+      "send": {
+        "text": "Thanks",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [
+            "Anytime."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Anytime."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Anytime."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "",
+  "transcript": [
+    {
+      "type": "user",
+      "text": "Hello"
+    },
+    {
+      "type": "text",
+      "text": "Hi Ada."
+    },
+    {
+      "type": "user",
+      "text": "Thanks"
+    },
+    {
+      "type": "text",
+      "text": "Anytime."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text"
+        },
+        {
+          "type": "text",
+          "text": "Hello"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "sig-1"
+        },
+        {
+          "type": "text",
+          "text": "Hi Ada."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text"
+        },
+        {
+          "type": "text",
+          "text": "Thanks"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Anytime."
+        }
+      ]
+    }
+  ]
+}

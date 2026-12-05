@@ -1,0 +1,142 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Which electric cars do we have?",
+        "context": {
+          "resource": "cars",
+          "record": null,
+          "search": "",
+          "filters": {
+            "fuel_type": "ev"
+          }
+        }
+      },
+      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Cars\nFilters: fuel_type=ev\nFeatured tools: cars_search, cars_get, cars_create, cars_update, cars_delete, cars_take_out_of_rotation, find_available_cars\n</context>",
+      "provider": [
+        {
+          "deltas": [
+            "Let me look."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Let me look."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "cars_search",
+              "input": {
+                "filters": {
+                  "fuel_type": "ev"
+                }
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "deltas": [
+            "Those are the electric cars."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Those are the electric cars."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Let me look."
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_1",
+            "name": "cars_search",
+            "title": "Search cars",
+            "failed": false,
+            "blocks": [
+              {
+                "type": "records",
+                "resource": "cars"
+              }
+            ]
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Those are the electric cars."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "cars",
+  "transcript": [
+    {
+      "type": "user",
+      "text": "Which electric cars do we have?"
+    },
+    {
+      "type": "text",
+      "text": "Let me look."
+    },
+    {
+      "type": "tool",
+      "name": "cars_search",
+      "failed": false
+    },
+    {
+      "type": "text",
+      "text": "Those are the electric cars."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Those are the electric cars."
+        }
+      ]
+    }
+  ]
+}

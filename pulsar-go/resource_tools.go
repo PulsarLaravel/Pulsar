@@ -29,6 +29,7 @@ func (res Resource[M, U]) tools(singular func(key string) string) []tool {
 			readOnly:    true,
 			listed:      viewable,
 			call:        res.searchTool,
+			features:    []string{res.Key},
 		},
 		{
 			name:        prefix + "_get",
@@ -38,6 +39,7 @@ func (res Resource[M, U]) tools(singular func(key string) string) []tool {
 			readOnly:    true,
 			listed:      viewable,
 			call:        res.getTool,
+			features:    []string{res.Key},
 		},
 		{
 			name:        prefix + "_create",
@@ -51,8 +53,9 @@ func (res Resource[M, U]) tools(singular func(key string) string) []tool {
 
 				return objectSchema(properties, required), nil
 			},
-			listed: res.creatable,
-			call:   res.createTool,
+			listed:   res.creatable,
+			call:     res.createTool,
+			features: []string{res.Key},
 		},
 		{
 			name:        prefix + "_update",
@@ -67,8 +70,9 @@ func (res Resource[M, U]) tools(singular func(key string) string) []tool {
 
 				return objectSchema(properties, []string{"id"}), nil
 			},
-			listed: viewable,
-			call:   res.updateTool,
+			listed:   viewable,
+			call:     res.updateTool,
+			features: []string{res.Key},
 		},
 		{
 			name:        prefix + "_delete",
@@ -78,6 +82,7 @@ func (res Resource[M, U]) tools(singular func(key string) string) []tool {
 			destructive: true,
 			listed:      viewable,
 			call:        res.deleteTool,
+			features:    []string{res.Key},
 		},
 	}
 	for _, action := range res.Actions {
@@ -300,6 +305,7 @@ func (res Resource[M, U]) actionTool(action Action[M, U], prefix, many string, s
 			return objectSchema(properties, append([]string{"ids"}, required...)), nil
 		},
 		destructive: action.Destructive,
+		features:    []string{res.Key},
 		listed: func(ctx context.Context) (bool, error) {
 			allowed, err := res.listed(ctx)
 			if err != nil || !allowed {
@@ -321,4 +327,17 @@ func (res Resource[M, U]) actionTool(action Action[M, U], prefix, many string, s
 
 func firstRelationPages(string) (string, pagination.Page) {
 	return "", pagination.Page{Number: 1, Size: relationPerPage}
+}
+
+func (res Resource[M, U]) recordTitle(ctx context.Context, id int64) (string, bool, error) {
+	record, err := res.find(ctx, auth.User[U](ctx), id)
+	if err != nil {
+		return "", false, nil
+	}
+	visible, err := res.allows(ctx, res.Policy.View, &record)
+	if err != nil || !visible {
+		return "", false, err
+	}
+
+	return res.title(record), true, nil
 }

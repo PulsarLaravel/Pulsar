@@ -1,0 +1,57 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Something it refuses",
+        "context": {
+          "resource": "",
+          "record": null,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [],
+          "content": [],
+          "stop_reason": "refusal"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "notice",
+          {
+            "type": "notice",
+            "text": "The assistant can't help with that."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "notice",
+      "text": "The assistant can't help with that."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    }
+  ]
+}

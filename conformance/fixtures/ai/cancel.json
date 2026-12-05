@@ -1,0 +1,134 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Set car 1 to 5 miles",
+        "context": {
+          "resource": "cars",
+          "record": 1,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "provider": [
+        {
+          "deltas": [],
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "cars_update",
+              "input": {
+                "id": 1,
+                "mileage": 5
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "confirmation",
+          {
+            "type": "confirmation",
+            "state": "pending",
+            "tools": [
+              {
+                "id": "toolu_1",
+                "name": "cars_update",
+                "title": "Update a car",
+                "arguments": {
+                  "id": 1,
+                  "mileage": 5
+                }
+              }
+            ]
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    },
+    {
+      "decide": "cancel",
+      "provider": [
+        {
+          "deltas": [
+            "Okay, I left it."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Okay, I left it."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Okay, I left it."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "cars",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "confirmation",
+      "state": "cancelled"
+    },
+    {
+      "type": "text",
+      "text": "Okay, I left it."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": true,
+          "content": "The admin cancelled this action."
+        }
+      ]
+    },
+    {
+      "role": "assistant"
+    }
+  ]
+}

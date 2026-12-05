@@ -1,0 +1,209 @@
+{
+  "user": "admin@fleet.test",
+  "turns": [
+    {
+      "send": {
+        "text": "Show car 1 and set its mileage to 9100",
+        "context": {
+          "resource": "cars",
+          "record": 1,
+          "search": "",
+          "filters": {}
+        }
+      },
+      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Cars\nRecord: car #1, 2026 Mercedes-Benz S-Class · FLT-0001\nFeatured tools: cars_search, cars_get, cars_create, cars_update, cars_delete, cars_take_out_of_rotation, find_available_cars\n</context>",
+      "provider": [
+        {
+          "deltas": [
+            "Checking."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Checking."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_1",
+              "name": "cars_get",
+              "input": {
+                "id": 1
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_2",
+              "name": "cars_update",
+              "input": {
+                "id": 1,
+                "mileage": 9100
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Checking."
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_1",
+            "name": "cars_get",
+            "title": "Get a car",
+            "failed": false,
+            "blocks": [
+              {
+                "type": "record",
+                "resource": "cars",
+                "id": 1
+              }
+            ]
+          }
+        ],
+        [
+          "confirmation",
+          {
+            "type": "confirmation",
+            "state": "pending",
+            "tools": [
+              {
+                "id": "toolu_2",
+                "name": "cars_update",
+                "title": "Update a car",
+                "arguments": {
+                  "id": 1,
+                  "mileage": 9100
+                }
+              }
+            ]
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    },
+    {
+      "decide": "confirm",
+      "provider": [
+        {
+          "deltas": [
+            "Done."
+          ],
+          "content": [
+            {
+              "type": "text",
+              "text": "Done."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ],
+      "events": [
+        [
+          "conversation",
+          {
+            "id": 1
+          }
+        ],
+        [
+          "tool",
+          {
+            "type": "tool",
+            "id": "toolu_2",
+            "name": "cars_update",
+            "title": "Update a car",
+            "failed": false,
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Saved car #1."
+              },
+              {
+                "type": "record",
+                "id": 1
+              }
+            ]
+          }
+        ],
+        [
+          "text",
+          {
+            "text": "Done."
+          }
+        ],
+        [
+          "done",
+          {}
+        ]
+      ]
+    }
+  ],
+  "resource": "cars",
+  "transcript": [
+    {
+      "type": "user"
+    },
+    {
+      "type": "text",
+      "text": "Checking."
+    },
+    {
+      "type": "tool",
+      "name": "cars_get"
+    },
+    {
+      "type": "confirmation",
+      "state": "confirmed"
+    },
+    {
+      "type": "tool",
+      "name": "cars_update",
+      "failed": false
+    },
+    {
+      "type": "text",
+      "text": "Done."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user"
+    },
+    {
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_1",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_2",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant"
+    }
+  ]
+}
