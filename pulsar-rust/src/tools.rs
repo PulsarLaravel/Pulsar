@@ -146,6 +146,13 @@ pub(crate) async fn field_schema<M: laravel::model::Model, U: Clone>(
                 schema.insert("minLength".to_owned(), json!(min));
             }
         }
+        "url" => {
+            schema.insert("type".to_owned(), json!("string"));
+            schema.insert("format".to_owned(), json!("uri"));
+            if let Some(max) = max {
+                schema.insert("maxLength".to_owned(), json!(max));
+            }
+        }
         "color" => {
             schema.insert("type".to_owned(), json!("string"));
             schema.insert("pattern".to_owned(), json!("^#[0-9a-fA-F]{6}$"));

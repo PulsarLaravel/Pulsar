@@ -25,7 +25,7 @@ impl Resource for CompaniesResource {
                 .searchable(),
             Field::text("Primary contact", Company::primary_contact).max(120),
             Field::text("Phone", Company::phone).max(30).hide_from_index(),
-            Field::text("Website", Company::website).max(200).hide_from_index(),
+            Field::url("Website", Company::website).max(200).hide_from_index(),
             panel::media::image("Logo", "logo")
                 .accept(["image/png", "image/jpeg"])
                 .max_size(2 * 1024 * 1024),

@@ -57,6 +57,8 @@ type ChecklistLoad<M, U> =
 type ChecklistSave<M, U> =
     Arc<dyn Fn(U, M, Vec<Value>) -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
+type Resolve<M, U> = Arc<dyn Fn(U, M) -> BoxFuture<'static, laravel::Result<Value>> + Send + Sync>;
+
 const MAX_TAGS: usize = 20;
 
 const MAX_TAG_LENGTH: usize = 50;
@@ -111,6 +113,8 @@ pub struct Field<M, U> {
     checklist: Option<Checklist<M, U>>,
     media: Option<crate::media::MediaParts<M, U>>,
     computed: bool,
+    resolve: Option<Resolve<M, U>>,
+    link_text: Option<&'static str>,
 }
 
 pub trait TextValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {}
@@ -169,6 +173,19 @@ impl<M: Model, U> Field<M, U> {
         field.hide_form = true;
 
         field
+    }
+
+    pub fn url<T: TextValue>(label: &'static str, column: Column<M, T>) -> Self
+    where
+        Column<M, T>: Copy + Send + Sync + 'static,
+    {
+        Self::bind(label, "url", column)
+    }
+
+    pub fn link_text(mut self, text: &'static str) -> Self {
+        self.link_text = Some(text);
+
+        self
     }
 
     pub fn color(label: &'static str, column: Column<M, String>) -> Self {
@@ -377,6 +394,29 @@ impl<M: Model, U> Field<M, U> {
         self
     }
 
+    pub fn computed_with<Resolver, Resolved>(mut self, resolve: Resolver) -> Self
+    where
+        Resolver: Fn(U, M) -> Resolved + Send + Sync + 'static,
+        Resolved: Future<Output = laravel::Result<Value>> + Send + 'static,
+    {
+        self.read = Arc::new(|_: &M| Value::Null);
+        self.resolve = Some(Arc::new(move |user, record| {
+            Box::pin(resolve(user, record))
+        }));
+        self.computed = true;
+        self.hide_form = true;
+
+        self
+    }
+
+    pub(crate) fn resolver(&self) -> Option<&Resolve<M, U>> {
+        self.resolve.as_ref()
+    }
+
+    pub fn url_input(label: &'static str, name: &'static str) -> Self {
+        Self::named::<String>(label, "url", name)
+    }
+
     pub fn badge_input(label: &'static str, name: &'static str) -> Self {
         Self::named::<String>(label, "badge", name)
     }
@@ -436,6 +476,8 @@ impl<M: Model, U> Field<M, U> {
             checklist: None,
             media: None,
             computed: false,
+            resolve: None,
+            link_text: None,
             filterable: false,
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
@@ -693,6 +735,7 @@ impl<M: Model, U> Field<M, U> {
     pub fn normalize(&self, value: &Value) -> Result<Value, String> {
         match self.component {
             "color" => self.normalize_color(value),
+            "url" => self.normalize_url(value),
             "decimal" => self.normalize_decimal(value),
             _ => Ok(value.clone()),
         }
@@ -706,6 +749,19 @@ impl<M: Model, U> Field<M, U> {
         }
 
         Ok(json!(text.to_lowercase()))
+    }
+
+    fn normalize_url(&self, value: &Value) -> Result<Value, String> {
+        let text = value.as_str().unwrap_or_default();
+        let Ok(parsed) = url::Url::parse(text) else {
+            return Err(self.message("url", "The :attribute field must be a valid URL.", &[]));
+        };
+        let web = matches!(parsed.scheme(), "http" | "https");
+        if !web || parsed.host_str().is_none_or(str::is_empty) {
+            return Err(self.message("url", "The :attribute field must be a valid URL.", &[]));
+        }
+
+        Ok(value.clone())
     }
 
     fn normalize_decimal(&self, value: &Value) -> Result<Value, String> {
@@ -852,6 +908,9 @@ impl<M: Model, U> Field<M, U> {
         }
         if let Some(max) = self.max {
             object.insert("max".into(), json!(max));
+        }
+        if self.component == "url" {
+            object.insert("link_text".into(), json!(self.link_text));
         }
         if let Some(suffix) = self.suffix {
             object.insert("suffix".into(), json!(suffix));
@@ -1036,6 +1095,8 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             checklist: None,
             media: None,
             computed: false,
+            resolve: None,
+            link_text: None,
         }
     }
 }

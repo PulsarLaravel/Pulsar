@@ -2,7 +2,6 @@ use laravel::db;
 use laravel::model::update;
 use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
-use spatie_opening_hours::OpeningHours;
 use spatie_opening_hours::chrono::DateTime;
 
 use crate::fleet::{car_available, driver_available};
@@ -84,9 +83,7 @@ fn open_at(location: &Location, moment: Timestamp) -> laravel::Result<bool> {
         return Ok(true);
     }
 
-    let mut definition = serde_json::to_value(&*location.opening_hours)?;
-    definition["timezone"] = serde_json::Value::String(location.timezone.clone());
-    let hours = OpeningHours::create(definition)?;
+    let hours = super::hours::parse_hours(location)?;
     let instant = DateTime::from_timestamp(moment.as_second(), 0)
         .ok_or_else(|| laravel::Error::msg("pickup time out of range"))?;
 

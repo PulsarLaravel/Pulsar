@@ -2,11 +2,13 @@ use laravel::auth::Access;
 use laravel::db::{Builder, col};
 use laravel::time::{Dates, ToSpan};
 use panel::{Action, ActionInput, Field, Lens, Resource};
+use serde_json::Value;
+use spatie_calendar_links::Link;
 
 use super::CarsResource;
 use super::locations::company_location_ids;
 use crate::fleet;
-use crate::models::{Car, Reservation, User};
+use crate::models::{Car, Location, Reservation, User};
 use crate::policies::ReservationPolicy;
 
 pub struct ReservationsResource;
@@ -33,6 +35,14 @@ impl Resource for ReservationsResource {
                 ])
                 .filterable(),
             Field::text("Flight number", Reservation::flight_number),
+            Field::url_input("Google Calendar", "google_calendar")
+                .link_text("Add to Google Calendar")
+                .hide_from_index()
+                .computed_with(|_, reservation: Reservation| calendar_link(reservation, Link::google)),
+            Field::url_input("Outlook", "outlook")
+                .link_text("Add to Outlook")
+                .hide_from_index()
+                .computed_with(|_, reservation: Reservation| calendar_link(reservation, Link::web_outlook)),
             panel::activity::field::<super::FleetActivity, Reservation>(),
         ]
     }
@@ -178,4 +188,17 @@ async fn check_in(_user: User, reservation: Reservation, input: ActionInput) -> 
 
 async fn cancel(_user: User, reservation: Reservation, _input: ActionInput) -> laravel::Result<()> {
     fleet::cancel(reservation.id).await
+}
+
+async fn calendar_link(reservation: Reservation, render: fn(&Link) -> String) -> laravel::Result<Value> {
+    let car = Car::find_or_fail(reservation.car_id).await?;
+    let location = Location::find_or_fail(car.location_id).await?;
+    let from = reservation.starts_at.in_tz(&location.timezone)?;
+    let to = reservation.ends_at.in_tz(&location.timezone)?;
+    let title = format!("Reservation: {}", CarsResource::title(&car));
+    let link = Link::create(title, from, to)
+        .map_err(|error| laravel::Error::msg(error.to_string()))?
+        .address(format!("{}, {}, {}", location.name, location.address, location.city));
+
+    Ok(Value::String(render(&link)))
 }

@@ -30,6 +30,9 @@ impl Resource for LocationsResource {
                 .max(64)
                 .hide_from_index(),
             Field::text("Phone", Location::phone).max(30).hide_from_index(),
+            Field::text_input("Opening hours", "opening_hours")
+                .hide_from_index()
+                .computed_with(|_, location: Location| async move { crate::fleet::hours_summary(&location) }),
             Field::datetime("Updated", Location::updated_at),
             Field::has_many::<CarsResource>("Cars", Car::location_id),
             Field::has_many::<DriversResource>("Drivers", Driver::location_id),

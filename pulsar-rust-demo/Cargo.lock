@@ -3573,6 +3573,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "md5"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ebb8d8732c6a6df3d8f032a82911cfc747e00efb95cc46e8d0acd5b5b88570c"
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3871,6 +3877,7 @@ dependencies = [
  "spatie-laravel-tags",
  "spatie-simple-excel",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -4140,6 +4147,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "spatie-calendar-links",
  "spatie-laravel-activitylog",
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
@@ -4149,6 +4157,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -4226,7 +4235,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4973,6 +4982,18 @@ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "spatie-calendar-links"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92f27cf46c9d8fb86307e336243cab9c3d11cf20ea5b9ff5e8144f8a21cf7d4f"
+dependencies = [
+ "base64 0.23.1",
+ "jiff 1.1.0",
+ "md5",
+ "thiserror",
 ]
 
 [[package]]

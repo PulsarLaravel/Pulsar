@@ -24,8 +24,10 @@ spatie-period = "2.0.1"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
+spatie-calendar-links = "1.0.1"
 
 [dev-dependencies]
+url = "2"
 sha2 = "0.11.3"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.

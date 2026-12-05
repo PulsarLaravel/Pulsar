@@ -1687,6 +1687,11 @@ async fn load_checklists<M: Model, U: Clone>(
     media_url: &str,
 ) -> laravel::Result<()> {
     for field in fields.iter().filter(|field| field.shows_on(view)) {
+        if let Some(resolve) = field.resolver() {
+            let resolved = resolve(user.clone(), record.clone()).await?;
+            values.insert(field.attribute.to_owned(), resolved);
+            continue;
+        }
         if let Some(media) = crate::media::values(field, user, record, media_url).await? {
             values.insert(field.attribute.to_owned(), media);
             continue;
