@@ -22,6 +22,7 @@ test('the lens page names the lens and links back to its resource', () => {
 test('filters on a lens stay on the lens', async () => {
     const { visits } = renderPage('Panel/Lens', Lens, { ...props(), search: '' });
 
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
 
     expect(visits).toHaveBeenCalledWith(

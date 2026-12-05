@@ -98,6 +98,7 @@ test('a single page shows no pagination at all', () => {
 test('choosing a filter visits the index without a page number', async () => {
     const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: '' });
 
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
 
     expect(visits).toHaveBeenCalledWith('/admin/resources/cars?filter_status=maintenance', expect.anything());

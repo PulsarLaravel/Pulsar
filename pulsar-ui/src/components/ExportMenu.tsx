@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { filterParams } from '@/components/FilterBar';
+import { filterParams } from '@/components/FilterMenu';
 import type { Filter } from '@/protocol';
 
 export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[]) {

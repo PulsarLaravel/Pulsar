@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { BulkActions } from '@/components/BulkActions';
-import { FilterBar, filterParams } from '@/components/FilterBar';
+import { FilterMenu, filterParams } from '@/components/FilterMenu';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
 import type { ResourceIndexProps } from '@/protocol';
@@ -63,6 +63,7 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                     <form onSubmit={submitSearch} className="w-full max-w-sm">
                         <Input type="search" name="search" defaultValue={search} aria-label={`Search ${resource.label}`} placeholder="Search" />
                     </form>
+                    <FilterMenu filters={filters} onChange={changeFilters} />
                     {lenses.length > 0 && (
                         <nav aria-label="Lenses" className="flex gap-3 text-sm">
                             {lenses.map((lens) => (
@@ -75,7 +76,6 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                 </div>
                 {toolbar}
             </div>
-            <FilterBar filters={filters} onChange={changeFilters} />
             <BulkActions panelPath={panel.path} resourceKey={resource.key} actions={actions} selected={chosen} onDone={() => setSelected([])} />
             <ResourceTable
                 panelPath={panel.path}

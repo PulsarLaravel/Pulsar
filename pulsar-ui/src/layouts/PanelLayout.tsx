@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { type AssistantContext, AssistantPanel } from '@/components/AssistantPanel';
-import { filterParams } from '@/components/FilterBar';
+import { filterParams } from '@/components/FilterMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';

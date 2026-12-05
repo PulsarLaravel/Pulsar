@@ -32,6 +32,22 @@ test("the dashboard shows the fleet metrics", async ({ page }) => {
   }
 });
 
+test("filters open in a popover and narrow the list", async ({ page }) => {
+  await page.goto("/admin/resources/cars");
+
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("combobox", { name: "Fuel type" }).selectOption({ label: "EV" });
+  await expect(page).toHaveURL(/filter_fuel_type=ev/);
+  await expect(page.getByRole("button", { name: "Filters, 1 active" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Fuel type" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: /FLT-00(03|09)/ })).toHaveCount(2);
+  await expect(page.getByText("FLT-0001")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page).not.toHaveURL(/filter_fuel_type/);
+  await expect(page.getByText("FLT-0001")).toBeVisible();
+});
+
 test("a lens lists its rows", async ({ page }) => {
   await page.goto("/admin/resources/cars");
   await page.getByRole("link", { name: "High mileage" }).click();
