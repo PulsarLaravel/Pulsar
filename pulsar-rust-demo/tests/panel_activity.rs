@@ -339,3 +339,17 @@ async fn an_update_that_changes_no_logged_field_leaves_no_activity(app: Applicat
     assert_eq!(events, ["updated reservation 13", "run reservation 13"]);
     Ok(())
 }
+
+#[laravel::test]
+async fn coordinator_cannot_open_another_companys_activity(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+    update_mileage(&app, &admin, 6, 99002).await;
+
+    app.get("/admin/resources/activity/1")
+        .acting_as(&coordinator)
+        .await
+        .assert_status(404);
+    Ok(())
+}

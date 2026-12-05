@@ -2,7 +2,11 @@ module panel.local/panel
 
 go 1.27
 
-require go.laravel.com v0.2.0
+require (
+	github.com/spatie/laravel-activitylog-go v0.1.2
+	github.com/spatie/laravel-permission-go v0.1.3
+	go.laravel.com v0.2.0
+)
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
@@ -16,8 +20,6 @@ require (
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/rs/cors v1.11.1 // indirect
-	github.com/spatie/laravel-activitylog-go v0.1.2 // indirect
-	github.com/spatie/laravel-permission-go v0.1.3 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0 // indirect

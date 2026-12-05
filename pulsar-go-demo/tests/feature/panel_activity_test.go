@@ -240,3 +240,11 @@ func TestAnUpdateThatChangesNoLoggedFieldLeavesNoActivity(t *testing.T) {
 		t.Fatalf("events = %v", events)
 	}
 }
+
+func TestCoordinatorCannotOpenAnotherCompanysActivity(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	client.ActingAs(&admin).PutJSON("/admin/resources/cars/6", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/cars/6")
+
+	actingAsFleetUser(t, client, "coordinator@acme.test").Get("/admin/resources/activity/1").AssertNotFound()
+}
