@@ -8,6 +8,7 @@ import (
 	"panel.local/panel"
 	"panel.local/panel/activity"
 
+	"app/fleet"
 	"app/models"
 	"app/policies"
 )
@@ -23,6 +24,9 @@ var Locations = panel.Resource[models.Location, models.User]{
 		panel.Text("City", "city").Required().Max(80).Searchable(),
 		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
+		panel.ComputedContext(panel.Text("Opening hours", "opening_hours").HideFromIndex(), func(_ context.Context, location models.Location) (any, error) {
+			return fleet.HoursSummary(location)
+		}),
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Cars", "cars", "cars", "location_id"),
 		panel.HasMany("Drivers", "drivers", "drivers", "location_id"),

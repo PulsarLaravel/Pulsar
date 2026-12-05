@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	calendarlinks "github.com/spatie/calendar-links-go"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
@@ -33,6 +34,12 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 			"cancelled": "danger",
 		}).Filterable(),
 		panel.Text("Flight number", "flight_number"),
+		panel.ComputedContext(panel.URL("Google Calendar", "google_calendar").LinkText("Add to Google Calendar").HideFromIndex(), func(ctx context.Context, reservation models.Reservation) (any, error) {
+			return calendarLink(ctx, reservation, (*calendarlinks.Link).Google)
+		}),
+		panel.ComputedContext(panel.URL("Outlook", "outlook").LinkText("Add to Outlook").HideFromIndex(), func(ctx context.Context, reservation models.Reservation) (any, error) {
+			return calendarLink(ctx, reservation, (*calendarlinks.Link).WebOutlook)
+		}),
 		activity.Field(),
 	},
 	Policy: panel.Policy[models.Reservation, models.User]{
@@ -122,4 +129,26 @@ func checkIn(ctx context.Context, _ *models.User, reservation models.Reservation
 
 func cancel(ctx context.Context, _ *models.User, reservation models.Reservation, _ panel.Input) error {
 	return fleet.Cancel(ctx, reservation.ID)
+}
+
+func calendarLink(ctx context.Context, reservation models.Reservation, render func(*calendarlinks.Link, ...calendarlinks.Parameter) string) (any, error) {
+	car, err := model.Query[models.Car]().Find(ctx, reservation.CarID)
+	if err != nil {
+		return nil, err
+	}
+	location, err := model.Query[models.Location]().Find(ctx, car.LocationID)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := time.LoadLocation(location.Timezone)
+	if err != nil {
+		return nil, err
+	}
+	link, err := calendarlinks.New("Reservation: "+Cars.Title(car), reservation.StartsAt.In(zone), reservation.EndsAt.In(zone))
+	if err != nil {
+		return nil, err
+	}
+	link.Address = location.Name + ", " + location.Address + ", " + location.City
+
+	return render(link), nil
 }

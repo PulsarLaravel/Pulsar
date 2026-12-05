@@ -254,6 +254,12 @@ func fieldSchema(ctx context.Context, field Field, singular func(key string) str
 		if field.min != nil {
 			schema["minLength"] = *field.min
 		}
+	case "url":
+		schema["type"] = "string"
+		schema["format"] = "uri"
+		if field.max != nil {
+			schema["maxLength"] = *field.max
+		}
 	case "color":
 		schema["type"] = "string"
 		schema["pattern"] = "^#[0-9a-fA-F]{6}$"

@@ -43,6 +43,7 @@ require (
 	github.com/richardlehane/mscfb v1.0.9 // indirect
 	github.com/richardlehane/msoleps v1.0.6 // indirect
 	github.com/rs/cors v1.11.1 // indirect
+	github.com/spatie/calendar-links-go v0.1.0 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
 	github.com/spatie/laravel-markdown-go v0.1.3 // indirect

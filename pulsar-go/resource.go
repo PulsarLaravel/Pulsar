@@ -280,6 +280,14 @@ func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists ma
 
 func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view string, encoded map[string]any) error {
 	for _, field := range res.Fields {
+		if field.resolve != nil && field.visibleIn(view) {
+			value, err := field.resolve(ctx, record)
+			if err != nil {
+				return err
+			}
+			encoded[field.attribute] = encodeValue(value)
+			continue
+		}
 		if !field.listed() || !field.visibleIn(view) {
 			continue
 		}

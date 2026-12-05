@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -46,6 +47,8 @@ type Field struct {
 	load       func(ctx context.Context, record any) ([]any, error)
 	save       func(ctx context.Context, record any, values []any) error
 	computed   func(record any) any
+	resolve    func(ctx context.Context, record any) (any, error)
+	linkText   *string
 	media      *mediaHooks
 	accept     []string
 	maxSize    int64
@@ -74,6 +77,16 @@ func Badge(label, attribute string) Field {
 
 func Color(label, attribute string) Field {
 	return Field{component: "color", label: label, attribute: attribute}
+}
+
+func URL(label, attribute string) Field {
+	return Field{component: "url", label: label, attribute: attribute}
+}
+
+func (f Field) LinkText(text string) Field {
+	f.linkText = &text
+
+	return f
 }
 
 func Decimal(label, attribute string) Field {
@@ -125,6 +138,18 @@ func Checklist[M any](label, attribute string, options func(ctx context.Context)
 func Computed[M any](field Field, read func(record M) any) Field {
 	field.computed = func(record any) any {
 		return read(record.(M))
+	}
+	field.hideForm = true
+
+	return field
+}
+
+func ComputedContext[M any](field Field, resolve func(ctx context.Context, record M) (any, error)) Field {
+	field.computed = func(record any) any {
+		return nil
+	}
+	field.resolve = func(ctx context.Context, record any) (any, error) {
+		return resolve(ctx, record.(M))
 	}
 	field.hideForm = true
 
@@ -306,6 +331,12 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	if f.max != nil {
 		descriptor["max"] = *f.max
 	}
+	if f.component == "url" {
+		descriptor["link_text"] = nil
+		if f.linkText != nil {
+			descriptor["link_text"] = *f.linkText
+		}
+	}
 	if f.suffix != "" {
 		descriptor["suffix"] = f.suffix
 	}
@@ -465,6 +496,12 @@ func (f Field) normalize(value any) (any, string) {
 		}
 
 		return strings.ToLower(text), ""
+	case "url":
+		if !webAddress(value) {
+			return nil, f.message("url", "The :attribute field must be a valid URL.")
+		}
+
+		return value, ""
 	case "decimal":
 		number, _ := value.(numeric.Decimal)
 
@@ -472,6 +509,19 @@ func (f Field) normalize(value any) (any, string) {
 	}
 
 	return value, ""
+}
+
+func webAddress(value any) bool {
+	text, _ := value.(string)
+	if pointer, ok := value.(*string); ok && pointer != nil {
+		text = *pointer
+	}
+	parsed, err := url.Parse(text)
+	if err != nil {
+		return false
+	}
+
+	return (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
 func (f Field) decimalMessage(number numeric.Decimal) string {

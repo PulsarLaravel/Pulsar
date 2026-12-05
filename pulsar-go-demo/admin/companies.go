@@ -21,7 +21,7 @@ var Companies = panel.Resource[models.Company, models.User]{
 		panel.Text("Name", "name").Required().Max(120).Unique().Searchable(),
 		panel.Text("Primary contact", "primary_contact").Max(120),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
-		panel.Text("Website", "website").Max(200).HideFromIndex(),
+		panel.URL("Website", "website").Max(200).HideFromIndex(),
 		media.Image[models.Company]("Logo", "logo").Accept("image/png", "image/jpeg").MaxSize(2 * 1024 * 1024),
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Locations", "locations", "locations", "company_id"),

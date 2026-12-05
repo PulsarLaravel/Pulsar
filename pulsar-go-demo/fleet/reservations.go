@@ -2,12 +2,10 @@ package fleet
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	openinghours "github.com/spatie/opening-hours-go"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -123,16 +121,7 @@ func openAt(location models.Location, moment time.Time) (bool, error) {
 		return true, nil
 	}
 
-	definition := map[string]any{"timezone": location.Timezone}
-	for day, ranges := range location.OpeningHours.V {
-		definition[day] = ranges
-	}
-	encoded, err := json.Marshal(definition)
-	if err != nil {
-		return false, err
-	}
-
-	hours, err := openinghours.ParseJSON(encoded)
+	hours, err := parseHours(location)
 	if err != nil {
 		return false, err
 	}
