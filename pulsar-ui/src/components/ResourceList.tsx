@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
-import type { FormEvent, ReactNode } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 
+import { BulkActions } from '@/components/BulkActions';
 import { FilterBar, filterParams } from '@/components/FilterBar';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
@@ -26,8 +27,24 @@ type ResourceListProps = ResourceIndexProps & {
     toolbar?: ReactNode;
 };
 
-export function ResourceList({ panel, resource, fields, rows, pagination, search, filters, lenses, listBase, toolbar }: ResourceListProps) {
+export function ResourceList({ panel, resource, fields, rows, pagination, search, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
     const active = filterParams(filters);
+    const [selected, setSelected] = useState<number[]>([]);
+    const chosen = rows.filter((row) => selected.includes(row.id));
+    const selectable = actions.some((action) => action.bulk);
+
+    function toggle(id: number) {
+        setSelected((current) => current.includes(id)
+            ? current.filter((each) => each !== id)
+            : [...current, id]);
+    }
+
+    function toggleAll() {
+        const everyRow = rows.every((row) => selected.includes(row.id));
+        setSelected(everyRow
+            ? []
+            : rows.map((row) => row.id));
+    }
 
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -59,6 +76,7 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                 {toolbar}
             </div>
             <FilterBar filters={filters} onChange={changeFilters} />
+            <BulkActions panelPath={panel.path} resourceKey={resource.key} actions={actions} selected={chosen} onDone={() => setSelected([])} />
             <ResourceTable
                 panelPath={panel.path}
                 resource={resource}
@@ -66,6 +84,9 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                 rows={rows}
                 pagination={pagination}
                 pageHref={(page) => listUrl(listBase, search, active, page)}
+                selection={selectable
+                    ? { selected, toggle, toggleAll }
+                    : undefined}
             />
         </>
     );

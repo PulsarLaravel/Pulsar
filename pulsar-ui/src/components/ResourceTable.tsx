@@ -5,6 +5,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { fieldComponents } from '@/fields';
 import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
 
+export type RowSelection = {
+    selected: number[];
+    toggle: (id: number) => void;
+    toggleAll: () => void;
+};
+
 type ResourceTableProps = {
     panelPath: string;
     resource: ResourceMeta;
@@ -13,6 +19,7 @@ type ResourceTableProps = {
     pagination: Pagination;
     pageHref?: (page: number) => string;
     onPage?: (page: number) => void;
+    selection?: RowSelection;
 };
 
 function PageControl({ page, label, pageHref, onPage }: { page: number; label: string } & Pick<ResourceTableProps, 'pageHref' | 'onPage'>) {
@@ -31,14 +38,24 @@ function PageControl({ page, label, pageHref, onPage }: { page: number; label: s
     );
 }
 
-export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage }: ResourceTableProps) {
+export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection }: ResourceTableProps) {
     const base = `${panelPath}/resources/${resource.key}`;
+    const singular = resource.singular_label.toLowerCase();
+    const columns = selection
+        ? fields.length + 2
+        : fields.length + 1;
+    const allSelected = rows.length > 0 && rows.every((row) => selection?.selected.includes(row.id));
 
     return (
         <>
             <Table>
                 <TableHeader>
                     <TableRow>
+                        {selection && (
+                            <TableHead className="w-8">
+                                <input type="checkbox" aria-label="Select all on this page" checked={allSelected} onChange={selection.toggleAll} />
+                            </TableHead>
+                        )}
                         {fields.map((field) => (
                             <TableHead key={field.attribute}>{field.label}</TableHead>
                         ))}
@@ -50,13 +67,23 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 <TableBody>
                     {rows.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={fields.length + 1} className="py-8 text-center text-muted-foreground">
+                            <TableCell colSpan={columns} className="py-8 text-center text-muted-foreground">
                                 No {resource.label.toLowerCase()} found.
                             </TableCell>
                         </TableRow>
                     )}
                     {rows.map((row) => (
                         <TableRow key={row.id}>
+                            {selection && (
+                                <TableCell>
+                                    <input
+                                        type="checkbox"
+                                        aria-label={`Select ${singular} ${row.id}`}
+                                        checked={selection.selected.includes(row.id)}
+                                        onChange={() => selection.toggle(row.id)}
+                                    />
+                                </TableCell>
+                            )}
                             {fields.map((field) => {
                                 const Index = fieldComponents(field.component).Index;
 
