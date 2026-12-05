@@ -15,6 +15,11 @@ const MANAGED: [(&str, &str); 2] = [("code", "neutral"), ("panel", "info")];
 
 const LOCKED: &str = "This is managed in code.";
 
+const SHARED_PERMISSIONS: &str =
+    "Permissions are shared by every team. Switch to the system team to change them.";
+
+const SHARED: &str = "This role is shared by every team. Switch to the system team to change it.";
+
 #[model(table = "roles")]
 pub struct PanelRole {
     pub id: u64,
@@ -191,6 +196,37 @@ async fn unless_locked<C: Permissions>(
     unless_code::<C>(user, name).await
 }
 
+fn owning_team<C: Permissions>() -> laravel::Result<Option<i64>> {
+    match team_id() {
+        Some(team) if team != C::config().system_team => Ok(Some(team_key(&team)?)),
+        _ => Ok(None),
+    }
+}
+
+async fn shared_elsewhere<C: Permissions>(role: &PanelRole) -> laravel::Result<bool> {
+    if !teams_enabled::<C>().await? {
+        return Ok(false);
+    }
+    let owners: Vec<Option<i64>> = laravel::db::table("roles")
+        .filter(laravel::db::col("id").eq(role.id))
+        .pluck("team_id")
+        .await?;
+
+    Ok(owners.first().cloned().flatten() != owning_team::<C>()?)
+}
+
+async fn change_role<C: Permissions>(
+    user: &C::User,
+    role: &PanelRole,
+    name: &str,
+) -> laravel::Result<Access> {
+    if shared_elsewhere::<C>(role).await? {
+        return Ok(Access::deny(SHARED));
+    }
+
+    unless_locked::<C>(user, C::config().code_role(&role.name), name).await
+}
+
 impl<C: Permissions> Resource for RolesResource<C> {
     type Model = PanelRole;
     type User = C::User;
@@ -248,12 +284,7 @@ impl<C: Permissions> Resource for RolesResource<C> {
         if !teams_enabled::<C>().await? {
             return Ok(values);
         }
-        let owner = match team_id() {
-            Some(team) if team != config.system_team => Some(team_key(&team)?),
-            _ => None,
-        };
-
-        Ok(values.set("team_id", owner))
+        Ok(values.set("team_id", owning_team::<C>()?))
     }
 
     async fn view_any(user: &C::User) -> laravel::Result<Access> {
@@ -269,12 +300,20 @@ impl<C: Permissions> Resource for RolesResource<C> {
     }
 
     async fn update(user: &C::User, role: &PanelRole) -> laravel::Result<Access> {
-        unless_locked::<C>(user, C::config().code_role(&role.name), "update roles").await
+        change_role::<C>(user, role, "update roles").await
     }
 
     async fn delete(user: &C::User, role: &PanelRole) -> laravel::Result<Access> {
-        unless_locked::<C>(user, C::config().code_role(&role.name), "delete roles").await
+        change_role::<C>(user, role, "delete roles").await
     }
+}
+
+async fn in_system_team<C: Permissions>(next: laravel::Result<Access>) -> laravel::Result<Access> {
+    if teams_enabled::<C>().await? && owning_team::<C>()?.is_some() {
+        return Ok(Access::deny(SHARED_PERMISSIONS));
+    }
+
+    next
 }
 
 fn code_managed_permission<C: Permissions>(name: &str) -> bool {
@@ -325,7 +364,7 @@ impl<C: Permissions> Resource for PermissionsResource<C> {
     }
 
     async fn create(user: &C::User) -> laravel::Result<Access> {
-        unless_code::<C>(user, "create permissions").await
+        in_system_team::<C>(unless_code::<C>(user, "create permissions").await).await
     }
 
     async fn view(user: &C::User, _permission: &PanelPermission) -> laravel::Result<Access> {
@@ -333,21 +372,25 @@ impl<C: Permissions> Resource for PermissionsResource<C> {
     }
 
     async fn update(user: &C::User, permission: &PanelPermission) -> laravel::Result<Access> {
-        unless_locked::<C>(
+        let access = unless_locked::<C>(
             user,
             code_managed_permission::<C>(&permission.name),
             "update permissions",
         )
-        .await
+        .await;
+
+        in_system_team::<C>(access).await
     }
 
     async fn delete(user: &C::User, permission: &PanelPermission) -> laravel::Result<Access> {
-        unless_locked::<C>(
+        let access = unless_locked::<C>(
             user,
             code_managed_permission::<C>(&permission.name),
             "delete permissions",
         )
-        .await
+        .await;
+
+        in_system_team::<C>(access).await
     }
 }
 

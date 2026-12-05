@@ -349,3 +349,33 @@ func TestAUserWithoutACompanyListsAnEmptyCompany(t *testing.T) {
 	}
 	validatePageProps(t, "resource-index", page.Props)
 }
+
+func TestACompanyCantChangeARoleSharedByEveryTeam(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	ctx := client.Context()
+	system := spatie.WithTeam(ctx, "0")
+	if _, err := spatie.From(system).CreateGlobalRole(system, "auditor", "web"); err != nil {
+		t.Fatal(err)
+	}
+	grantAcmeRole(t, client, "coordinator@acme.test", "role-editor", "view roles", "update roles", "delete roles")
+	auditor := fmt.Sprintf("/admin/resources/roles/%d", roleIDOf(t, ctx, "auditor"))
+	coordinator := actingAsFleetUser(t, client, "coordinator@acme.test")
+
+	coordinator.PutJSON(auditor, map[string]any{"permissions": []any{"view cars"}}).AssertForbidden()
+	coordinator.WithHeader("Accept", "application/json").Delete(auditor).AssertForbidden()
+	actingAsFleetUser(t, client, "admin@fleet.test").WithoutRedirects().
+		PutJSON(auditor, map[string]any{"permissions": []any{"view cars"}}).AssertRedirect(auditor)
+}
+
+func TestACompanyCantChangePermissionsSharedByEveryTeam(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	ctx := client.Context()
+	if _, err := spatie.From(ctx).FindOrCreatePermission(ctx, "export cars", "web"); err != nil {
+		t.Fatal(err)
+	}
+	grantAcmeRole(t, client, "coordinator@acme.test", "permission-editor", "view permissions", "create permissions", "delete permissions")
+	coordinator := actingAsFleetUser(t, client, "coordinator@acme.test")
+
+	coordinator.WithHeader("Accept", "application/json").Delete(fmt.Sprintf("/admin/resources/permissions/%d", permissionIDOf(t, ctx, "export cars"))).AssertForbidden()
+	coordinator.PostJSON("/admin/resources/permissions", map[string]any{"name": "import cars"}).AssertForbidden()
+}

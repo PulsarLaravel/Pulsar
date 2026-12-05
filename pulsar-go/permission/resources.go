@@ -63,6 +63,36 @@ func lockedAbility[M, U any](built catalog, name string, locked func(*M) bool) f
 	}
 }
 
+func ownedRole[U any](built catalog, next func(*roleRecord) auth.Ability[U]) func(*roleRecord) auth.Ability[U] {
+	return func(role *roleRecord) auth.Ability[U] {
+		return func(ctx context.Context, user *U) error {
+			if role.TeamID != built.owningTeam(ctx) {
+				return auth.Deny("This role is shared by every team. Switch to the system team to change it.")
+			}
+
+			return next(role)(ctx, user)
+		}
+	}
+}
+
+const sharedPermissions = "Permissions are shared by every team. Switch to the system team to change them."
+
+func systemOnly[U any](built catalog, next auth.Ability[U]) auth.Ability[U] {
+	return func(ctx context.Context, user *U) error {
+		if built.owningTeam(ctx) != "" {
+			return auth.Deny(sharedPermissions)
+		}
+
+		return next(ctx, user)
+	}
+}
+
+func systemRecord[M, U any](built catalog, next func(*M) auth.Ability[U]) func(*M) auth.Ability[U] {
+	return func(record *M) auth.Ability[U] {
+		return systemOnly(built, next(record))
+	}
+}
+
 func unlessCode[U any](built catalog, name string) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if built.config.Mode == Code {
@@ -93,8 +123,8 @@ func roles[U any](built catalog) panel.Resource[roleRecord, U] {
 			ViewAny: ability[U]("view roles"),
 			Create:  unlessCode[U](built, "create roles"),
 			View:    func(*roleRecord) auth.Ability[U] { return ability[U]("view roles") },
-			Update:  lockedAbility[roleRecord, U](built, "update roles", locked),
-			Delete:  lockedAbility[roleRecord, U](built, "delete roles", locked),
+			Update:  ownedRole[U](built, lockedAbility[roleRecord, U](built, "update roles", locked)),
+			Delete:  ownedRole[U](built, lockedAbility[roleRecord, U](built, "delete roles", locked)),
 		},
 		Scope: func(ctx context.Context, _ *U, query *model.Builder[roleRecord]) (*model.Builder[roleRecord], error) {
 			return built.visibleRoles(ctx, query), nil
@@ -121,10 +151,10 @@ func permissions[U any](built catalog) panel.Resource[permissionRecord, U] {
 		},
 		Policy: panel.Policy[permissionRecord, U]{
 			ViewAny: ability[U]("view permissions"),
-			Create:  unlessCode[U](built, "create permissions"),
+			Create:  systemOnly[U](built, unlessCode[U](built, "create permissions")),
 			View:    func(*permissionRecord) auth.Ability[U] { return ability[U]("view permissions") },
-			Update:  lockedAbility[permissionRecord, U](built, "update permissions", locked),
-			Delete:  lockedAbility[permissionRecord, U](built, "delete permissions", locked),
+			Update:  systemRecord[permissionRecord, U](built, lockedAbility[permissionRecord, U](built, "update permissions", locked)),
+			Delete:  systemRecord[permissionRecord, U](built, lockedAbility[permissionRecord, U](built, "delete permissions", locked)),
 		},
 		Defaults: func(context.Context, *U) (map[string]any, error) {
 			return map[string]any{"guard_name": built.config.Guard}, nil

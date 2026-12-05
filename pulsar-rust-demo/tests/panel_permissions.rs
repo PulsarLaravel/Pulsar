@@ -448,3 +448,67 @@ async fn a_user_without_a_company_lists_an_empty_company(app: Application) -> la
     validate_against("resource-index", &props);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_company_cant_change_a_role_shared_by_every_team(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    registrar().await?.create_role("auditor", "web", None).await?;
+    grant_acme_role(
+        Some("coordinator@acme.test"),
+        "role-editor",
+        &["view roles", "update roles", "delete roles"],
+    )
+    .await?;
+    let auditor = id_in("roles", "auditor").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+
+    let updated = app
+        .put(format!("/admin/resources/roles/{auditor}"))
+        .acting_as(&coordinator)
+        .json(json!({ "permissions": ["view cars"] }))
+        .await;
+    assert_eq!(updated.status(), 403);
+    let deleted = app
+        .delete(format!("/admin/resources/roles/{auditor}"))
+        .acting_as(&coordinator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(deleted.status(), 403);
+    app.put(format!("/admin/resources/roles/{auditor}"))
+        .acting_as(&user("admin@fleet.test").await?)
+        .json(json!({ "permissions": ["view cars"] }))
+        .await
+        .assert_redirect_to(format!("/admin/resources/roles/{auditor}"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_company_cant_change_permissions_shared_by_every_team(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    registrar()
+        .await?
+        .find_or_create_permission("export cars", "web")
+        .await?;
+    grant_acme_role(
+        Some("coordinator@acme.test"),
+        "permission-editor",
+        &["view permissions", "create permissions", "delete permissions"],
+    )
+    .await?;
+    let export = id_in("permissions", "export cars").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+
+    let deleted = app
+        .delete(format!("/admin/resources/permissions/{export}"))
+        .acting_as(&coordinator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(deleted.status(), 403);
+    let created = app
+        .post("/admin/resources/permissions")
+        .acting_as(&coordinator)
+        .json(json!({ "name": "import cars" }))
+        .await;
+    assert_eq!(created.status(), 403);
+    Ok(())
+}

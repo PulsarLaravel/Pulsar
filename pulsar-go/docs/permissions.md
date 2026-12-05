@@ -116,6 +116,10 @@ func Teams(r *web.Request) ([]panel.Team, error)
 - laravel-permission resolves its team from it, so roles are checked in that team.
 - Outside a request, set a team with `panel.WithTeam(ctx, team)`.
 
+Roles and permissions shared by every team can only be changed from the system team. In a company team, the
+shared roles are listed but read-only, roles the company creates belong to that company, and permissions can't be
+created, changed or deleted.
+
 A super-admin holds their role in `SystemTeam`, and is granted everything whichever team they're in. The same role
 held in a company team grants nothing.
 
