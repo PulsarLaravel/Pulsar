@@ -145,6 +145,13 @@ func (res Resource[M, U]) runnableActions(ctx context.Context, record M, viewabl
 		return keys, nil
 	}
 	for _, action := range res.Actions {
+		gated, err := actionGated(ctx, res.Key, action.Key)
+		if err != nil {
+			return nil, err
+		}
+		if !gated {
+			continue
+		}
 		allowed, err := action.allows(ctx, record)
 		if err != nil {
 			return nil, err
@@ -172,6 +179,13 @@ func (res Resource[M, U]) runAction(ctx context.Context, key string, body map[st
 	}
 	if err := authorizeAbility(ctx, res.Policy.ViewAny); err != nil {
 		return actionOutcome{}, true, err
+	}
+	gated, err := actionGated(ctx, res.Key, action.Key)
+	if err != nil {
+		return actionOutcome{}, true, err
+	}
+	if !gated {
+		return actionOutcome{}, true, auth.Deny("This action is unauthorized.")
 	}
 	ids, err := actionIDs(action.Label, action.Bulk, body["ids"])
 	if err != nil {

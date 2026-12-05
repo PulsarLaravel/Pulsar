@@ -353,6 +353,11 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 		return nil, err
 	}
 
+	values := res.values(record, "detail", related)
+	if err := res.loadChecklists(ctx, record, "detail", values); err != nil {
+		return nil, err
+	}
+
 	props := map[string]any{
 		"resource": resource,
 		"fields":   fields,
@@ -360,7 +365,7 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 		"record": map[string]any{
 			"id":     res.idOf(record),
 			"title":  res.title(record),
-			"values": res.values(record, "detail", related),
+			"values": values,
 			"can":    map[string]any{"update": update, "delete": deletable, "actions": runnable},
 		},
 	}
@@ -392,6 +397,9 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 			if field.visibleIn("form") {
 				values[field.attribute] = nil
 			}
+			if field.checklist() && field.visibleIn("form") {
+				values[field.attribute] = []any{}
+			}
 		}
 		if err := res.lockVia(ctx, via, fields, values); err != nil {
 			return nil, err
@@ -414,11 +422,16 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 		return nil, err
 	}
 
+	values := res.values(record, "form", nil)
+	if err := res.loadChecklists(ctx, record, "form", values); err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
 		"resource": resource,
 		"mode":     "edit",
 		"fields":   fields,
-		"values":   res.values(record, "form", nil),
+		"values":   values,
 		"action":   map[string]any{"method": "put", "url": formURL(path, res.Key, id)},
 	}, nil
 }
@@ -508,9 +521,14 @@ func (res Resource[M, U]) row(ctx context.Context, record M, related map[string]
 		return nil, err
 	}
 
+	values := res.values(record, "index", related)
+	if err := res.loadChecklists(ctx, record, "index", values); err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
 		"id":     res.idOf(record),
-		"values": res.values(record, "index", related),
+		"values": values,
 		"can":    map[string]any{"view": view, "update": update, "delete": deletable, "actions": actions},
 	}, nil
 }
@@ -586,6 +604,10 @@ func (res Resource[M, U]) values(record M, view string, related map[string]map[i
 	for _, field := range res.Fields {
 		if field.morphTo() && field.visibleIn(view) {
 			encoded[field.attribute] = res.morphValueOf(field, values, related)
+			continue
+		}
+		if field.computed != nil && field.visibleIn(view) {
+			encoded[field.attribute] = encodeValue(field.computed(record))
 			continue
 		}
 		if !field.visibleIn(view) || !field.isColumn() {

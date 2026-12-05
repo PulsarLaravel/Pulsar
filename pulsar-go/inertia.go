@@ -11,14 +11,19 @@ import (
 )
 
 type panelInertia struct {
-	share func(r *web.Request) (inertia.Props, error)
+	panel *Panel
 }
 
 func (middleware panelInertia) Handle(r *web.Request, next web.Next) *web.Response {
+	r, err := middleware.panel.withPanelContext(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Middleware{
 		RootView: Namespace + "::app",
 		Version:  func(*web.Request) string { return AssetVersion() },
-		Share:    middleware.share,
+		Share:    middleware.panel.share,
 	}.Handle(r, next)
 }
 

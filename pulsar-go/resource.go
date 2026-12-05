@@ -28,16 +28,17 @@ type Policy[M, U any] struct {
 }
 
 type Resource[M, U any] struct {
-	Key     string
-	Label   string
-	Name    string
-	Fields  []Field
-	Policy  Policy[M, U]
-	Scope   func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
-	Title   func(record M) string
-	Filters []Filter[M, U]
-	Lenses  []Lens[M, U]
-	Actions []Action[M, U]
+	Key      string
+	Label    string
+	Name     string
+	Fields   []Field
+	Policy   Policy[M, U]
+	Scope    func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
+	Title    func(record M) string
+	Filters  []Filter[M, U]
+	Lenses   []Lens[M, U]
+	Actions  []Action[M, U]
+	Defaults func(ctx context.Context, as *U) (map[string]any, error)
 }
 
 func (res Resource[M, U]) title(record M) string {
@@ -124,7 +125,7 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 	if err := res.Validate(); err != nil {
 		return err
 	}
-	typed, err := res.validateForm(ctx, values, &id, true)
+	typed, lists, err := res.validateForm(ctx, values, &id, true)
 	if err != nil {
 		return err
 	}
@@ -137,9 +138,20 @@ func (res Resource[M, U]) Update(ctx context.Context, as *U, id int64, values ma
 		return err
 	}
 
-	_, err = model.Query[M]().WhereEq("id", id).Update(ctx, typed)
+	if len(typed) > 0 {
+		if _, err := model.Query[M]().WhereEq("id", id).Update(ctx, typed); err != nil {
+			return err
+		}
+	}
+	if len(lists) == 0 {
+		return nil
+	}
+	saved, err := res.find(ctx, as, id)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return res.saveChecklists(ctx, saved, lists)
 }
 
 func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]any) (int64, error) {
@@ -149,7 +161,7 @@ func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]an
 	if err := authorizeAbility(ctx, res.Policy.Create); err != nil {
 		return 0, err
 	}
-	typed, err := res.validateForm(ctx, values, nil, false)
+	typed, lists, err := res.validateForm(ctx, values, nil, false)
 	if err != nil {
 		return 0, err
 	}
@@ -157,14 +169,93 @@ func (res Resource[M, U]) Store(ctx context.Context, as *U, values map[string]an
 	var record M
 	fields := reflect.ValueOf(&record).Elem()
 	columns := columnsOf[M]()
+	if res.Defaults != nil {
+		defaults, err := res.Defaults(ctx, as)
+		if err != nil {
+			return 0, err
+		}
+		for attribute, value := range defaults {
+			index, ok := columns[attribute]
+			if !ok {
+				return 0, fmt.Errorf("panel: %s has no column %q for a default", res.Name, attribute)
+			}
+			fields.FieldByIndex(index).Set(reflect.ValueOf(value))
+		}
+	}
 	for attribute, value := range typed {
 		fields.FieldByIndex(columns[attribute]).Set(reflect.ValueOf(value))
 	}
 	if err := model.Create(ctx, &record); err != nil {
 		return 0, err
 	}
+	if err := res.saveChecklists(ctx, record, lists); err != nil {
+		return 0, err
+	}
 
 	return reflect.ValueOf(record).FieldByIndex(columns["id"]).Int(), nil
+}
+
+func (res Resource[M, U]) saveChecklists(ctx context.Context, record M, lists map[string][]any) error {
+	for _, field := range res.Fields {
+		values, ok := lists[field.attribute]
+		if !ok {
+			continue
+		}
+		if err := field.save(ctx, record, values); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (res Resource[M, U]) loadChecklists(ctx context.Context, record M, view string, encoded map[string]any) error {
+	for _, field := range res.Fields {
+		if !field.checklist() || !field.visibleIn(view) {
+			continue
+		}
+		values, err := field.load(ctx, record)
+		if err != nil {
+			return err
+		}
+		if values == nil {
+			values = []any{}
+		}
+		encoded[field.attribute] = values
+	}
+
+	return nil
+}
+
+func (res Resource[M, U]) checkList(ctx context.Context, field Field, value any) ([]any, string, error) {
+	posted, ok := value.([]any)
+	if !ok {
+		return nil, field.typeMessage("list"), nil
+	}
+	options, err := field.options(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	chosen := make([]any, 0, len(posted))
+	for _, item := range posted {
+		match, found := matchingOption(options, item)
+		if !found {
+			return nil, field.selectedMessage(), nil
+		}
+		chosen = append(chosen, match)
+	}
+
+	return chosen, "", nil
+}
+
+func matchingOption(options []Option, value any) (any, bool) {
+	for _, option := range options {
+		if fmt.Sprint(option.Value) == fmt.Sprint(value) {
+			return option.Value, true
+		}
+	}
+
+	return nil, false
 }
 
 func (res Resource[M, U]) Delete(ctx context.Context, as *U, id int64) error {
@@ -184,7 +275,7 @@ func (res Resource[M, U]) Delete(ctx context.Context, as *U, id int64) error {
 	return err
 }
 
-func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]any, id *int64, partial bool) (db.Values, error) {
+func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]any, id *int64, partial bool) (db.Values, map[string][]any, error) {
 	declared := make(map[string]Field, len(res.Fields))
 	for _, field := range res.Fields {
 		if field.editable() {
@@ -202,11 +293,33 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 	}
 
 	typed := make(db.Values, len(values))
+	lists := map[string][]any{}
 	for _, field := range res.Fields {
 		if !field.editable() {
 			continue
 		}
 		value, present := values[field.attribute]
+		if field.checklist() {
+			if !present {
+				continue
+			}
+			if value == nil {
+				value = []any{}
+			}
+			chosen, message, err := res.checkList(ctx, field, value)
+			if err != nil {
+				return nil, nil, err
+			}
+			if message == "" && field.required && len(chosen) == 0 {
+				message = field.requiredMessage()
+			}
+			if message != "" {
+				invalid.Add(field.attribute, message)
+				continue
+			}
+			lists[field.attribute] = chosen
+			continue
+		}
 		if !present || value == nil || value == "" {
 			if field.required && (!partial || present) {
 				invalid.Add(field.attribute, field.requiredMessage())
@@ -215,7 +328,7 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 		}
 		converted, message, err := checkValue(ctx, field, value, model.FieldByIndex(columns[field.attribute]).Type)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if message != "" {
 			invalid.Add(field.attribute, message)
@@ -223,7 +336,7 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 		}
 		taken, err := res.valueTaken(ctx, field, converted, id)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if taken {
 			invalid.Add(field.attribute, field.takenMessage())
@@ -232,10 +345,10 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 		typed[field.attribute] = converted
 	}
 	if len(invalid) > 0 {
-		return nil, &web.InputError{Fields: invalid}
+		return nil, nil, &web.InputError{Fields: invalid}
 	}
 
-	return typed, nil
+	return typed, lists, nil
 }
 
 func checkValue(ctx context.Context, field Field, value any, target reflect.Type) (any, string, error) {

@@ -49,6 +49,7 @@ impl<U: Authenticatable> Shared<U> {
         props.insert("panel", json!({ "name": self.name, "path": self.path }));
         props.insert("auth", json!({ "user": user }));
         props.insert("navigation", Value::Array(navigation));
+        props.insert("team", Value::Null);
 
         Ok(props)
     }

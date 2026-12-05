@@ -28,6 +28,7 @@ func (p *Panel) share(r *web.Request) (inertia.Props, error) {
 		"panel":      map[string]any{"name": p.options.Name, "path": p.options.Path},
 		"auth":       map[string]any{"user": user},
 		"navigation": navigation,
+		"team":       sharedTeams(r.Context()),
 	}, extra)), nil
 }
 

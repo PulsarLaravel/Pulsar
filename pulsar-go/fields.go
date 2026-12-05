@@ -14,6 +14,7 @@ import (
 type Option struct {
 	Value any
 	Label string
+	Group string
 }
 
 type Field struct {
@@ -41,6 +42,9 @@ type Field struct {
 	morphName  string
 	morphTypes []MorphTypeMapping
 	filterable bool
+	load       func(ctx context.Context, record any) ([]any, error)
+	save       func(ctx context.Context, record any, values []any) error
+	computed   func(record any) any
 }
 
 func Text(label, attribute string) Field {
@@ -95,6 +99,35 @@ func (f Field) MaxDecimal(max string) Field {
 	f.maxDecimal = &bound
 
 	return f
+}
+
+func Checklist[M any](label, attribute string, options func(ctx context.Context) ([]Option, error), load func(ctx context.Context, record M) ([]any, error), save func(ctx context.Context, record M, values []any) error) Field {
+	return Field{
+		component: "checklist",
+		label:     label,
+		attribute: attribute,
+		options:   options,
+		hideIndex: true,
+		load: func(ctx context.Context, record any) ([]any, error) {
+			return load(ctx, record.(M))
+		},
+		save: func(ctx context.Context, record any, values []any) error {
+			return save(ctx, record.(M), values)
+		},
+	}
+}
+
+func Computed[M any](field Field, read func(record M) any) Field {
+	field.computed = func(record any) any {
+		return read(record.(M))
+	}
+	field.hideForm = true
+
+	return field
+}
+
+func (f Field) checklist() bool {
+	return f.component == "checklist"
 }
 
 func DateTime(label, attribute string) Field {
@@ -311,7 +344,11 @@ func (f Field) allowsOption(ctx context.Context, value any) (bool, error) {
 func optionMaps(options []Option) []map[string]any {
 	maps := make([]map[string]any, 0, len(options))
 	for _, option := range options {
-		maps = append(maps, map[string]any{"value": option.Value, "label": option.Label})
+		described := map[string]any{"value": option.Value, "label": option.Label}
+		if option.Group != "" {
+			described["group"] = option.Group
+		}
+		maps = append(maps, described)
 	}
 
 	return maps

@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"net/http"
@@ -30,6 +31,8 @@ type Options struct {
 	Share      func(r *web.Request) (map[string]any, error)
 	Resources  []ResourceDefinition
 	Dashboards []Dashboard
+	Teams      func(r *web.Request) ([]Team, error)
+	ActionGate func(ctx context.Context, resource, action string) (bool, error)
 }
 
 type Panel struct {
@@ -84,7 +87,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		pages := route.Prefix(p.options.Path).
 			Without(inertia.Middleware{}).
-			Middleware(panelInertia{share: p.share})
+			Middleware(panelInertia{panel: p})
 
 		guest := pages.Middleware(redirectIfSignedIn{home: p.options.Path})
 		guest.Get("/login", p.loginPage).Name("panel.login")
@@ -104,6 +107,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Put("/resources/{key}/{id}", p.update).Name("panel.update")
 		admin.Delete("/resources/{key}/{id}", p.destroy).Name("panel.destroy")
 		admin.Post("/resources/{key}/actions/{action}", p.runAction)
+		admin.Post("/team", p.switchTeam)
 	})
 
 	return nil
