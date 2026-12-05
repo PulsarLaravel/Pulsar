@@ -9,7 +9,7 @@ mod lens;
 mod login;
 #[cfg(feature = "spatie-markdown")]
 mod markdown;
-mod media;
+pub mod media;
 mod pages;
 #[cfg(feature = "spatie-permission")]
 pub mod permission;

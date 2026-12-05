@@ -17,6 +17,12 @@ use sha2::{Digest, Sha256};
 use crate::field::{Field, View};
 use crate::resource::{BoxFuture, Registry};
 
+#[cfg(feature = "spatie-medialibrary")]
+mod library;
+
+#[cfg(feature = "spatie-medialibrary")]
+pub use library::{file, image, images, listen, private_disk, register};
+
 const DEFAULT_MAX_SIZE: u64 = 10 * 1024 * 1024;
 
 const DEFAULT_MAX_FILES: usize = 10;
@@ -334,18 +340,18 @@ fn upload_failure(message: String) -> Response {
 }
 
 #[derive(Deserialize)]
-pub struct UploadParams {
+pub(crate) struct UploadParams {
     key: String,
     field: String,
 }
 
 #[laravel::input]
 #[validate(anyone)]
-pub struct UploadForm {
+pub(crate) struct UploadForm {
     file: Option<UploadedFile>,
 }
 
-pub async fn upload<U: Authenticatable>(
+pub(crate) async fn upload<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<UploadParams>,
@@ -555,14 +561,14 @@ pub(crate) async fn open<M: Model, U: Clone>(
 }
 
 #[derive(Deserialize)]
-pub struct MediaParams {
+pub(crate) struct MediaParams {
     key: String,
     id: String,
     media: String,
     conversion: Option<String>,
 }
 
-pub async fn show<U: Authenticatable>(
+pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<MediaParams>,
