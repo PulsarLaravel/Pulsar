@@ -15,6 +15,7 @@ type ResourceDefinition interface {
 	navLabel() string
 	listed(ctx context.Context) (bool, error)
 	index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error)
+	lens(ctx context.Context, key, search string, page pagination.Page, params url.Values) (map[string]any, bool, error)
 	show(ctx context.Context, id int64, params relationParams) (map[string]any, error)
 	form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, error)
 	store(ctx context.Context, values map[string]any) (int64, error)

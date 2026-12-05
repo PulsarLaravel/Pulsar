@@ -95,7 +95,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/new", p.createForm).Name("panel.create")
 		admin.Post("/resources/{key}", p.store).Name("panel.store")
 		admin.Get("/resources/{key}/{id}", p.show).Name("panel.show")
-		admin.Get("/resources/{key}/{id}/edit", p.editForm).Name("panel.edit")
+		admin.Get("/resources/{key}/{id}/{page}", p.recordPage).Name("panel.edit")
 		admin.Put("/resources/{key}/{id}", p.update).Name("panel.update")
 		admin.Delete("/resources/{key}/{id}", p.destroy).Name("panel.destroy")
 	})

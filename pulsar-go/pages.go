@@ -40,6 +40,33 @@ func (p *Panel) index(r *web.Request) *web.Response {
 	return p.Render(r, "Panel/ResourceIndex", props)
 }
 
+func (p *Panel) recordPage(r *web.Request) *web.Response {
+	if r.PathValue("id") == "lenses" {
+		return p.lens(r)
+	}
+	if r.PathValue("page") == "edit" {
+		return p.editForm(r)
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+func (p *Panel) lens(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	props, found, err := definition.lens(r.Context(), r.PathValue("page"), r.URL.Query().Get("search"), r.Page(indexPerPage), r.URL.Query())
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return p.Render(r, "Panel/Lens", props)
+}
+
 func (p *Panel) show(r *web.Request) *web.Response {
 	definition, found := p.resource(r)
 	if !found {
@@ -171,6 +198,10 @@ func (p *Panel) resource(r *web.Request) (ResourceDefinition, bool) {
 }
 
 func (res Resource[M, U]) index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error) {
+	return res.list(ctx, search, page, params, nil)
+}
+
+func (res Resource[M, U]) list(ctx context.Context, search string, page pagination.Page, params url.Values, lens *Lens[M, U]) (map[string]any, error) {
 	if err := res.Validate(); err != nil {
 		return nil, err
 	}
@@ -182,6 +213,16 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 	if err != nil {
 		return nil, err
 	}
+	view := res
+	if lens != nil {
+		query, err = lens.Query(ctx, auth.User[U](ctx), query)
+		if err != nil {
+			return nil, err
+		}
+		if lens.Fields != nil {
+			view.Fields = lens.Fields
+		}
+	}
 	query, filters, err := res.filtered(ctx, query, params)
 	if err != nil {
 		return nil, err
@@ -191,12 +232,12 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		return nil, err
 	}
 
-	rows, err := res.rows(ctx, paginator.Items())
+	rows, err := view.rows(ctx, paginator.Items())
 	if err != nil {
 		return nil, err
 	}
 
-	fields, err := res.describe(ctx, "index")
+	fields, err := view.describe(ctx, "index")
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +253,7 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		"pagination": map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":     search,
 		"filters":    filters,
-		"lenses":     []any{},
+		"lenses":     res.lensLinks(ctx),
 	}, nil
 }
 

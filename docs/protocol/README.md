@@ -40,7 +40,7 @@ shared definitions: timestamp, field values, select options and resource metadat
 | POST | `{p}/logout` | `panel.logout` | Redirect to `{p}/login` |
 | GET | `{p}` | `panel.home` | `Panel/Dashboard` |
 | GET | `{p}/resources/{key}` | `panel.index` | `Panel/ResourceIndex`; `?search=&page=` and filter params |
-| GET | `{p}/resources/{key}/lenses/{lens}` | `panel.lens` | `Panel/Lens`; same params as the index |
+| GET | `{p}/resources/{key}/lenses/{lens}` | | `Panel/Lens`; same params as the index |
 | GET | `{p}/resources/{key}/new` | `panel.create` | `Panel/ResourceForm`, mode `create` |
 | POST | `{p}/resources/{key}` | `panel.store` | Redirect to the detail page, flash `toast` |
 | GET | `{p}/resources/{key}/{id}` | `panel.show` | `Panel/ResourceDetail` |

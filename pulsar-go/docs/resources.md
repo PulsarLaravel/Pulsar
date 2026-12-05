@@ -221,6 +221,25 @@ Filters live in the URL: `filter_<key>=<value>`, `filter_<key>=1`, and `filter_<
 `YYYY-MM-DD`. A value outside a select's options (another company's location, say), a boolean other than `1`, a date
 in another format and an unknown key are ignored. The page reports only the filters that applied.
 
+## Lenses
+
+A lens is a named view of a resource with its own query, such as "Licenses expiring in 60 days". It gets its own
+page at `/admin/resources/{key}/lenses/{lens}`, and the list page links to it.
+
+```go
+Lenses: []panel.Lens[models.Driver, models.User]{
+    {Key: "licenses-expiring", Label: "Licenses expiring in 60 days", Query: licensesExpiring},
+},
+```
+
+- `Query` receives the context, the signed-in user and the scoped query, and returns the narrowed query. It may add
+  its own order; `id` descending is appended after it.
+- `Fields` is optional. Without it the lens shows the resource's index fields.
+- The lens page has the list's search, filters and paging, and needs the same `ViewAny`. The `Scope` runs first, so a
+  lens can't show records the user couldn't already see.
+- Keys follow the resource-key rules. A bad key, two lenses with one key, a lens without a `Query` and a lens field
+  naming a missing column all fail at boot. An unknown lens is a 404.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

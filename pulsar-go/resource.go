@@ -36,6 +36,7 @@ type Resource[M, U any] struct {
 	Scope   func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
 	Title   func(record M) string
 	Filters []Filter[M, U]
+	Lenses  []Lens[M, U]
 }
 
 func (res Resource[M, U]) title(record M) string {
@@ -83,7 +84,11 @@ func (res Resource[M, U]) Validate() error {
 		}
 	}
 
-	return res.validateFilters()
+	if err := res.validateFilters(); err != nil {
+		return err
+	}
+
+	return res.validateLenses()
 }
 
 func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string]any, error) {

@@ -47,6 +47,21 @@ var Cars = panel.Resource[models.Car, models.User]{
 	Filters: []panel.Filter[models.Car, models.User]{
 		panel.DateRangeFilter("available", "Available between", availableBetween),
 	},
+	Lenses: []panel.Lens[models.Car, models.User]{
+		{
+			Key:   "high-mileage",
+			Label: "High mileage",
+			Query: highMileage,
+			Fields: []panel.Field{
+				panel.Number("Year", "year"),
+				panel.Text("Make", "make"),
+				panel.Text("Model", "model"),
+				panel.Text("License plate", "license_plate"),
+				panel.BelongsTo("Location", "location_id", "locations"),
+				panel.Number("Mileage", "mileage").Suffix("mi").Grouped(),
+			},
+		},
+	},
 	Title: func(car models.Car) string {
 		return fmt.Sprintf("%d %s %s · %s", car.Year, car.Make, car.Model, car.LicensePlate)
 	},
@@ -77,6 +92,10 @@ func availableBetween(_ context.Context, _ *models.User, query *model.Builder[mo
 	}
 
 	return query.WhereRaw(carIsFree, end, start, end, start), nil
+}
+
+func highMileage(_ context.Context, _ *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
+	return query.WhereGe("mileage", 20000).OrderByDesc("mileage"), nil
 }
 
 func fuelOptions(context.Context) ([]panel.Option, error) {
