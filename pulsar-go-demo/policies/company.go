@@ -5,50 +5,37 @@ import (
 
 	"go.laravel.com/auth"
 
+	"panel.local/panel/permission"
+
 	"app/models"
 )
 
 func ViewAnyCompany() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view companies")
 }
 
 func CreateCompany() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(superAdmin(user))
-	}
+	return inSystemTeam("create companies")
 }
 
 func ViewCompany(company *models.Company) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return manageCompany(user, company.ID)
-	}
+	return ofCompany(company.ID, "view companies")
 }
 
 func UpdateCompany(company *models.Company) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return manageCompany(user, company.ID)
-	}
+	return ofCompany(company.ID, "update companies")
 }
 
 func DeleteCompany(*models.Company) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(superAdmin(user))
-	}
+	return inSystemTeam("delete companies")
 }
 
-func superAdmin(user *models.User) bool {
-	return user.IsAdmin && user.CompanyID == nil
-}
+func ofCompany(companyID int64, name string) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		if err := manageCompany(ctx, companyID); err != nil {
+			return err
+		}
 
-func manageCompany(user *models.User, companyID int64) error {
-	if superAdmin(user) {
-		return nil
+		return permission.Allow(ctx, user, name)
 	}
-	if !user.IsAdmin || user.CompanyID == nil || *user.CompanyID != companyID {
-		return auth.DenyAsNotFound()
-	}
-
-	return nil
 }

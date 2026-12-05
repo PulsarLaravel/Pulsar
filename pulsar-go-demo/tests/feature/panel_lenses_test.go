@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -129,9 +128,9 @@ func TestUnknownRecordPageIsNotFound(t *testing.T) {
 func clientWithCars(t *testing.T, cars panel.Resource[models.Car, models.User]) *laraveltest.Client {
 	t.Helper()
 	options := bootstrap.Options()
-	options.Packages = []laravel.Package{panel.New(bootstrap.ConfigurePanel, func(panelOptions *panel.Options) {
+	options.Packages = bootstrap.Packages(func(panelOptions *panel.Options) {
 		panelOptions.Resources = []panel.ResourceDefinition{cars, admin.Companies, admin.Drivers, admin.Locations, admin.Unavailabilities}
-	})}
+	})
 
 	return tests.NewWith(t, options).Seed("fleet")
 }

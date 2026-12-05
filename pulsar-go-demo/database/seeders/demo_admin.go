@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/policies"
 )
 
 func seedDemoAdmin(ctx context.Context) error {
@@ -22,12 +23,16 @@ func seedDemoAdmin(ctx context.Context) error {
 	}
 	verifiedAt := time.Now()
 
-	return model.Create(ctx, &models.User{
+	admin := models.User{
 		Name:            "Example Admin",
 		Email:           "admin@example.com",
 		Password:        password,
-		IsAdmin:         true,
 		Title:           "Super Admin",
 		EmailVerifiedAt: &verifiedAt,
-	})
+	}
+	if err := model.Create(ctx, &admin); err != nil {
+		return err
+	}
+
+	return assignRole(ctx, admin.Email, policies.SystemTeam, "super-admin")
 }

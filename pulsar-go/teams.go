@@ -19,6 +19,10 @@ type teamKey struct{}
 
 type actionGateKey struct{}
 
+func WithTeam(ctx context.Context, team string) context.Context {
+	return context.WithValue(ctx, teamKey{}, team)
+}
+
 func TeamID(ctx context.Context) string {
 	id, _ := ctx.Value(teamKey{}).(string)
 

@@ -30,12 +30,13 @@ var Companies = panel.Resource[models.Company, models.User]{
 		Update:  policies.UpdateCompany,
 		Delete:  policies.DeleteCompany,
 	},
-	Scope: func(_ context.Context, as *models.User, query *model.Builder[models.Company]) (*model.Builder[models.Company], error) {
-		if as.CompanyID == nil {
+	Scope: func(ctx context.Context, _ *models.User, query *model.Builder[models.Company]) (*model.Builder[models.Company], error) {
+		company, scoped := policies.TeamCompany(ctx)
+		if !scoped {
 			return query, nil
 		}
 
-		return query.WhereEq("id", *as.CompanyID), nil
+		return query.WhereEq("id", company), nil
 	},
 	Title: func(company models.Company) string { return company.Name },
 }

@@ -10,9 +10,7 @@ import (
 )
 
 func ViewAnyReservation() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view reservations")
 }
 
 func ViewReservation(reservation *models.Reservation) auth.Ability[models.User] {
@@ -22,6 +20,6 @@ func ViewReservation(reservation *models.Reservation) auth.Ability[models.User] 
 			return err
 		}
 
-		return manageLocation(ctx, user, car.LocationID)
+		return atLocation(car.LocationID, "view reservations")(ctx, user)
 	}
 }

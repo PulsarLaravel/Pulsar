@@ -205,7 +205,10 @@ func (res Resource[M, U]) relatedValues(ctx context.Context, records []M, view s
 		}
 		ids := make([]int64, 0, len(records))
 		for _, record := range records {
-			ids = append(ids, reflect.ValueOf(record).FieldByIndex(columns[field.attribute]).Int())
+			id, present := foreignKey(reflect.ValueOf(record).FieldByIndex(columns[field.attribute]))
+			if present {
+				ids = append(ids, id)
+			}
 		}
 		target, base, err := relatedResource(ctx, field.related)
 		if err != nil {
@@ -354,4 +357,15 @@ func (res Resource[M, U]) lockVia(ctx context.Context, via viaParent, fields []m
 	}
 
 	return nil
+}
+
+func foreignKey(value reflect.Value) (int64, bool) {
+	if value.Kind() != reflect.Pointer {
+		return value.Int(), true
+	}
+	if value.IsNil() {
+		return 0, false
+	}
+
+	return value.Elem().Int(), true
 }

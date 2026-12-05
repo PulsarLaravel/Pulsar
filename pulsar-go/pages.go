@@ -615,7 +615,10 @@ func (res Resource[M, U]) values(record M, view string, related map[string]map[i
 		}
 		value := values.FieldByIndex(columns[field.attribute]).Interface()
 		if resolved, ok := related[field.attribute]; ok {
-			encoded[field.attribute] = resolved[reflect.ValueOf(value).Int()]
+			encoded[field.attribute] = nil
+			if id, present := foreignKey(reflect.ValueOf(value)); present {
+				encoded[field.attribute] = resolved[id]
+			}
 			continue
 		}
 		encoded[field.attribute] = encodeValue(value)

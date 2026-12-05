@@ -10,9 +10,7 @@ import (
 )
 
 func ViewAnyUnavailability() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view unavailabilities")
 }
 
 func ViewUnavailability(unavailability *models.Unavailability) auth.Ability[models.User] {
@@ -22,7 +20,7 @@ func ViewUnavailability(unavailability *models.Unavailability) auth.Ability[mode
 			return err
 		}
 
-		return manageLocation(ctx, user, locationID)
+		return atLocation(locationID, "view unavailabilities")(ctx, user)
 	}
 }
 

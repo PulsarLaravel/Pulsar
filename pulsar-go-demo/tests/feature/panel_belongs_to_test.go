@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -146,9 +145,9 @@ func TestOnlySuperAdminsCreateLocations(t *testing.T) {
 func clientWithLocations(t *testing.T, locations panel.Resource[models.Location, models.User]) *laraveltest.Client {
 	t.Helper()
 	options := bootstrap.Options()
-	options.Packages = []laravel.Package{panel.New(bootstrap.ConfigurePanel, func(panelOptions *panel.Options) {
+	options.Packages = bootstrap.Packages(func(panelOptions *panel.Options) {
 		panelOptions.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, locations, admin.Unavailabilities}
-	})}
+	})
 
 	return tests.NewWith(t, options).Seed("fleet")
 }

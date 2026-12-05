@@ -30,7 +30,7 @@ func seededFleet(t *testing.T) (context.Context, models.User, models.User) {
 		t.Fatal(err)
 	}
 
-	return ctx, superAdmin, coordinator
+	return panel.WithTeam(ctx, "0"), superAdmin, coordinator
 }
 
 func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
@@ -91,6 +91,9 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		map[string]any{"key": "locations", "label": "Locations", "href": "/admin/resources/locations"},
 		map[string]any{"key": "reservations", "label": "Reservations", "href": "/admin/resources/reservations"},
 		map[string]any{"key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities"},
+		map[string]any{"key": "users", "label": "Users", "href": "/admin/resources/users"},
+		map[string]any{"key": "roles", "label": "Roles", "href": "/admin/resources/roles"},
+		map[string]any{"key": "permissions", "label": "Permissions", "href": "/admin/resources/permissions"},
 	}
 	if !reflect.DeepEqual(page.Props["navigation"], want) {
 		t.Fatalf("navigation = %#v, want %#v", page.Props["navigation"], want)
@@ -116,7 +119,8 @@ func TestExplicitUserNoSession(t *testing.T) {
 	ctx, superAdmin, coordinator := seededFleet(t)
 	const acmeCar, globexCar = 1, 6
 
-	_, err := admin.Cars.Read(ctx, &coordinator, globexCar)
+	acme := panel.WithTeam(ctx, "1")
+	_, err := admin.Cars.Read(acme, &coordinator, globexCar)
 	var status interface{ StatusCode() int }
 	if !errors.As(err, &status) || (status.StatusCode() != http.StatusForbidden && status.StatusCode() != http.StatusNotFound) {
 		t.Fatalf("coordinator reading a Globex car: err = %v, want a 403 or 404", err)
@@ -125,7 +129,7 @@ func TestExplicitUserNoSession(t *testing.T) {
 	if _, err := admin.Cars.Read(ctx, &superAdmin, globexCar); err != nil {
 		t.Fatalf("super-admin reading a Globex car: %v", err)
 	}
-	if _, err := admin.Cars.Read(ctx, &coordinator, acmeCar); err != nil {
+	if _, err := admin.Cars.Read(acme, &coordinator, acmeCar); err != nil {
 		t.Fatalf("coordinator reading an Acme car: %v", err)
 	}
 }

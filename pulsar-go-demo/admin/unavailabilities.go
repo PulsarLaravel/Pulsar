@@ -47,10 +47,11 @@ var Unavailabilities = panel.Resource[models.Unavailability, models.User]{
 	},
 }
 
-func unavailabilityScope(_ context.Context, as *models.User, query *model.Builder[models.Unavailability]) (*model.Builder[models.Unavailability], error) {
-	if as.CompanyID == nil {
+func unavailabilityScope(ctx context.Context, _ *models.User, query *model.Builder[models.Unavailability]) (*model.Builder[models.Unavailability], error) {
+	company, scoped := policies.TeamCompany(ctx)
+	if !scoped {
 		return query, nil
 	}
 
-	return query.WhereRaw(companyUnavailabilities, *as.CompanyID, *as.CompanyID), nil
+	return query.WhereRaw(companyUnavailabilities, company, company), nil
 }

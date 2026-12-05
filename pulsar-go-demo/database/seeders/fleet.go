@@ -79,7 +79,8 @@ func seedFleet(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+
+	return seedRoles(ctx)
 }
 
 func clearFleet(ctx context.Context) error {

@@ -1,9 +1,12 @@
 package factories
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"time"
 
+	permission "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
 
@@ -67,9 +70,18 @@ var Admin = factory.New(func(fake *factory.Faker) models.User {
 		Name:     fake.Name(),
 		Email:    fake.Unique().Email(),
 		Password: fake.Password(),
-		IsAdmin:  true,
 		Title:    "Fleet Coordinator",
 	}
+}).AfterCreating(func(ctx context.Context, user *models.User) error {
+	system := permission.WithTeam(ctx, "0")
+	registrar := permission.From(system)
+	if _, err := registrar.FindRole(system, permission.Name("super-admin"), "web"); errors.Is(err, permission.ErrNotFound) {
+		if _, err := registrar.CreateGlobalRole(system, "super-admin", "web"); err != nil {
+			return err
+		}
+	}
+
+	return permission.AssignRole(system, user, permission.Name("super-admin"))
 })
 
 var Reservation = factory.New(func(fake *factory.Faker) models.Reservation {

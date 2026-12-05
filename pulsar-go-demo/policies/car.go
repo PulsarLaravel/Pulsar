@@ -6,36 +6,30 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"panel.local/panel/permission"
+
 	"app/models"
 )
 
 func ViewAnyCar() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view cars")
 }
 
 func CreateCar() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("create cars")
 }
 
 func ViewCar(car *models.Car) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		return manageLocation(ctx, user, car.LocationID)
-	}
+	return atLocation(car.LocationID, "view cars")
 }
 
 func UpdateCar(car *models.Car) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		return manageLocation(ctx, user, car.LocationID)
-	}
+	return atLocation(car.LocationID, "update cars")
 }
 
 func DeleteCar(car *models.Car) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		if err := manageLocation(ctx, user, car.LocationID); err != nil {
+		if err := atLocation(car.LocationID, "delete cars")(ctx, user); err != nil {
 			return err
 		}
 
@@ -51,23 +45,12 @@ func DeleteCar(car *models.Car) auth.Ability[models.User] {
 	}
 }
 
-// manageLocation allows admins of the company that owns the location, and super admins.
-// Anyone else gets a not-found, so records of other companies stay invisible.
-func manageLocation(ctx context.Context, user *models.User, locationID int64) error {
-	if !user.IsAdmin {
-		return auth.DenyAsNotFound()
-	}
-	if user.CompanyID == nil {
-		return nil
-	}
+func atLocation(locationID int64, name string) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		if err := manageLocation(ctx, locationID); err != nil {
+			return err
+		}
 
-	location, err := model.Find[models.Location](ctx, locationID)
-	if err != nil {
-		return err
+		return permission.Allow(ctx, user, name)
 	}
-	if location.CompanyID != *user.CompanyID {
-		return auth.DenyAsNotFound()
-	}
-
-	return nil
 }

@@ -10,32 +10,24 @@ import (
 )
 
 func ViewAnyLocation() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view locations")
 }
 
 func CreateLocation() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(superAdmin(user))
-	}
+	return inSystemTeam("create locations")
 }
 
 func ViewLocation(location *models.Location) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return manageCompany(user, location.CompanyID)
-	}
+	return ofCompany(location.CompanyID, "view locations")
 }
 
 func UpdateLocation(location *models.Location) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return manageCompany(user, location.CompanyID)
-	}
+	return ofCompany(location.CompanyID, "update locations")
 }
 
 func DeleteLocation(location *models.Location) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		if err := manageCompany(user, location.CompanyID); err != nil {
+		if err := ofCompany(location.CompanyID, "delete locations")(ctx, user); err != nil {
 			return err
 		}
 		stocked, err := model.Query[models.Car]().WhereEq("location_id", location.ID).Exists(ctx)

@@ -15,7 +15,6 @@ import (
 
 	"app/admin"
 	"app/models"
-	"app/tests"
 )
 
 type tagStore struct {
@@ -241,7 +240,10 @@ func TestAStaleTeamFallsBackToTheFirst(t *testing.T) {
 }
 
 func TestPanelWithoutTeamsSharesNull(t *testing.T) {
-	client := tests.New(t).Seed("fleet")
+	client := clientWithPanel(t, func(options *panel.Options) {
+		options.Teams = nil
+		options.Gate = func(*web.Request) (bool, error) { return true, nil }
+	})
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	page := visitPanelPage(t, client.ActingAs(&admin), "/admin")

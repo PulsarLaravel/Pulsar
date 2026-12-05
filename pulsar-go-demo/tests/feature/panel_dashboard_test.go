@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
@@ -39,7 +38,7 @@ func metricKeys(page inertiaPage) []string {
 func clientWithPanel(t *testing.T, change func(*panel.Options)) *laraveltest.Client {
 	t.Helper()
 	options := bootstrap.Options()
-	options.Packages = []laravel.Package{panel.New(bootstrap.ConfigurePanel, change)}
+	options.Packages = bootstrap.Packages(change)
 
 	return tests.NewWith(t, options).Seed("fleet")
 }

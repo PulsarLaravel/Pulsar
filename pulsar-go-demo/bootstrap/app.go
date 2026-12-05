@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 	"panel.local/panel"
+	"panel.local/panel/permission"
 
 	"app/admin"
 	"app/commands"
@@ -25,7 +27,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		Packages: []laravel.Package{panel.New(ConfigurePanel)},
+		Packages: Packages(),
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -65,10 +67,17 @@ func share(r *web.Request) (inertia.Props, error) {
 	}, nil
 }
 
+func Packages(change ...func(*panel.Options)) []laravel.Package {
+	return []laravel.Package{
+		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
+		panel.New(append([]func(*panel.Options){ConfigurePanel}, change...)...),
+	}
+}
+
 func ConfigurePanel(options *panel.Options) {
 	options.Name = "Fleet Go"
 	options.Gate = func(r *web.Request) (bool, error) {
-		return models.CurrentUser(r.Context()).IsAdmin, nil
+		return panel.TeamID(r.Context()) != "", nil
 	}
 	options.User = func(r *web.Request) (any, error) {
 		user := models.CurrentUser(r.Context())
@@ -78,6 +87,10 @@ func ConfigurePanel(options *panel.Options) {
 	options.Share = func(*web.Request) (map[string]any, error) {
 		return map[string]any{"support_email": "help@fleet.test"}, nil
 	}
-	options.Resources = []panel.ResourceDefinition{admin.Cars, admin.Companies, admin.Drivers, admin.Locations, admin.Reservations, admin.Unavailabilities}
+	options.Teams = admin.Teams
+	options.Resources = admin.Resources()
 	options.Dashboards = []panel.Dashboard{admin.Fleet}
+	if err := permission.Install[models.User](options, admin.Permissions); err != nil {
+		panic(err)
+	}
 }

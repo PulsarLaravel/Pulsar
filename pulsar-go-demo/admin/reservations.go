@@ -72,12 +72,13 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 	},
 }
 
-func reservationScope(_ context.Context, as *models.User, query *model.Builder[models.Reservation]) (*model.Builder[models.Reservation], error) {
-	if as.CompanyID == nil {
+func reservationScope(ctx context.Context, _ *models.User, query *model.Builder[models.Reservation]) (*model.Builder[models.Reservation], error) {
+	company, scoped := policies.TeamCompany(ctx)
+	if !scoped {
 		return query, nil
 	}
 
-	return query.WhereRaw(companyReservations, *as.CompanyID), nil
+	return query.WhereRaw(companyReservations, company), nil
 }
 
 func overdueReturns(ctx context.Context, _ *models.User, query *model.Builder[models.Reservation]) (*model.Builder[models.Reservation], error) {

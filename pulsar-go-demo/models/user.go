@@ -15,7 +15,6 @@ type User struct {
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
 	CompanyID       *int64     `json:"company_id"`
-	IsAdmin         bool       `json:"is_admin" db:",default"`
 	Title           string     `json:"title" db:",default"`
 	Phone           string     `json:"phone" db:",default"`
 	CreatedAt       time.Time  `json:"created_at"`

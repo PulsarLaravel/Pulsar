@@ -33,24 +33,24 @@ var Locations = panel.Resource[models.Location, models.User]{
 		Update:  policies.UpdateLocation,
 		Delete:  policies.DeleteLocation,
 	},
-	Scope: func(_ context.Context, as *models.User, query *model.Builder[models.Location]) (*model.Builder[models.Location], error) {
-		if as.CompanyID == nil {
+	Scope: func(ctx context.Context, _ *models.User, query *model.Builder[models.Location]) (*model.Builder[models.Location], error) {
+		company, scoped := policies.TeamCompany(ctx)
+		if !scoped {
 			return query, nil
 		}
 
-		return query.WhereEq("company_id", *as.CompanyID), nil
+		return query.WhereEq("company_id", company), nil
 	},
 	Title: func(location models.Location) string { return location.Name },
 }
 
-// atCompanyLocations limits a company admin to records stored at their company's locations.
-// Super admins have no company and see everything.
-func atCompanyLocations[M any](ctx context.Context, as *models.User, query *model.Builder[M]) (*model.Builder[M], error) {
-	if as.CompanyID == nil {
+func atCompanyLocations[M any](ctx context.Context, _ *models.User, query *model.Builder[M]) (*model.Builder[M], error) {
+	company, scoped := policies.TeamCompany(ctx)
+	if !scoped {
 		return query, nil
 	}
 
-	locations, err := companyLocations(ctx, *as.CompanyID)
+	locations, err := companyLocations(ctx, company)
 	if err != nil {
 		return nil, err
 	}

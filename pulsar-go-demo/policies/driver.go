@@ -10,32 +10,24 @@ import (
 )
 
 func ViewAnyDriver() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("view drivers")
 }
 
 func CreateDriver() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin)
-	}
+	return allowed("create drivers")
 }
 
 func ViewDriver(driver *models.Driver) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		return manageLocation(ctx, user, driver.LocationID)
-	}
+	return atLocation(driver.LocationID, "view drivers")
 }
 
 func UpdateDriver(driver *models.Driver) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		return manageLocation(ctx, user, driver.LocationID)
-	}
+	return atLocation(driver.LocationID, "update drivers")
 }
 
 func DeleteDriver(driver *models.Driver) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		if err := manageLocation(ctx, user, driver.LocationID); err != nil {
+		if err := atLocation(driver.LocationID, "delete drivers")(ctx, user); err != nil {
 			return err
 		}
 
