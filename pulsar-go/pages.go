@@ -170,9 +170,13 @@ func (res Resource[M, U]) index(ctx context.Context, search string, page paginat
 		return nil, err
 	}
 
+	related, err := res.relatedValues(ctx, paginator.Items(), "index")
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]map[string]any, 0, len(paginator.Items()))
 	for _, record := range paginator.Items() {
-		row, err := res.row(ctx, record)
+		row, err := res.row(ctx, record, related)
 		if err != nil {
 			return nil, err
 		}
@@ -226,6 +230,10 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
+	related, err := res.relatedValues(ctx, []M{record}, "detail")
+	if err != nil {
+		return nil, err
+	}
 
 	return map[string]any{
 		"resource": resource,
@@ -233,7 +241,7 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 		"record": map[string]any{
 			"id":     res.idOf(record),
 			"title":  res.title(record),
-			"values": res.values(record, "detail"),
+			"values": res.values(record, "detail", related),
 			"can":    map[string]bool{"update": update, "delete": deletable},
 		},
 	}, nil
@@ -285,7 +293,7 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64) (map
 		"resource": resource,
 		"mode":     "edit",
 		"fields":   fields,
-		"values":   res.values(record, "form"),
+		"values":   res.values(record, "form", nil),
 		"action":   map[string]any{"method": "put", "url": formURL(path, res.Key, id)},
 	}, nil
 }
@@ -356,7 +364,7 @@ func escapeLike(term string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)
 }
 
-func (res Resource[M, U]) row(ctx context.Context, record M) (map[string]any, error) {
+func (res Resource[M, U]) row(ctx context.Context, record M, related map[string]map[int64]any) (map[string]any, error) {
 	view, err := res.allows(ctx, res.Policy.View, &record)
 	if err != nil {
 		return nil, err
@@ -372,7 +380,7 @@ func (res Resource[M, U]) row(ctx context.Context, record M) (map[string]any, er
 
 	return map[string]any{
 		"id":     res.idOf(record),
-		"values": res.values(record, "index"),
+		"values": res.values(record, "index", related),
 		"can":    map[string]bool{"view": view, "update": update, "delete": deletable},
 	}, nil
 }
@@ -394,6 +402,13 @@ func (res Resource[M, U]) describe(ctx context.Context, view string) ([]map[stri
 		descriptor, err := field.Descriptor(ctx)
 		if err != nil {
 			return nil, err
+		}
+		if field.related != "" && view == "form" {
+			options, err := relationOptions(ctx, field)
+			if err != nil {
+				return nil, err
+			}
+			descriptor["options"] = options
 		}
 		descriptors = append(descriptors, descriptor)
 	}
@@ -427,7 +442,7 @@ func authorizeAbility[U any](ctx context.Context, ability auth.Ability[U]) error
 	return auth.Authorize(ctx, ability)
 }
 
-func (res Resource[M, U]) values(record M, view string) map[string]any {
+func (res Resource[M, U]) values(record M, view string, related map[string]map[int64]any) map[string]any {
 	columns := columnsOf[M]()
 	values := reflect.ValueOf(record)
 	encoded := map[string]any{}
@@ -435,7 +450,12 @@ func (res Resource[M, U]) values(record M, view string) map[string]any {
 		if !field.visibleIn(view) {
 			continue
 		}
-		encoded[field.attribute] = encodeValue(values.FieldByIndex(columns[field.attribute]).Interface())
+		value := values.FieldByIndex(columns[field.attribute]).Interface()
+		if resolved, ok := related[field.attribute]; ok {
+			encoded[field.attribute] = resolved[reflect.ValueOf(value).Int()]
+			continue
+		}
+		encoded[field.attribute] = encodeValue(value)
 	}
 
 	return encoded

@@ -16,7 +16,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 	Fields: []panel.Field{
 		panel.Number("Year", "year").Required().Min(1990).Max(2100),
 		panel.Text("VIN", "vin").Required().Max(17).Unique().Searchable(),
-		panel.Select("Location", "location_id", locationOptions).Required(),
+		panel.BelongsTo("Location", "location_id", "locations").Required(),
 		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
 		panel.Text("Status", "status").HideFromForm(),
 		panel.DateTime("Updated", "updated_at"),
@@ -59,7 +59,8 @@ Each field has a constructor that names the component the form and list use:
 | --- | --- | --- |
 | `panel.Text(label, attribute)` | text | `Max` limits the length. |
 | `panel.Number(label, attribute)` | number | `Min` and `Max` limit the value. |
-| `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. |
+| `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. Use it for fixed lists; for another resource's records, use `BelongsTo`. |
+| `panel.BelongsTo(label, attribute, resourceKey)` | belongs_to | The column holds another resource's id. See [Relationships](#relationships). |
 | `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
 | `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
@@ -76,6 +77,23 @@ Chainable settings:
 - `.Unique()`: the value must not match another record. The create and edit forms check it, so a duplicate gets a `422` on that field.
 - `.Searchable()`: the list's search box matches this field (see [The list page](#the-list-page)).
 - `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()`: hide the field on that page. A hidden form field can't be written, even by a crafted request.
+
+## Relationships
+
+`panel.BelongsTo("Location", "location_id", "locations")` links a car to the resource registered under the key
+`locations`. The panel then:
+
+- shows the location's title, linked to its page, on the list and detail pages. Titles for a whole page load in one
+  query.
+- offers, on the form, only the locations that resource's `Scope` lets the user reach, ordered by title.
+- refuses, with `The selected location is invalid.`, any id outside that scope, even from a crafted request.
+
+The related resource's `Scope` and `View` policy decide everything, so you never repeat a tenant filter in a field.
+If the user can reach the location but its `View` policy refuses them, the title shows without a link. If the
+location is outside their scope, only `#id` shows.
+
+Resources refer to each other by key, which Go needs because two package-level resources can't point at each other
+directly. The app refuses to start when a key names no registered resource, or one whose user type differs.
 
 ## Policies
 

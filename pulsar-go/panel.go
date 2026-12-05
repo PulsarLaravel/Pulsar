@@ -34,6 +34,7 @@ type Options struct {
 type Panel struct {
 	configure []func(*Options)
 	options   Options
+	registry  map[string]ResourceDefinition
 }
 
 func New(configure ...func(*Options)) *Panel {
@@ -58,6 +59,11 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	if err := validateResources(p.options.Resources); err != nil {
 		return err
 	}
+	p.registry = make(map[string]ResourceDefinition, len(p.options.Resources))
+	for _, definition := range p.options.Resources {
+		p.registry[definition.ResourceKey()] = definition
+	}
+	app.Services(p)
 
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {

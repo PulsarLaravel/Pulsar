@@ -122,7 +122,7 @@ func TestCompanyAdminSeesOnlyTheirCompanysCars(t *testing.T) {
 		t.Fatalf("total = %v, want Acme's %d cars", got, acmeCars)
 	}
 	for _, row := range rowsOf(t, page) {
-		location := row["values"].(map[string]any)["location_id"].(float64)
+		location := row["values"].(map[string]any)["location_id"].(map[string]any)["id"].(float64)
 		if location < 1 || location > 3 {
 			t.Fatalf("car %v is at location %v, which is not Acme's", row["id"], location)
 		}

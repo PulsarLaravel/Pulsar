@@ -3,12 +3,18 @@ package tests
 import (
 	"testing"
 
+	laravel "go.laravel.com"
+
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
 )
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	return NewWith(t, bootstrap.Options(), with...)
+}
+
+func NewWith(t testing.TB, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
 			"APP_ENV":              "testing",
@@ -29,5 +35,5 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.RefreshDatabase,
 	}, with...)
 
-	return laraveltest.New(t, bootstrap.Options(), with...)
+	return laraveltest.New(t, options, with...)
 }

@@ -36,6 +36,7 @@ type Field struct {
 	places     *int
 	minDecimal *numeric.Decimal
 	maxDecimal *numeric.Decimal
+	related    string
 }
 
 func Text(label, attribute string) Field {
@@ -180,6 +181,9 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	if f.grouped {
 		descriptor["grouped"] = true
 	}
+	if f.related != "" {
+		descriptor["resource"] = f.related
+	}
 	if f.variants != nil {
 		descriptor["map"] = f.variants
 	}
@@ -281,6 +285,9 @@ func (f Field) boundsMessage(value any) string {
 }
 
 func (f Field) allowsOption(ctx context.Context, value any) (bool, error) {
+	if f.related != "" {
+		return relationAllows(ctx, f, value)
+	}
 	if f.options == nil {
 		return true, nil
 	}

@@ -17,7 +17,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 	Name:  "Driver",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(80).Searchable(),
-		panel.Select("Location", "location_id", locationOptions).Required(),
+		panel.BelongsTo("Location", "location_id", "locations").Required(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.Text("Email", "email").Max(120).Searchable(),
 		panel.Text("License number", "license_number").Required().Max(20).Unique().Searchable().Messages(map[string]string{

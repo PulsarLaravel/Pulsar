@@ -25,7 +25,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 			"required": "Every car needs a license plate.",
 			"unique":   "That plate is already registered to another car.",
 		}),
-		panel.Select("Location", "location_id", locationOptions).Required(),
+		panel.BelongsTo("Location", "location_id", "locations").Required(),
 		panel.Color("Color", "color").HideFromIndex(),
 		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
 		panel.Select("Fuel type", "fuel_type", fuelOptions).Required(),

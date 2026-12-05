@@ -1,0 +1,90 @@
+package panel
+
+import (
+	"reflect"
+	"testing"
+)
+
+type garage struct {
+	ID   int64
+	Name string `db:"name"`
+}
+
+type vehicle struct {
+	ID       int64
+	GarageID int64 `db:"location_id"`
+}
+
+type outsider struct{ ID int64 }
+
+func TestUnknownRelatedResourceFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{BelongsTo("Location", "location_id", "locaitons")}},
+		Resource[garage, inspector]{Key: "locations", Name: "Location"},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: field "location_id" on "cars" belongs to unknown resource "locaitons"` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestRelatedResourceWithAnotherUserTypeFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{BelongsTo("Location", "location_id", "locations")}},
+		Resource[garage, outsider]{Key: "locations", Name: "Location"},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: field "location_id" on "cars" belongs to "locations", whose user type differs` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestBelongsToAResourceThatExistsBoots(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{BelongsTo("Location", "location_id", "locations")}},
+		Resource[garage, inspector]{Key: "locations", Name: "Location"},
+	}
+
+	if err := validateResources(resources); err != nil {
+		t.Fatalf("validateResources = %v, want nil", err)
+	}
+}
+
+func TestRelatedValueOutsideScopeHasNoTitleOrLink(t *testing.T) {
+	got := relatedValue(1, map[int64]string{}, map[int64]bool{}, "/admin/resources/locations/1")
+
+	want := map[string]any{"id": int64(1), "title": nil, "href": nil}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("relatedValue = %#v, want %#v", got, want)
+	}
+}
+
+func TestRelatedValueThatCannotBeViewedHasNoLink(t *testing.T) {
+	got := relatedValue(1, map[int64]string{1: "Acme O'Hare Garage"}, map[int64]bool{}, "/admin/resources/locations/1")
+
+	want := map[string]any{"id": int64(1), "title": "Acme O'Hare Garage", "href": nil}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("relatedValue = %#v, want %#v", got, want)
+	}
+}
+
+func TestRelatedValueInScopeLinksToTheRecord(t *testing.T) {
+	got := relatedValue(1, map[int64]string{1: "Acme O'Hare Garage"}, map[int64]bool{1: true}, "/admin/resources/locations/1")
+
+	want := map[string]any{"id": int64(1), "title": "Acme O'Hare Garage", "href": "/admin/resources/locations/1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("relatedValue = %#v, want %#v", got, want)
+	}
+}
+
+func TestBelongsToDescriptorNamesItsResource(t *testing.T) {
+	descriptor, err := BelongsTo("Location", "location_id", "locations").Descriptor(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if descriptor["component"] != "belongs_to" || descriptor["resource"] != "locations" {
+		t.Fatalf("descriptor = %v", descriptor)
+	}
+}

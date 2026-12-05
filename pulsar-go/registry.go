@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"go.laravel.com/pagination"
 )
@@ -18,6 +19,11 @@ type ResourceDefinition interface {
 	store(ctx context.Context, values map[string]any) (int64, error)
 	replace(ctx context.Context, id int64, values map[string]any) error
 	remove(ctx context.Context, id int64) error
+	fieldList() []Field
+	userType() reflect.Type
+	related(ctx context.Context, ids []int64) (map[int64]string, map[int64]bool, error)
+	inScope(ctx context.Context, id int64) (bool, error)
+	relationOptions(ctx context.Context) ([]Option, error)
 }
 
 func validateResources(definitions []ResourceDefinition) error {
@@ -33,5 +39,5 @@ func validateResources(definitions []ResourceDefinition) error {
 		seen[key] = true
 	}
 
-	return nil
+	return validateRelations(definitions)
 }

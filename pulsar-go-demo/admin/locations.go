@@ -3,13 +3,43 @@ package admin
 import (
 	"context"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"panel.local/panel"
 
 	"app/models"
+	"app/policies"
 )
+
+var Locations = panel.Resource[models.Location, models.User]{
+	Key:   "locations",
+	Label: "Locations",
+	Name:  "Location",
+	Fields: []panel.Field{
+		panel.Text("Name", "name").Required().Max(120).Searchable(),
+		panel.BelongsTo("Company", "company_id", "companies").Required(),
+		panel.Text("Address", "address").Required().Max(200).HideFromIndex(),
+		panel.Text("City", "city").Required().Max(80).Searchable(),
+		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex(),
+		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
+		panel.DateTime("Updated", "updated_at"),
+	},
+	Policy: panel.Policy[models.Location, models.User]{
+		ViewAny: policies.ViewAnyLocation(),
+		Create:  policies.CreateLocation(),
+		View:    policies.ViewLocation,
+		Update:  policies.UpdateLocation,
+		Delete:  policies.DeleteLocation,
+	},
+	Scope: func(_ context.Context, as *models.User, query *model.Builder[models.Location]) (*model.Builder[models.Location], error) {
+		if as.CompanyID == nil {
+			return query, nil
+		}
+
+		return query.WhereEq("company_id", *as.CompanyID), nil
+	},
+	Title: func(location models.Location) string { return location.Name },
+}
 
 // atCompanyLocations limits a company admin to records stored at their company's locations.
 // Super admins have no company and see everything.
@@ -28,26 +58,6 @@ func atCompanyLocations[M any](ctx context.Context, as *models.User, query *mode
 	}
 
 	return query.WhereIn("location_id", ids), nil
-}
-
-func locationOptions(ctx context.Context) ([]panel.Option, error) {
-	var locations []models.Location
-	var err error
-	if user := auth.User[models.User](ctx); user != nil && user.CompanyID != nil {
-		locations, err = companyLocations(ctx, *user.CompanyID)
-	} else {
-		locations, err = model.Query[models.Location]().OrderBy("name").Get(ctx)
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	options := make([]panel.Option, 0, len(locations))
-	for _, location := range locations {
-		options = append(options, panel.Option{Value: location.ID, Label: location.Name})
-	}
-
-	return options, nil
 }
 
 func companyLocations(ctx context.Context, companyID int64) ([]models.Location, error) {
