@@ -1,6 +1,7 @@
 import type { FieldDescriptor } from '@/protocol';
 
 import { BadgeField } from './BadgeField';
+import { BelongsToField } from './BelongsToField';
 import { ColorField } from './ColorField';
 import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
@@ -19,6 +20,7 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     decimal: DecimalField,
     color: ColorField,
     badge: BadgeField,
+    belongs_to: BelongsToField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {
@@ -40,7 +42,7 @@ function typedValue(field: FieldDescriptor, submitted: unknown) {
     if (submitted === undefined || submitted === '') {
         return null;
     }
-    if (field.component === 'number') {
+    if (field.component === 'number' || field.component === 'belongs_to') {
         return Number(submitted);
     }
     const numericOptions = field.options?.some((option) => typeof option.value === 'number');

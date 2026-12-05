@@ -77,42 +77,9 @@
         {
             "attribute": "location_id",
             "label": "Location",
-            "component": "select",
+            "component": "belongs_to",
             "required": true,
-            "options": [
-                {
-                    "value": 1,
-                    "label": "Acme O'Hare Garage"
-                },
-                {
-                    "value": 2,
-                    "label": "Acme Loop Garage"
-                },
-                {
-                    "value": 3,
-                    "label": "Acme JFK Garage"
-                },
-                {
-                    "value": 4,
-                    "label": "Globex Midtown Garage"
-                },
-                {
-                    "value": 5,
-                    "label": "Globex Heathrow Garage"
-                },
-                {
-                    "value": 6,
-                    "label": "Globex LAX Garage"
-                },
-                {
-                    "value": 7,
-                    "label": "Initech Denver Garage"
-                },
-                {
-                    "value": 8,
-                    "label": "Initech LAX Garage"
-                }
-            ],
+            "resource": "locations",
             "visibility": {
                 "index": true,
                 "detail": true,
@@ -187,7 +154,11 @@
                 "make": "Mercedes-Benz",
                 "model": "S-Class",
                 "license_plate": "FLT-0001",
-                "location_id": 1,
+                "location_id": {
+                    "id": 1,
+                    "title": "Acme O'Hare Garage",
+                    "href": "/admin/resources/locations/1"
+                },
                 "mileage": 8250,
                 "fuel_type": "gas",
                 "status": "available"
