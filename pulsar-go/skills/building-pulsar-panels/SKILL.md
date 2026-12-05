@@ -37,7 +37,8 @@ the installed version.
 - The `Share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that
   skips them, and must not do what an admin couldn't do by clicking.
-- Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.Date`, `panel.DateTime`).
+- Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.Date`, `panel.DateTime`, `panel.Decimal`, `panel.Color`,
+  `panel.Badge`).
   Nothing is readable or writable through the panel unless it is declared.
 - Every resource needs a policy. `ViewAny` controls navigation and the list, `View`, `Update` and `Delete` control a
   record, and `Create` controls the create form.

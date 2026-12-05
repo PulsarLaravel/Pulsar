@@ -220,7 +220,7 @@ func TestLongListsSplitIntoPages(t *testing.T) {
 			LocationID: 1, Year: 2024, Make: "Volvo", Model: "XC90",
 			VIN:          fmt.Sprintf("BULK%013d", index),
 			LicensePlate: fmt.Sprintf("BULK-%04d", index),
-			FuelType:     "gas", Color: "Blue", Mileage: 1, Seats: 5, Status: "available",
+			FuelType:     "gas", Color: "#1e3a8a", Mileage: 1, Seats: 5, Status: "available",
 		}
 		if err := model.Create(client.Context(), &car); err != nil {
 			t.Fatal(err)

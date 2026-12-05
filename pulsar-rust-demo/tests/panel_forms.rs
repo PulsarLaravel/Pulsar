@@ -20,7 +20,7 @@ fn new_car(vin: &str, plate: &str, location: u64) -> Value {
         "vin": vin,
         "license_plate": plate,
         "location_id": location,
-        "color": "Blue",
+        "color": "#1e3a8a",
         "mileage": 120,
         "fuel_type": "hybrid",
         "seats": 7,

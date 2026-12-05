@@ -149,7 +149,7 @@
       "vin": "VOLVO000000000001",
       "license_plate": "NEW-0001",
       "location_id": 1,
-      "color": "Blue",
+      "color": "#1e3a8a",
       "mileage": 120,
       "fuel_type": "hybrid",
       "seats": 7
@@ -173,7 +173,7 @@
       "vin": "WDDUG8FB1LA000001",
       "license_plate": "NEW-0002",
       "location_id": 1,
-      "color": "Blue",
+      "color": "#1e3a8a",
       "mileage": 120,
       "fuel_type": "hybrid",
       "seats": 7

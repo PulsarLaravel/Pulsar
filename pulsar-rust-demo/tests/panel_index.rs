@@ -241,7 +241,7 @@ async fn long_lists_split_into_pages(app: Application) -> laravel::Result<()> {
             vin: format!("BULK{index:013}"),
             license_plate: format!("BULK-{index:04}"),
             fuel_type: "gas",
-            color: "Blue",
+            color: "#1e3a8a",
             mileage: 1,
             seats: 5,
             status: "available",

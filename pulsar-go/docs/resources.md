@@ -40,6 +40,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 | `Fields` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `Policy` | Who may see the list, open a record, create, change, or delete one. |
 | `Scope` | Limits which records a user can reach at all. |
+| `Title` | Optional. `func(M) string` naming a record wherever it's shown, such as the detail page's heading. It defaults to `"{Name} #{id}"`, so `Car #3`. |
 
 Register resources in `configurePanel` in `bootstrap/app.go`:
 
@@ -61,12 +62,16 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. |
 | `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
+| `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
+| `panel.Color(label, attribute)` | color | A `#rrggbb` hex color, stored lowercase. Anything else is refused with `The color field must be a hex color like #1e3a8a.` |
+| `panel.Badge(label, attribute)` | badge | Display-only. `.Map(map[string]string{"out": "info"})` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 
 Chainable settings:
 
 - `.Required()`: the form requires a value.
 - `.Min(n)`, `.Max(n)`: limits. On text fields, `Max` is the length.
 - `.Suffix("mi")`: a unit shown after the value.
+- `.Places(2)`, `.MinDecimal("0")`, `.MaxDecimal("5")`: decimal limits. `Places` is the most digits after the point.
 - `.Grouped()`: adds thousands separators to numbers, so `8250` shows as `8,250`.
 - `.Unique()`: the value must not match another record. The create and edit forms check it, so a duplicate gets a `422` on that field.
 - `.Searchable()`: the list's search box matches this field (see [The list page](#the-list-page)).

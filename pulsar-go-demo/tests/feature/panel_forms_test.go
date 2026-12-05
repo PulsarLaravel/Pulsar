@@ -18,7 +18,7 @@ const acmeCar, acmeLocation, globexLocation, globexCar int64 = 1, 1, 4, 6
 func newCar(vin, plate string, location int64) map[string]any {
 	return map[string]any{
 		"year": 2024, "make": "Volvo", "model": "XC90", "vin": vin, "license_plate": plate,
-		"location_id": location, "color": "Blue", "mileage": 120, "fuel_type": "hybrid", "seats": 7,
+		"location_id": location, "color": "#1e3a8a", "mileage": 120, "fuel_type": "hybrid", "seats": 7,
 	}
 }
 

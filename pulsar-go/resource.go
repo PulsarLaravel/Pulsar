@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -33,6 +34,15 @@ type Resource[M, U any] struct {
 	Fields []Field
 	Policy Policy[M, U]
 	Scope  func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
+	Title  func(record M) string
+}
+
+func (res Resource[M, U]) title(record M) string {
+	if res.Title != nil {
+		return res.Title(record)
+	}
+
+	return fmt.Sprintf("%s #%d", res.Name, res.idOf(record))
 }
 
 func (res Resource[M, U]) ResourceKey() string {
@@ -189,6 +199,11 @@ func (res Resource[M, U]) validateForm(ctx context.Context, values map[string]an
 			invalid.Add(field.attribute, field.typeMessage(describe(model.FieldByIndex(columns[field.attribute]).Type)))
 			continue
 		}
+		converted, message := field.normalize(converted)
+		if message != "" {
+			invalid.Add(field.attribute, message)
+			continue
+		}
 		if message := field.boundsMessage(converted); message != "" {
 			invalid.Add(field.attribute, message)
 			continue
@@ -269,6 +284,9 @@ func convert(value any, target reflect.Type) (any, error) {
 func describe(target reflect.Type) string {
 	if target == reflect.TypeFor[date.Date]() {
 		return "date"
+	}
+	if target == reflect.TypeFor[numeric.Decimal]() {
+		return "decimal number"
 	}
 	switch target.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,

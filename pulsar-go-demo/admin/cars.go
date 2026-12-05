@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"fmt"
 
 	"go.laravel.com/model"
 
@@ -25,11 +26,11 @@ var Cars = panel.Resource[models.Car, models.User]{
 			"unique":   "That plate is already registered to another car.",
 		}),
 		panel.Select("Location", "location_id", locationOptions).Required(),
-		panel.Text("Color", "color").Max(30).HideFromIndex(),
+		panel.Color("Color", "color").HideFromIndex(),
 		panel.Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
 		panel.Select("Fuel type", "fuel_type", fuelOptions).Required(),
 		panel.Number("Seats", "seats").Required().Min(1).Max(9).HideFromIndex(),
-		panel.Text("Status", "status").HideFromForm(),
+		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}),
 		panel.DateTime("Updated", "updated_at"),
 	},
 	Policy: panel.Policy[models.Car, models.User]{
@@ -40,6 +41,9 @@ var Cars = panel.Resource[models.Car, models.User]{
 		Delete:  policies.DeleteCar,
 	},
 	Scope: carScope,
+	Title: func(car models.Car) string {
+		return fmt.Sprintf("%d %s %s · %s", car.Year, car.Make, car.Model, car.LicensePlate)
+	},
 }
 
 func carScope(ctx context.Context, as *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {

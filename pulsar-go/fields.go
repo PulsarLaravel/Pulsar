@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"go.laravel.com/numeric"
 )
 
 type Option struct {
@@ -29,6 +32,10 @@ type Field struct {
 	hideIndex  bool
 	hideDetail bool
 	hideForm   bool
+	variants   map[string]string
+	places     *int
+	minDecimal *numeric.Decimal
+	maxDecimal *numeric.Decimal
 }
 
 func Text(label, attribute string) Field {
@@ -45,6 +52,44 @@ func Select(label, attribute string, options func(ctx context.Context) ([]Option
 
 func Date(label, attribute string) Field {
 	return Field{component: "date", label: label, attribute: attribute}
+}
+
+func Badge(label, attribute string) Field {
+	return Field{component: "badge", label: label, attribute: attribute, hideForm: true}
+}
+
+func Color(label, attribute string) Field {
+	return Field{component: "color", label: label, attribute: attribute}
+}
+
+func Decimal(label, attribute string) Field {
+	return Field{component: "decimal", label: label, attribute: attribute}
+}
+
+func (f Field) Map(variants map[string]string) Field {
+	f.variants = maps.Clone(variants)
+
+	return f
+}
+
+func (f Field) Places(places int) Field {
+	f.places = &places
+
+	return f
+}
+
+func (f Field) MinDecimal(min string) Field {
+	bound := numeric.MustParse(min)
+	f.minDecimal = &bound
+
+	return f
+}
+
+func (f Field) MaxDecimal(max string) Field {
+	bound := numeric.MustParse(max)
+	f.maxDecimal = &bound
+
+	return f
 }
 
 func DateTime(label, attribute string) Field {
@@ -134,6 +179,18 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	}
 	if f.grouped {
 		descriptor["grouped"] = true
+	}
+	if f.variants != nil {
+		descriptor["map"] = f.variants
+	}
+	if f.places != nil {
+		descriptor["places"] = *f.places
+	}
+	if f.minDecimal != nil {
+		descriptor["min"] = f.minDecimal.String()
+	}
+	if f.maxDecimal != nil {
+		descriptor["max"] = f.maxDecimal.String()
 	}
 	if f.options != nil {
 		options, err := f.options(ctx)
@@ -247,4 +304,38 @@ func optionMaps(options []Option) []map[string]any {
 	}
 
 	return maps
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func (f Field) normalize(value any) (any, string) {
+	switch f.component {
+	case "color":
+		text, _ := value.(string)
+		if !hexColor.MatchString(text) {
+			return nil, f.message("color", "The :attribute field must be a hex color like #1e3a8a.")
+		}
+
+		return strings.ToLower(text), ""
+	case "decimal":
+		number, _ := value.(numeric.Decimal)
+
+		return number, f.decimalMessage(number)
+	}
+
+	return value, ""
+}
+
+func (f Field) decimalMessage(number numeric.Decimal) string {
+	if f.places != nil && number.Scale() > *f.places {
+		return f.message("places", "The :attribute field may have at most :places decimal places.", ":places", fmt.Sprint(*f.places))
+	}
+	if f.minDecimal != nil && number.Cmp(*f.minDecimal) < 0 {
+		return f.message("min", "The :attribute field must be at least :min.", ":min", f.minDecimal.String())
+	}
+	if f.maxDecimal != nil && number.Cmp(*f.maxDecimal) > 0 {
+		return f.message("max", "The :attribute field must not be greater than :max.", ":max", f.maxDecimal.String())
+	}
+
+	return ""
 }

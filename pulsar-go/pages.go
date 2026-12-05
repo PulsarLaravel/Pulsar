@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 )
@@ -231,6 +232,7 @@ func (res Resource[M, U]) show(ctx context.Context, id int64) (map[string]any, e
 		"fields":   fields,
 		"record": map[string]any{
 			"id":     res.idOf(record),
+			"title":  res.title(record),
 			"values": res.values(record, "detail"),
 			"can":    map[string]bool{"update": update, "delete": deletable},
 		},
@@ -445,6 +447,8 @@ func (res Resource[M, U]) idOf(record M) int64 {
 
 func encodeValue(value any) any {
 	switch typed := value.(type) {
+	case numeric.Decimal:
+		return typed.String()
 	case date.Date:
 		return typed.String()
 	case *date.Date:
