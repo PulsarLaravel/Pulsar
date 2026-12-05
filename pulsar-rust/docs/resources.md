@@ -254,7 +254,8 @@ async fn check_in(_user: User, reservation: Reservation, input: ActionInput) -> 
   it, anyone who can view the record may run the action.
 - `.fields` makes the action open a form. Action fields aren't model columns, so build them with
   `Field::text_input`, `Field::number_input`, `Field::date_input` and `Field::select_input`, which take a name
-  instead of a column and accept the same rules and messages as other fields. The name `ids` is taken.
+  instead of a column and accept the same rules and messages as other fields. The name `ids` is taken. An action
+  that isn't bulk may also ask for files with a media field; see [Files on actions](media.md#files-on-actions).
 - `.confirm` asks before running. `.destructive()` styles the button as dangerous.
 - `.bulk()` lets the action run on rows selected on the list and lens pages. Other actions run from the detail page,
   one record at a time.

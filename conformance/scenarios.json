@@ -712,6 +712,18 @@
     "schema": "resource-index"
   },
   {
+    "name": "user-detail",
+    "method": "GET",
+    "path": "/admin/resources/users/3",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
     "name": "team-switch-invalid",
     "method": "POST",
     "path": "/admin/team",

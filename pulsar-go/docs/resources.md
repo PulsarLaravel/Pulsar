@@ -300,7 +300,8 @@ func checkIn(ctx context.Context, as *models.User, reservation models.Reservatio
 - `Can` is optional. It decides whether the action applies to a record, such as only pending reservations. Without
   it, anyone who can view the record may run the action.
 - `Fields` makes the action open a form. Action fields use `Text`, `Number`, `Select` and `Date`, with the
-  same rules and messages as the resource form. Their names are free, except `ids`.
+  same rules and messages as the resource form. Their names are free, except `ids`. An action that isn't bulk may
+  also ask for files with a media field; see [Files on actions](media.md#files-on-actions).
 - `Confirm` asks before running. `Destructive` styles the button as dangerous.
 - `Bulk` lets the action run on rows selected on the list and lens pages. Other actions run from the detail page,
   one record at a time.

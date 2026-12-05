@@ -66,3 +66,30 @@ Files are served from `{path}/resources/{resource}/{id}/media/{media}` and `.../
 `Scope` and `view` policy. A media id that doesn't belong to that record is a `404`.
 
 Set `Options.UploadDisk` to stage uploads on a disk other than `local`.
+
+## Files on actions
+
+An action can take files, such as photos at check-in. List the same media field on the resource and on the action:
+
+```go
+func damagePhotos() panel.Field {
+	return media.Images[models.Reservation]("Damage photos", "damage_photos").Accept("image/jpeg", "image/png").MaxFiles(10)
+}
+
+Fields: []panel.Field{damagePhotos().HideFromIndex()},
+Actions: []panel.Action[models.Reservation, models.User]{{
+	Key:    "check-in",
+	Label:  "Check in",
+	Fields: []panel.Field{panel.Number("Odometer", "odometer").Required(), damagePhotos()},
+	Run:    checkIn,
+}},
+```
+
+- The resource field shows and serves the files; the action field adds to the same collection.
+- The dialog uploads each file at once to `{panel}/uploads/{key}/actions/{action}/{field}`. That needs the list's
+  `ViewAny` and the action's permission; the checks and messages are the same as a form upload.
+- After `Run` succeeds, the uploads are **appended** to the record's collection in the same transaction. Files
+  already there stay. If the run fails, nothing is attached and the uploads stay staged, so the admin can submit again.
+- `Run` doesn't receive the files. A value may only hold new uploads (`{"upload": token}`).
+- Boot fails if the action is `Bulk` or the resource has no media field with that attribute.
+- Tools leave media fields out, so the action's tool runs without files.
