@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use crate::field::{Field, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
+use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
 use laravel::inertia::{self, Props};
 
@@ -40,6 +41,10 @@ pub trait Resource: Send + Sync + 'static {
     fn fields() -> Vec<Field<Self::Model, Self::User>>;
 
     fn filters() -> Vec<Filter<Self::Model, Self::User>> {
+        Vec::new()
+    }
+
+    fn lenses() -> Vec<Lens<Self::Model, Self::User>> {
         Vec::new()
     }
 
@@ -96,6 +101,15 @@ pub trait ErasedResource<U>: Send + Sync {
         page: u64,
         params: &'a HashMap<String, String>,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
+
+    fn lens<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        search: &'a str,
+        page: u64,
+        params: &'a HashMap<String, String>,
+    ) -> BoxFuture<'a, laravel::Result<Option<Value>>>;
 
     fn show<'a>(
         &'a self,
@@ -155,7 +169,9 @@ where
             ));
         }
 
-        validate_filters::<R>()
+        validate_filters::<R>()?;
+
+        validate_lenses::<R>()
     }
 
     fn check_relations(&self, keys: &[&'static str]) -> Result<(), String> {
@@ -192,7 +208,18 @@ where
         page: u64,
         params: &'a HashMap<String, String>,
     ) -> BoxFuture<'a, laravel::Result<Value>> {
-        Box::pin(index_page::<R>(user, search, page, params))
+        Box::pin(list_page::<R>(user, search, page, params, None))
+    }
+
+    fn lens<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+        search: &'a str,
+        page: u64,
+        params: &'a HashMap<String, String>,
+    ) -> BoxFuture<'a, laravel::Result<Option<Value>>> {
+        Box::pin(lens_page::<R>(user, key, search, page, params))
     }
 
     fn show<'a>(
@@ -343,16 +370,75 @@ async fn filtered<R: Resource>(
     Ok((query, descriptors))
 }
 
-async fn index_page<R: Resource>(
+fn validate_lenses<R: Resource>() -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for lens in R::lenses() {
+        if !valid_key(lens.key) {
+            return Err(format!(
+                "panel: lens key {:?} on {:?} must start with a lowercase letter and use only lowercase letters, digits and dashes",
+                lens.key,
+                R::KEY
+            ));
+        }
+        if !seen.insert(lens.key) {
+            return Err(format!(
+                "panel: two lenses on {:?} use the key {:?}",
+                R::KEY,
+                lens.key
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn lens_links<R: Resource>() -> Vec<Value> {
+    R::lenses()
+        .iter()
+        .map(|lens| {
+            json!({
+                "key": lens.key,
+                "label": lens.label,
+                "href": format!("{}/resources/{}/lenses/{}", crate::panel_path(), R::KEY, lens.key),
+            })
+        })
+        .collect()
+}
+
+async fn lens_page<R: Resource>(
+    user: &R::User,
+    key: &str,
+    search: &str,
+    page: u64,
+    params: &HashMap<String, String>,
+) -> laravel::Result<Option<Value>> {
+    let Some(lens) = R::lenses().into_iter().find(|lens| lens.key == key) else {
+        return Ok(None);
+    };
+    let descriptor = json!({ "key": lens.key, "label": lens.label });
+    let mut props = list_page::<R>(user, search, page, params, Some(lens)).await?;
+    props["lens"] = descriptor;
+
+    Ok(Some(props))
+}
+
+async fn list_page<R: Resource>(
     user: &R::User,
     search: &str,
     page: u64,
     params: &HashMap<String, String>,
+    lens: Option<Lens<R::Model, R::User>>,
 ) -> laravel::Result<Value> {
     R::view_any(user).await?.authorize()?;
 
     let fields = R::fields();
-    let query = R::scope(user, R::query()).await?;
+    let mut query = R::scope(user, R::query()).await?;
+    let mut shown = None;
+    if let Some(lens) = lens {
+        query = (lens.query)(user, query);
+        shown = lens.fields;
+    }
+    let shown = shown.unwrap_or_else(R::fields);
     let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
@@ -366,11 +452,11 @@ async fn index_page<R: Resource>(
         .get()
         .await?;
 
-    let rows = index_rows::<R>(user, &fields, &records).await?;
+    let rows = index_rows::<R>(user, &shown, &records).await?;
 
     Ok(json!({
         "resource": describe_resource::<R>(user).await?,
-        "fields": describe_fields(user, &fields, View::Index).await?,
+        "fields": describe_fields(user, &shown, View::Index).await?,
         "rows": rows,
         "pagination": {
             "page": page,
@@ -380,7 +466,7 @@ async fn index_page<R: Resource>(
         },
         "search": search,
         "filters": filters,
-        "lenses": [],
+        "lenses": lens_links::<R>(),
     }))
 }
 

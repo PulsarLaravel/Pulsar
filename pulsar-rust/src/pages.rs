@@ -21,6 +21,12 @@ pub struct RecordParams {
     id: String,
 }
 
+#[derive(Deserialize)]
+pub struct LensParams {
+    key: String,
+    lens: String,
+}
+
 #[laravel::query]
 pub struct CreateQuery {
     via: Option<String>,
@@ -64,6 +70,30 @@ pub async fn index<U: Authenticatable>(
         .await?;
 
     Ok(inertia::render("Panel/ResourceIndex", props))
+}
+
+pub async fn lens<U: Authenticatable>(
+    auth: Auth<U>,
+    resources: Inject<Registry<U>>,
+    Params(params): Params<LensParams>,
+    Query(query): Query<IndexQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
+    let user = signed_in(&auth).await?;
+    let Some(resource) = resources.find(&params.key) else {
+        laravel::abort!(404);
+    };
+    let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
+    let search = query.search.unwrap_or_default();
+
+    let Some(props) = resource
+        .lens(&user, &params.lens, &search, page, &query_params(&request))
+        .await?
+    else {
+        laravel::abort!(404);
+    };
+
+    Ok(inertia::render("Panel/Lens", props))
 }
 
 pub async fn show<U: Authenticatable>(

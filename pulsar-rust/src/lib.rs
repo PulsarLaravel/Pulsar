@@ -1,6 +1,7 @@
 mod field;
 mod filter;
 mod inertia;
+mod lens;
 mod login;
 mod pages;
 mod relations;
@@ -25,6 +26,7 @@ use serde_json::{Map, Value};
 pub use field::{Field, SelectOption, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
+pub use lens::Lens;
 pub use resource::{Erased, ErasedResource, Registry, Resource, read, update};
 pub use share::Share;
 
@@ -183,6 +185,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.get("/", dashboard);
                             route.get("/resources/{key}", pages::index::<U>);
                             route.get("/resources/{key}/new", pages::create_form::<U>);
+                            route.get("/resources/{key}/lenses/{lens}", pages::lens::<U>);
                             route.post("/resources/{key}", pages::store::<U>);
                             route.get("/resources/{key}/{id}", pages::show::<U>);
                             route.get("/resources/{key}/{id}/edit", pages::edit_form::<U>);

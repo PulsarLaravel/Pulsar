@@ -7,7 +7,7 @@ use laravel::model::MorphType;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
-use panel::{Field, Filter, Resource, SelectOption};
+use panel::{Field, Filter, Lens, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
@@ -72,6 +72,22 @@ impl Resource for CarsResource {
 
     fn filters() -> Vec<Filter<Car, User>> {
         vec![Filter::date_range("available", "Available between", available_between)]
+    }
+
+    fn lenses() -> Vec<Lens<Car, User>> {
+        vec![
+            Lens::new("high-mileage", "High mileage", |_user, query| {
+                query.filter(Car::mileage.ge(20_000)).order_by(Car::mileage.desc())
+            })
+            .fields(vec![
+                Field::number("Year", Car::year),
+                Field::text("Make", Car::make),
+                Field::text("Model", Car::model),
+                Field::text("License plate", Car::license_plate),
+                Field::belongs_to::<LocationsResource>("Location", Car::location_id),
+                Field::number("Mileage", Car::mileage).suffix("mi").grouped(),
+            ]),
+        ]
     }
 
     fn query() -> Builder<Car> {

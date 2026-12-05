@@ -188,6 +188,24 @@ Filters live in the URL: `filter_<key>=<value>`, `filter_<key>=1`, and `filter_<
 `YYYY-MM-DD`. A value outside a select's options (another company's location, say), a boolean other than `1`, a date
 in another format and an unknown key are ignored. The page reports only the filters that applied.
 
+## Lenses
+
+A lens is a named view of a resource with its own query, such as "Licenses expiring in 60 days". It gets its own
+page at `/admin/resources/{key}/lenses/{lens}`, and the list page links to it.
+
+```rust
+fn lenses() -> Vec<Lens<Driver, User>> {
+    vec![Lens::new("licenses-expiring", "Licenses expiring in 60 days", licenses_expiring)]
+}
+```
+
+- The query function receives the signed-in user and the scoped query, and returns the narrowed query. It may add
+  its own order; `id` descending is appended after it.
+- `.fields(vec![...])` is optional. Without it the lens shows the resource's index fields.
+- The lens page has the list's search, filters and paging, and needs the same `view_any`. The `scope` runs first, so
+  a lens can't show records the user couldn't already see.
+- Keys follow the resource-key rules. A bad key and two lenses with one key fail at boot. An unknown lens is a 404.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

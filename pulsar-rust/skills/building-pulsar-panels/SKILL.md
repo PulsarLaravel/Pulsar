@@ -47,6 +47,8 @@ the installed version.
 - To let admins narrow a list, call `.filterable()` on a `select`, `badge`, `belongs_to`, `date` or `datetime`
   field. Write a custom filter (`Filter::select`, `Filter::boolean`, `Filter::date_range` from `filters()`) only
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.
+- For a saved, named view with its own query (overdue, expiring soon), return a `Lens` from `lenses()` rather than
+  a new resource over the same model.
 - Never bypass the panel's checks from custom code. Use `panel::read` and `panel::update`, which run the same policies.
 - The `gate` decides who may enter the panel. Don't add a second admin check in a handler to override it.
 - The `share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.

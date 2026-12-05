@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::db::{self, Builder, col};
 use laravel::model::MorphType;
 use laravel::time::{Dates, ToSpan};
-use panel::{Field, Filter, Resource};
+use panel::{Field, Filter, Lens, Resource};
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, UnavailabilitiesResource};
@@ -56,6 +56,14 @@ impl Resource for DriversResource {
         )]
     }
 
+    fn lenses() -> Vec<Lens<Driver, User>> {
+        vec![Lens::new(
+            "licenses-expiring",
+            "Licenses expiring in 60 days",
+            licenses_expiring,
+        )]
+    }
+
     fn query() -> Builder<Driver> {
         Driver::query()
     }
@@ -106,4 +114,16 @@ fn unavailable_this_week(_user: &User, query: Builder<Driver>) -> Builder<Driver
         .filter(Unavailability::ends_at.gt(now));
 
     query.filter(db::exists(away))
+}
+
+fn licenses_expiring(_user: &User, query: Builder<Driver>) -> Builder<Driver> {
+    let today = laravel::time::today();
+    let Ok(limit) = today.checked_add(60.days()) else {
+        return query;
+    };
+
+    query
+        .filter(Driver::license_expiry.ge(today))
+        .filter(Driver::license_expiry.le(limit))
+        .order_by(Driver::license_expiry.asc())
 }
