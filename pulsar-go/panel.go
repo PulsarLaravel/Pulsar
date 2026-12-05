@@ -38,6 +38,7 @@ type Options struct {
 	RenderMarkdown func(ctx context.Context, source string) (string, error)
 	UploadDisk     string
 	Spreadsheets   *Spreadsheets
+	MCP            *MCPConfig
 }
 
 type Panel struct {
@@ -117,7 +118,21 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/{id}/media/{media}", p.media)
 		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
+		if p.options.MCP != nil {
+			admin.Get("/tokens", p.tokensPage)
+			admin.Post("/tokens", p.createToken)
+			admin.Delete("/tokens/{id}", p.revokeToken)
+		}
 	})
+	if p.options.MCP != nil {
+		app.Migrations(tokenMigration)
+		app.Bare(func(route *routing.Router, cfg *config.Config) {
+			endpoint := route.Prefix(p.options.Path)
+			endpoint.Get("/mcp", methodNotAllowed)
+			endpoint.Delete("/mcp", methodNotAllowed)
+			endpoint.Middleware(bearerToken{}, p.options.MCP.authenticate(), mcpContext{panel: p}, gate{allows: p.options.Gate}).Post("/mcp", p.mcp)
+		})
+	}
 
 	return nil
 }

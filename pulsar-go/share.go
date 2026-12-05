@@ -25,7 +25,7 @@ func (p *Panel) share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return inertia.Props(mergeShared(map[string]any{
-		"panel":      map[string]any{"name": p.options.Name, "path": p.options.Path},
+		"panel":      map[string]any{"name": p.options.Name, "path": p.options.Path, "tokens_url": p.tokensURL()},
 		"auth":       map[string]any{"user": user},
 		"navigation": navigation,
 		"team":       sharedTeams(r.Context()),

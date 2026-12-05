@@ -34,7 +34,7 @@ func TestLoginPageRendersWithSharedProps(t *testing.T) {
 
 	assertComponent(t, response, "Panel/Login")
 	response.
-		AssertProp("panel", map[string]any{"name": "Fleet Go", "path": "/admin"}).
+		AssertProp("panel", map[string]any{"name": "Fleet Go", "path": "/admin", "tokens_url": nil}).
 		AssertProp("auth.user", nil).
 		AssertProp("navigation", []any{})
 }

@@ -73,7 +73,26 @@ func markdownRenderer(ctx context.Context) func(ctx context.Context, source stri
 type teamsKey struct{}
 
 func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
-	ctx := withActionGate(r.Context(), p.options.ActionGate)
+	ctx := p.baseContext(r.Context())
+	if p.options.Teams == nil || !signedIn(r) {
+		return r.WithContext(ctx), nil
+	}
+
+	teams, err := p.options.Teams(r.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	current := currentTeam(teams, fmt.Sprint(r.Session().Get(teamSessionKey)))
+	if current != nil {
+		ctx = context.WithValue(ctx, teamKey{}, current.ID)
+	}
+	ctx = context.WithValue(ctx, teamsKey{}, describeTeams(current, teams))
+
+	return r.WithContext(ctx), nil
+}
+
+func (p *Panel) baseContext(parent context.Context) context.Context {
+	ctx := withActionGate(parent, p.options.ActionGate)
 	ctx = context.WithValue(ctx, inPanelKey{}, true)
 	ctx = context.WithValue(ctx, panelPathKey{}, p.options.Path)
 	ctx = context.WithValue(ctx, uploadDiskKey{}, p.options.UploadDisk)
@@ -86,21 +105,8 @@ func (p *Panel) withPanelContext(r *web.Request) (*web.Request, error) {
 	if p.options.RenderMarkdown != nil {
 		ctx = context.WithValue(ctx, markdownKey{}, p.options.RenderMarkdown)
 	}
-	if p.options.Teams == nil || !signedIn(r) {
-		return r.WithContext(ctx), nil
-	}
 
-	teams, err := p.options.Teams(r)
-	if err != nil {
-		return nil, err
-	}
-	current := currentTeam(teams, fmt.Sprint(r.Session().Get(teamSessionKey)))
-	if current != nil {
-		ctx = context.WithValue(ctx, teamKey{}, current.ID)
-	}
-	ctx = context.WithValue(ctx, teamsKey{}, describeTeams(current, teams))
-
-	return r.WithContext(ctx), nil
+	return ctx
 }
 
 func sharedTeams(ctx context.Context) any {
