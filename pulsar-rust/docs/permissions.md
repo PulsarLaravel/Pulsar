@@ -175,6 +175,7 @@ Two field types the integration needs are available to any resource:
 - `Field::checklist(label, name, options, load, save)` is a group of checkboxes stored outside the record's columns.
   Give options a group with `SelectOption::new(value, label).group(name)`.
 - `.computed(read)` on a field shows a value worked out from the record. It is never written.
+- `.computed_with(|user, record| async move { ... })` does the same when working it out needs the database, such as a related record. It runs once per record on each page that shows the field, so hide it from the list when it queries.
 
 A resource's `defaults` hook fills values on create, after validation, for columns the form doesn't show.
 `Field::belongs_to` also accepts an `Option<u64>` column.

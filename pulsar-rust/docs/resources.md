@@ -85,6 +85,7 @@ stop the app with an error that names the problem.
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
 | `Field::color(label, column)` | color | A `#rrggbb` hex color, stored lowercase. |
+| `Field::url(label, column)` | url | An absolute `http` or `https` address. Lists and detail pages show a link that opens in a new tab; `.link_text(text)` shows that text instead of the address. `max` limits the length. `Field::url_input(label, name)` is the same without a column. |
 | `Field::badge(label, column)` | badge | Display-only. `.map([("out", "info")])` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 | `Field::markdown(label, column)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
 | `Field::tags(label, name, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
@@ -294,6 +295,7 @@ don't name keep the contract's text:
 | `unique` | another record already has the value | `The :attribute has already been taken.` |
 | `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
 | `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
+| `url` | an address isn't an absolute `http` or `https` URL | `The :attribute field must be a valid URL.` |
 | `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For

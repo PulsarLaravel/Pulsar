@@ -68,6 +68,7 @@ Each field has a constructor that names the component the form and list use:
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
 | `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
 | `panel.Color(label, attribute)` | color | A `#rrggbb` hex color, stored lowercase. Anything else is refused with `The color field must be a hex color like #1e3a8a.` |
+| `panel.URL(label, attribute)` | url | An absolute `http` or `https` address. Lists and detail pages show a link that opens in a new tab; `.LinkText(text)` shows that text instead of the address. `Max` limits the length. Anything else is refused with `The website field must be a valid URL.` |
 | `panel.Badge(label, attribute)` | badge | Display-only. `.Map(map[string]string{"out": "info"})` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
 | `panel.Markdown(label, attribute)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). |
 | `panel.Tags[M](label, attribute, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
@@ -341,6 +342,7 @@ don't name keep the contract's text:
 | `unique` | another record already has the value | `The :attribute has already been taken.` |
 | `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
 | `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
+| `url` | an address isn't an absolute `http` or `https` URL | `The :attribute field must be a valid URL.` |
 | `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For

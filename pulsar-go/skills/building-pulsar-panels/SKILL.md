@@ -48,7 +48,7 @@ the installed version.
 - Validation and authorization run on the server for every path. Custom code must not write records in a way that
   skips them, and must not do what an admin couldn't do by clicking.
 - Declare every field explicitly with its constructor (`panel.Text`, `panel.Number`, `panel.Select`, `panel.Date`,
-  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.Badge`, `panel.BelongsTo`, `panel.HasMany`, `panel.MorphTo`, `panel.MorphMany`, `panel.Markdown`, `tags.Field`, `media.Image`, `media.Images`, `media.File`). Nothing is readable or
+  `panel.DateTime`, `panel.Decimal`, `panel.Color`, `panel.URL`, `panel.Badge`, `panel.BelongsTo`, `panel.HasMany`, `panel.MorphTo`, `panel.MorphMany`, `panel.Markdown`, `tags.Field`, `media.Image`, `media.Images`, `media.File`). Nothing is readable or
   writable through the panel unless it is declared.
 - Point a relation at another resource with `panel.BelongsTo`, never with a `panel.Select` whose options repeat the
   tenant filter. The related resource's `Scope` and policies then decide what can be shown and picked. List a

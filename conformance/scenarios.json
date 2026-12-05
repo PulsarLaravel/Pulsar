@@ -972,6 +972,20 @@
     "schema": "resource-detail"
   },
   {
+    "name": "company-update-invalid-website",
+    "method": "PUT",
+    "path": "/admin/resources/companies/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "json": {
+      "website": "javascript:alert(1)"
+    },
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "car-update-bogus-media-token",
     "method": "PUT",
     "path": "/admin/resources/cars/1",

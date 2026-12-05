@@ -146,5 +146,6 @@ Two field types the integration needs are available to any resource:
 - `panel.Checklist[M](label, attribute, options, load, save)` is a group of checkboxes stored outside the record's
   columns. Give options a `Group` to group them.
 - `panel.Computed[M](field, read)` shows a value worked out from the record. It is never written.
+- `panel.ComputedContext[M](field, func(ctx, record M) (any, error))` does the same when working it out needs the database, such as a related record. It runs once per record on each page that shows the field, so hide it from the list when it queries.
 
 A resource's `Defaults` hook fills values on create, after validation, for columns the form doesn't show.
