@@ -316,7 +316,7 @@ func TestForeignTokensAndIdsAreInvalid(t *testing.T) {
 		"a malformed item":       {"url": "/x"},
 	} {
 		body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{item}}).AssertUnprocessable().Body
-		if !strings.Contains(body, "The selected Emblem is invalid.") {
+		if !strings.Contains(body, "The selected emblem is invalid.") {
 			t.Fatalf("%s: body = %s", name, body)
 		}
 	}
@@ -333,7 +333,7 @@ func TestTooManyMediaItemsAreRefused(t *testing.T) {
 
 	body := client.ActingAs(&admin).PutJSON("/admin/resources/companies/1", map[string]any{"emblem": []any{map[string]any{"upload": first.Token}, map[string]any{"upload": second.Token}}}).AssertUnprocessable().Body
 
-	if !strings.Contains(body, "The Emblem field must not have more than 1 items.") {
+	if !strings.Contains(body, "The emblem field must not have more than 1 items.") {
 		t.Fatalf("body = %s", body)
 	}
 }

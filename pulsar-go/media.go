@@ -9,6 +9,7 @@ import (
 	"path"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -140,7 +141,7 @@ func (f Field) mediaDescriptor(descriptor map[string]any) {
 }
 
 func (f Field) invalidMessage() string {
-	return fmt.Sprintf("The selected %s is invalid.", fieldLabel(f))
+	return f.selectedMessage()
 }
 
 func (f Field) checkMedia(value any) ([]any, string) {
@@ -149,7 +150,7 @@ func (f Field) checkMedia(value any) ([]any, string) {
 		return nil, f.invalidMessage()
 	}
 	if len(posted) > f.maxFiles {
-		return nil, fmt.Sprintf("The %s field must not have more than %d items.", fieldLabel(f), f.maxFiles)
+		return nil, f.message("max_files", "The :attribute field must not have more than :max items.", ":max", strconv.Itoa(f.maxFiles))
 	}
 	references := make([]any, 0, len(posted))
 	for _, item := range posted {
