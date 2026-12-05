@@ -19,6 +19,7 @@ import (
 	"panel.local/panel/markdown"
 	"panel.local/panel/media"
 	"panel.local/panel/permission"
+	"panel.local/panel/spreadsheet"
 
 	"app/admin"
 	"app/commands"
@@ -113,4 +114,5 @@ func Integrate(options *panel.Options) {
 	if err := permission.Install[models.User](options, admin.Permissions); err != nil {
 		panic(err)
 	}
+	options.Spreadsheets = spreadsheet.New()
 }

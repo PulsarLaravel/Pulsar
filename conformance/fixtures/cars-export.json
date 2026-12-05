@@ -1,0 +1,17 @@
+{
+    "headers": ["id", "year", "make", "model", "vin", "license_plate", "location_id", "color", "mileage", "fuel_type", "seats", "status", "notes", "updated_at"],
+    "rows": [
+        ["12", "2025", "Audi", "A8", "WAU8DAF80LN000012", "FLT-0012", "8", "#e5e7eb", "18900", "diesel", "5", "out", "", "1970-01-01T00:00:00Z"],
+        ["11", "2026", "Mercedes-Benz", "S-Class", "WDDUG8FB1LA000011", "FLT-0011", "8", "#111111", "6400", "gas", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["10", "2025", "Cadillac", "Escalade", "1GYS4KKL0LR000010", "FLT-0010", "7", "#374151", "26800", "gas", "7", "out", "", "1970-01-01T00:00:00Z"],
+        ["9", "2025", "Tesla", "Model S", "5YJSA1E2XLF000009", "FLT-0009", "6", "#b91c1c", "15200", "ev", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["8", "2026", "BMW", "7 Series", "WBA7U2C00LG000008", "FLT-0008", "5", "#f5f5f5", "7700", "hybrid", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["7", "2026", "Audi", "A8", "WAU8DAF80LN000007", "FLT-0007", "4", "#7f1d1d", "4100", "diesel", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["6", "2026", "Cadillac", "Escalade", "1GYS4KKL0LR000006", "FLT-0006", "4", "#111111", "9800", "gas", "7", "out", "", "1970-01-01T00:00:00Z"],
+        ["5", "2025", "Mercedes-Benz", "S-Class", "WDDUG8FB1LA000005", "FLT-0005", "3", "#6b7280", "19950", "gas", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["4", "2025", "BMW", "7 Series", "WBA7U2C00LG000004", "FLT-0004", "3", "#1e3a8a", "17300", "hybrid", "5", "maintenance", "", "1970-01-01T00:00:00Z"],
+        ["3", "2026", "Tesla", "Model S", "5YJSA1E2XLF000003", "FLT-0003", "2", "#f5f5f5", "5600", "ev", "5", "available", "", "1970-01-01T00:00:00Z"],
+        ["2", "2025", "Cadillac", "Escalade", "1GYS4KKL0LR000002", "FLT-0002", "1", "#1f2937", "21400", "gas", "7", "out", "Keep the child seat in the boot.", "1970-01-01T00:00:00Z"],
+        ["1", "2026", "Mercedes-Benz", "S-Class", "WDDUG8FB1LA000001", "FLT-0001", "1", "#111111", "8250", "gas", "5", "available", "## Service history\n\nOil changed **Nov 2026**.\n\n- Tyres rotated\n- Wipers *replaced*", "1970-01-01T00:00:00Z"]
+    ]
+}
