@@ -23,7 +23,7 @@ task:
 | --- | --- |
 | Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia` | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
-| Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
+| Declaring resources: keys, fields, policies, scope, the list and detail pages, global search | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
 | The activity log, its resource and the activity card on a detail page | `activity.md` |

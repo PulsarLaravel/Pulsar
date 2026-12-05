@@ -101,6 +101,23 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
     let response = send(app, scenario).await?;
     let location = response.header("location").map(path_of);
     let mut page = (None, Value::Null);
+    let is_json = response
+        .header("content-type")
+        .is_some_and(|content_type| content_type.contains("application/json"));
+    if let Ok(answer) = serde_json::from_str::<Value>(&response.text())
+        && answer.is_object()
+        && answer.get("component").is_none()
+        && answer["jsonrpc"] != "2.0"
+        && is_json
+        && response.status().as_u16() == 200
+    {
+        return Ok(json!({
+            "status": 200,
+            "location": location,
+            "component": Value::Null,
+            "props": { "json": normalize_timestamps(answer) },
+        }));
+    }
     if let Ok(answer) = serde_json::from_str::<Value>(&response.text())
         && answer["jsonrpc"] == "2.0"
     {

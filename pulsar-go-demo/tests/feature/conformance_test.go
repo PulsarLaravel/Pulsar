@@ -126,6 +126,11 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 
 		return capture
 	}
+	if answer, isPlain := readPlainJSON(response); isPlain {
+		capture.Props = map[string]any{"json": answer}
+
+		return capture
+	}
 	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia || scenario.Follow {
 		capture.Component, capture.Props = readConformancePage(response.Body)
 	}
@@ -179,6 +184,21 @@ func normalizeLocation(location string) *string {
 	}
 
 	return &location
+}
+
+func readPlainJSON(response *webtest.Response) (any, bool) {
+	if response.Status != http.StatusOK || !strings.Contains(response.Header.Get("Content-Type"), "application/json") {
+		return nil, false
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(response.Body), &payload); err != nil {
+		return nil, false
+	}
+	if _, isPage := payload["component"]; isPage {
+		return nil, false
+	}
+
+	return normalizeTimestamps(payload), true
 }
 
 func readRPCAnswer(body string) (any, bool) {

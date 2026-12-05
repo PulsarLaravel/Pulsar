@@ -1429,5 +1429,49 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "search-admin",
+    "method": "GET",
+    "path": "/admin/search?q=acme",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "search-admin-cars",
+    "method": "GET",
+    "path": "/admin/search?q=FLT-000",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "search-coordinator",
+    "method": "GET",
+    "path": "/admin/search?q=FLT",
+    "as": "coordinator@acme.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "search-short",
+    "method": "GET",
+    "path": "/admin/search?q=F",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]
