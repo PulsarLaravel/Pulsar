@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::{Builder, Values};
-use laravel::model::{ComparableTo, Model};
+use laravel::model::{Changes, ComparableTo, Created, Deleted, Model, Updated};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
@@ -770,10 +770,12 @@ where
     Access::from(crate::action_allowed(user, R::KEY, action.key).await?).authorize()?;
     let ids = action_ids(&action, body.get("ids"))?;
     let input = validate_action_input(user, &action, &body).await?;
+    let ran = crate::teams::action_ran_hook::<R::User>().await?;
 
     let mut failures = Vec::new();
     for id in &ids {
-        let reason = match run_one::<R>(user, &action, *id, input.clone()).await {
+        let reason = match run_and_record::<R>(user, &action, *id, input.clone(), ran.clone()).await
+        {
             Ok(reason) => reason,
             Err(error) => {
                 let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
@@ -791,6 +793,32 @@ where
     }
 
     Ok(Some(summary(action.label, R::NAME, ids.len(), &failures)))
+}
+
+async fn run_and_record<R: Resource>(
+    user: &R::User,
+    action: &Action<R::Model, R::User>,
+    id: u64,
+    input: ActionInput,
+    ran: Option<crate::teams::ActionRan<R::User>>,
+) -> laravel::Result<Option<String>>
+where
+    u64: ComparableTo<<R::Model as Model>::Key>,
+{
+    let Some(ran) = ran else {
+        return run_one::<R>(user, action, id, input).await;
+    };
+
+    laravel::db::transaction(async |_tx| {
+        let reason = run_one::<R>(user, action, id, input).await?;
+        if reason.is_some() {
+            return Ok(reason);
+        }
+        ran(user.clone(), R::KEY, action.key, id).await?;
+
+        Ok(None)
+    })
+    .await
 }
 
 async fn run_one<R: Resource>(
@@ -1067,14 +1095,23 @@ where
     let record = find_scoped::<R>(user, id).await?;
     R::view(user, &record).await?.authorize()?;
 
-    let fields = R::fields();
-    let read: Map<String, Value> = fields
+    Ok(Value::Object(column_values::<R>(&record)))
+}
+
+pub fn column_values<R: Resource>(record: &R::Model) -> Map<String, Value> {
+    R::fields()
         .iter()
         .filter(|field| field.is_column())
-        .map(|field| (field.attribute.to_owned(), field.value(&record)))
-        .collect();
+        .map(|field| (field.attribute.to_owned(), field.value(record)))
+        .collect()
+}
 
-    Ok(Value::Object(read))
+pub fn column_labels<R: Resource>() -> Vec<(&'static str, &'static str)> {
+    R::fields()
+        .iter()
+        .filter(|field| field.is_column())
+        .map(|field| (field.attribute, field.label))
+        .collect()
 }
 
 pub async fn update<R: Resource>(
@@ -1100,6 +1137,18 @@ where
                 .filter(<R::Model as Model>::META.key.eq(id))
                 .update_values(assignments)
                 .await?;
+            let after = R::query()
+                .filter(<R::Model as Model>::META.key.eq(id))
+                .first_or_fail()
+                .await?;
+            let changes = Changes::between(record.clone(), after.clone());
+            if !changes.is_empty() {
+                laravel::event::dispatch(Updated {
+                    model: after,
+                    changes,
+                })
+                .await?;
+            }
         }
         if lists.is_empty() {
             return Ok(());
@@ -1209,13 +1258,17 @@ where
         let id = laravel::db::table(<R::Model as Model>::META.table)
             .insert_get_id(assignments, <R::Model as Model>::META.key.name())
             .await? as u64;
-        if lists.is_empty() {
-            return Ok(id);
-        }
         let saved = R::query()
             .filter(<R::Model as Model>::META.key.eq(id))
             .first_or_fail()
             .await?;
+        laravel::event::dispatch(Created {
+            model: saved.clone(),
+        })
+        .await?;
+        if lists.is_empty() {
+            return Ok(id);
+        }
         save_checklists::<R>(user, saved, lists).await?;
 
         Ok(id)
@@ -1230,12 +1283,14 @@ where
     let record = find_scoped::<R>(user, id).await?;
     R::delete(user, &record).await?.authorize()?;
 
-    R::query()
-        .filter(<R::Model as Model>::META.key.eq(id))
-        .delete()
-        .await?;
-
-    Ok(())
+    laravel::db::transaction(async |_tx| {
+        R::query()
+            .filter(<R::Model as Model>::META.key.eq(id))
+            .delete()
+            .await?;
+        laravel::event::dispatch(Deleted { model: record }).await
+    })
+    .await
 }
 
 async fn form_props<R: Resource>(

@@ -33,9 +33,11 @@ pub use field::{Field, ForeignKey, SelectOption, TextValue, View};
 pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
-pub use resource::{Erased, ErasedResource, Registry, Resource, read, update};
+pub use resource::{
+    Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
+};
 pub use share::Share;
-pub use teams::{PanelContext, Team, set_team, team_id};
+pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id};
 
 pub(crate) use teams::action_allowed;
 
@@ -64,6 +66,7 @@ pub struct PanelServiceProvider<U> {
     replaced_inertia: bool,
     teams: Option<teams::TeamsHook<U>>,
     action_gate: Option<teams::ActionGate<U>>,
+    action_ran: Option<teams::ActionRan<U>>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -87,6 +90,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             replaced_inertia: false,
             teams: None,
             action_gate: None,
+            action_ran: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -152,6 +156,18 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
     {
         self.action_gate = Some(teams::action_gate(gate));
+        self
+    }
+
+    pub fn action_ran<F, Fut>(mut self, ran: F) -> Self
+    where
+        F: Fn(U, &'static str, &'static str, u64) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        self.action_ran = Some(teams::chained(
+            self.action_ran.take(),
+            teams::action_ran(ran),
+        ));
         self
     }
 
@@ -238,6 +254,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         let hooks = teams::Hooks {
             teams: self.teams.clone(),
             action_gate: self.action_gate.clone(),
+            action_ran: self.action_ran.clone(),
         };
         let context = PanelContext::new(hooks.clone(), self.before_request.clone());
         let gate = Gate::<U> {

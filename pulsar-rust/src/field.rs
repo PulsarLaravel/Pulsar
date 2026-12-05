@@ -79,7 +79,7 @@ type Equals = Arc<dyn Fn(Value) -> Option<Condition> + Send + Sync>;
 
 pub struct Field<M, U> {
     pub attribute: &'static str,
-    label: &'static str,
+    pub(crate) label: &'static str,
     component: &'static str,
     required: bool,
     min: Option<i64>,

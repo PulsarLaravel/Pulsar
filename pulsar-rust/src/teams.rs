@@ -15,6 +15,8 @@ use crate::resource::BoxFuture;
 const TEAM_KEY: &str = "panel.team";
 const TEAMS_KEY: &str = "panel.teams";
 const SESSION_KEY: &str = "panel.team";
+const IN_PANEL_KEY: &str = "panel.in_panel";
+const USER_KEY: &str = "panel.user";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Team {
@@ -40,12 +42,19 @@ pub(crate) type ActionGate<U> = Arc<
         + Sync,
 >;
 
+pub(crate) type ActionRan<U> = Arc<
+    dyn Fn(U, &'static str, &'static str, u64) -> BoxFuture<'static, laravel::Result<()>>
+        + Send
+        + Sync,
+>;
+
 pub(crate) type RequestHook =
     Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
 pub(crate) struct Hooks<U> {
     pub teams: Option<TeamsHook<U>>,
     pub action_gate: Option<ActionGate<U>>,
+    pub action_ran: Option<ActionRan<U>>,
 }
 
 impl<U> Clone for Hooks<U> {
@@ -53,6 +62,7 @@ impl<U> Clone for Hooks<U> {
         Self {
             teams: self.teams.clone(),
             action_gate: self.action_gate.clone(),
+            action_ran: self.action_ran.clone(),
         }
     }
 }
@@ -71,6 +81,51 @@ where
     Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
 {
     Arc::new(move |user, resource, action| Box::pin(gate(user, resource, action)))
+}
+
+pub(crate) fn action_ran<U, F, Fut>(ran: F) -> ActionRan<U>
+where
+    F: Fn(U, &'static str, &'static str, u64) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<()>> + Send + 'static,
+{
+    Arc::new(move |user, resource, action, id| Box::pin(ran(user, resource, action, id)))
+}
+
+pub(crate) fn chained<U: Clone + Send + 'static>(
+    first: Option<ActionRan<U>>,
+    then: ActionRan<U>,
+) -> ActionRan<U> {
+    let Some(first) = first else {
+        return then;
+    };
+
+    Arc::new(move |user: U, resource, action, id| {
+        let first = first.clone();
+        let then = then.clone();
+        Box::pin(async move {
+            first(user.clone(), resource, action, id).await?;
+            then(user, resource, action, id).await
+        })
+    })
+}
+
+pub(crate) async fn action_ran_hook<U: Authenticatable>() -> laravel::Result<Option<ActionRan<U>>> {
+    let hooks = laravel::resolve::<Hooks<U>>().await?;
+
+    Ok(hooks.action_ran.clone())
+}
+
+pub fn in_panel() -> bool {
+    context::get_hidden(IN_PANEL_KEY).unwrap_or(false)
+}
+
+pub fn panel_user_id() -> Option<String> {
+    let id: Value = context::get_hidden(USER_KEY)?;
+    match id {
+        Value::String(text) => Some(text),
+        Value::Null => None,
+        other => Some(other.to_string()),
+    }
 }
 
 pub fn team_id() -> Option<String> {
@@ -140,14 +195,16 @@ impl<U> Clone for PanelContext<U> {
 
 impl<U: Authenticatable> laravel::http::Middleware for PanelContext<U> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        context::add_hidden(IN_PANEL_KEY, true);
         for hook in &self.before {
             hook().await?;
         }
-        let Some(teams) = &self.hooks.teams else {
-            return Ok(next.run(request).await);
-        };
         let user: Option<U> = request.user().await?;
         let Some(user) = user else {
+            return Ok(next.run(request).await);
+        };
+        context::add_hidden(USER_KEY, serde_json::to_value(user.auth_id())?);
+        let Some(teams) = &self.hooks.teams else {
             return Ok(next.run(request).await);
         };
 
