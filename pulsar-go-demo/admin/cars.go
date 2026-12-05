@@ -49,9 +49,10 @@ var Cars = panel.Resource[models.Car, models.User]{
 	},
 	Lenses: []panel.Lens[models.Car, models.User]{
 		{
-			Key:   "high-mileage",
-			Label: "High mileage",
-			Query: highMileage,
+			Key:     "high-mileage",
+			Label:   "High mileage",
+			Query:   highMileage,
+			OrderBy: []panel.Order{panel.Desc("mileage")},
 			Fields: []panel.Field{
 				panel.Number("Year", "year"),
 				panel.Text("Make", "make"),
@@ -95,7 +96,7 @@ func availableBetween(_ context.Context, _ *models.User, query *model.Builder[mo
 }
 
 func highMileage(_ context.Context, _ *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
-	return query.WhereGe("mileage", 20000).OrderByDesc("mileage"), nil
+	return query.WhereGe("mileage", 20000), nil
 }
 
 func fuelOptions(context.Context) ([]panel.Option, error) {

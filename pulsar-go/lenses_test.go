@@ -51,3 +51,14 @@ func TestLensNeedsAQuery(t *testing.T) {
 		t.Fatalf("Validate() = %v, want the missing-query error", err)
 	}
 }
+
+func TestLensOrderMustBeAColumn(t *testing.T) {
+	resource := panel.Resource[ticket, operator]{Key: "tickets", Name: "Ticket", Lenses: []panel.Lens[ticket, operator]{
+		{Key: "open", Label: "Open", Query: everyTicket, OrderBy: []panel.Order{panel.Desc("opened")}},
+	}}
+
+	err := resource.Validate()
+	if err == nil || err.Error() != `panel: lens "open" on "tickets" orders by "opened", which isn't a column` {
+		t.Fatalf("Validate() = %v, want the order-column error", err)
+	}
+}

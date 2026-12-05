@@ -43,7 +43,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 		panel.BooleanFilter("unavailable", "Unavailable this week", unavailableThisWeek),
 	},
 	Lenses: []panel.Lens[models.Driver, models.User]{
-		{Key: "licenses-expiring", Label: "Licenses expiring in 60 days", Query: licensesExpiring},
+		{Key: "licenses-expiring", Label: "Licenses expiring in 60 days", Query: licensesExpiring, OrderBy: []panel.Order{panel.Asc("license_expiry")}},
 	},
 	Title: func(driver models.Driver) string { return driver.Name },
 }
@@ -66,5 +66,5 @@ func unavailableThisWeek(ctx context.Context, _ *models.User, query *model.Build
 func licensesExpiring(ctx context.Context, _ *models.User, query *model.Builder[models.Driver]) (*model.Builder[models.Driver], error) {
 	today := date.Today(ctx)
 
-	return query.WhereGe("license_expiry", today.String()).WhereLe("license_expiry", today.AddDays(60).String()).OrderBy("license_expiry"), nil
+	return query.WhereGe("license_expiry", today.String()).WhereLe("license_expiry", today.AddDays(60).String()), nil
 }

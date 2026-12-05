@@ -215,10 +215,13 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	}
 	view := res
 	if lens != nil {
-		query, err = lens.Query(ctx, auth.User[U](ctx), query)
+		query, err = narrowed(query, func(group *model.Builder[M]) (*model.Builder[M], error) {
+			return lens.Query(ctx, auth.User[U](ctx), group)
+		})
 		if err != nil {
 			return nil, err
 		}
+		query = lens.ordered(query)
 		if lens.Fields != nil {
 			view.Fields = lens.Fields
 		}

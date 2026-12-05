@@ -213,7 +213,8 @@ Filters: []panel.Filter[models.Car, models.User]{
 - `panel.BooleanFilter(key, label, apply)` runs when the box is ticked.
 - `panel.DateRangeFilter(key, label, apply)` gets `from` and `to` as `*date.Date`; either may be `nil`.
 
-`apply` receives the context, the signed-in user and the scoped query, and returns the narrowed query. Keys use
+`apply` receives the context, the signed-in user and a query to narrow, and returns it. Its conditions are wrapped
+in parentheses and joined to the scope with AND, so an `OrWhere` inside it can't reach past the scope. Keys use
 lowercase letters, digits and underscores, and two filters on a resource can't share one. Field filters come first,
 in field order, then custom filters.
 
@@ -228,17 +229,24 @@ page at `/admin/resources/{key}/lenses/{lens}`, and the list page links to it.
 
 ```go
 Lenses: []panel.Lens[models.Driver, models.User]{
-    {Key: "licenses-expiring", Label: "Licenses expiring in 60 days", Query: licensesExpiring},
+    {
+        Key:     "licenses-expiring",
+        Label:   "Licenses expiring in 60 days",
+        Query:   licensesExpiring,
+        OrderBy: []panel.Order{panel.Asc("license_expiry")},
+    },
 },
 ```
 
-- `Query` receives the context, the signed-in user and the scoped query, and returns the narrowed query. It may add
-  its own order; `id` descending is appended after it.
+- `Query` receives the context, the signed-in user and a query to narrow, and returns it. Its conditions are wrapped
+  in parentheses and joined to the scope with AND, so an `OrWhere` inside it can't reach past the scope. Ordering set
+  inside `Query` is dropped; put it in `OrderBy` instead, such as `[]panel.Order{panel.Desc("mileage")}`. `id`
+  descending comes after it.
 - `Fields` is optional. Without it the lens shows the resource's index fields.
 - The lens page has the list's search, filters and paging, and needs the same `ViewAny`. The `Scope` runs first, so a
   lens can't show records the user couldn't already see.
-- Keys follow the resource-key rules. A bad key, two lenses with one key, a lens without a `Query` and a lens field
-  naming a missing column all fail at boot. An unknown lens is a 404.
+- Keys follow the resource-key rules. A bad key, two lenses with one key, a lens without a `Query`, and a lens field
+  or `OrderBy` naming a missing column all fail at boot. An unknown lens is a 404.
 
 ## Creating, editing and deleting
 

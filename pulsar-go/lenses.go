@@ -10,10 +10,52 @@ import (
 )
 
 type Lens[M, U any] struct {
-	Key    string
-	Label  string
-	Query  func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
-	Fields []Field
+	Key     string
+	Label   string
+	Query   func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
+	OrderBy []Order
+	Fields  []Field
+}
+
+type Order struct {
+	column     string
+	descending bool
+}
+
+func Asc(column string) Order {
+	return Order{column: column}
+}
+
+func Desc(column string) Order {
+	return Order{column: column, descending: true}
+}
+
+func narrowed[M any](query *model.Builder[M], apply func(group *model.Builder[M]) (*model.Builder[M], error)) (*model.Builder[M], error) {
+	var failure error
+	grouped := query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+		result, err := apply(group)
+		if err != nil {
+			failure = err
+
+			return group
+		}
+
+		return result
+	})
+
+	return grouped, failure
+}
+
+func (lens Lens[M, U]) ordered(query *model.Builder[M]) *model.Builder[M] {
+	for _, order := range lens.OrderBy {
+		if order.descending {
+			query = query.OrderByDesc(order.column)
+			continue
+		}
+		query = query.OrderBy(order.column)
+	}
+
+	return query
 }
 
 func (res Resource[M, U]) validateLenses() error {
@@ -28,6 +70,11 @@ func (res Resource[M, U]) validateLenses() error {
 		seen[lens.Key] = true
 		if lens.Query == nil {
 			return fmt.Errorf("panel: lens %q on %q has no query", lens.Key, res.Key)
+		}
+		for _, order := range lens.OrderBy {
+			if _, ok := columnsOf[M]()[order.column]; !ok {
+				return fmt.Errorf("panel: lens %q on %q orders by %q, which isn't a column", lens.Key, res.Key, order.column)
+			}
 		}
 		if lens.Fields == nil {
 			continue

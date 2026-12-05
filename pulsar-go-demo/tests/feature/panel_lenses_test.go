@@ -1,14 +1,20 @@
 package feature_test
 
 import (
+	"context"
 	"reflect"
 	"slices"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
+	"panel.local/panel"
 
+	"app/admin"
+	"app/bootstrap"
 	"app/models"
 	"app/tests"
 )
@@ -118,4 +124,62 @@ func TestUnknownRecordPageIsNotFound(t *testing.T) {
 
 	client.ActingAs(&admin).Get("/admin/resources/cars/1/history").AssertNotFound()
 	client.ActingAs(&admin).Get("/admin/resources/cars/1/edit").AssertOK()
+}
+
+func clientWithCars(t *testing.T, cars panel.Resource[models.Car, models.User]) *laraveltest.Client {
+	t.Helper()
+	options := bootstrap.Options()
+	options.Packages = []laravel.Package{panel.New(bootstrap.ConfigurePanel, func(panelOptions *panel.Options) {
+		panelOptions.Resources = []panel.ResourceDefinition{cars, admin.Companies, admin.Drivers, admin.Locations, admin.Unavailabilities}
+	})}
+
+	return tests.NewWith(t, options).Seed("fleet")
+}
+
+func orAnyMileage(_ context.Context, _ *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
+	return query.WhereGe("mileage", 20000).OrWhereGe("mileage", 0), nil
+}
+
+func TestALensUsingOrStaysInScope(t *testing.T) {
+	cars := admin.Cars
+	cars.Lenses = []panel.Lens[models.Car, models.User]{{Key: "leaky", Label: "Leaky", Query: orAnyMileage}}
+	client := clientWithCars(t, cars)
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars/lenses/leaky")
+
+	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{5, 4, 3, 2, 1}) {
+		t.Fatalf("rows = %v, want only Acme cars", ids)
+	}
+}
+
+func TestAFilterUsingOrStaysInScope(t *testing.T) {
+	cars := admin.Cars
+	cars.Filters = append(slices.Clone(cars.Filters), panel.BooleanFilter("leaky", "Leaky", orAnyMileage))
+	client := clientWithCars(t, cars)
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars?filter_leaky=1")
+
+	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{5, 4, 3, 2, 1}) {
+		t.Fatalf("rows = %v, want only Acme cars", ids)
+	}
+}
+
+func TestHighMileageLensOrdersByMileage(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	newest := models.Car{
+		LocationID: 1, Year: 2024, Make: "Volvo", Model: "XC90", VIN: "MILES000000000013", LicensePlate: "MILES-13",
+		FuelType: "gas", Color: "#1e3a8a", Mileage: 20500, Seats: 5, Status: "available",
+	}
+	if err := model.Create(client.Context(), &newest); err != nil {
+		t.Fatal(err)
+	}
+
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/lenses/high-mileage")
+
+	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{10, 2, float64(newest.ID)}) {
+		t.Fatalf("rows = %v, want highest mileage first", ids)
+	}
 }

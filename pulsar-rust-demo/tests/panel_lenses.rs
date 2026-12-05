@@ -255,3 +255,15 @@ fn lens_key_must_be_url_safe() {
 
     assert!(error.contains(r#"lens key "Open Ones""#), "{error}");
 }
+
+#[laravel::test]
+async fn high_mileage_lens_orders_by_mileage(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let newest = create!(Car::factory() { mileage: 20_500 }).await?;
+
+    let page = page_at(&app, &admin, "/admin/resources/cars/lenses/high-mileage").await;
+
+    assert_eq!(row_ids(&page["props"]), [10, 2, newest.id]);
+    Ok(())
+}

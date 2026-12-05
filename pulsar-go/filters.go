@@ -186,11 +186,13 @@ func (res Resource[M, U]) filtered(ctx context.Context, query *model.Builder[M],
 		if value == nil {
 			continue
 		}
-		narrowed, err := filter.apply(ctx, auth.User[U](ctx), query, input)
+		filtered, err := narrowed(query, func(group *model.Builder[M]) (*model.Builder[M], error) {
+			return filter.apply(ctx, auth.User[U](ctx), group, input)
+		})
 		if err != nil {
 			return nil, nil, err
 		}
-		query = narrowed
+		query = filtered
 	}
 
 	return query, descriptors, nil
