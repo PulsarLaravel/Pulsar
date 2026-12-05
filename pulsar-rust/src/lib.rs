@@ -589,7 +589,10 @@ impl<U: Authenticatable> laravel::http::Middleware for Gate<U> {
         let Some(user) = user else {
             laravel::abort!(403);
         };
-        let allowed = self.allows.as_ref().is_some_and(|allows| allows(&user));
+        let allowed = match self.allows.as_ref() {
+            Some(allows) => allows(&user),
+            None => laravel::config().app.env.is_local(),
+        };
         laravel::abort_unless(allowed, 403)?;
 
         Ok(next.run(request).await)

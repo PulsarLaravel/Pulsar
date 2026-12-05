@@ -200,6 +200,9 @@ type gate struct {
 }
 
 func (g gate) Handle(r *web.Request, next web.Next) *web.Response {
+	if g.allows == nil && config.From(r).App.Env == config.Local {
+		return next(r)
+	}
 	if g.allows == nil {
 		return web.Abort(http.StatusForbidden)
 	}

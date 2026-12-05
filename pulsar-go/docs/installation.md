@@ -45,7 +45,7 @@ func configurePanel(options *panel.Options) {
 | Option | What it does |
 | --- | --- |
 | `Name` | The panel's display name, shared as `panel.name`. Defaults to `Admin`. |
-| `Gate` | Decides who may enter the panel. Signed-in users it refuses get a `403`. |
+| `Gate` | Decides who may enter the panel. Signed-in users it refuses get a `403`. Without a gate, any signed-in user may enter while `APP_ENV` is `local`, and nobody may elsewhere: set one before you deploy. |
 | `User` | Describes the signed-in user for the page props. It should return `id`, `name` and `email`. |
 | `Share` | Adds props to every panel page. See [Login and shared props](login.md#adding-your-own-props). |
 | `Path` | The URL prefix. `ADMIN_PATH` in `.env` sets it, for example `ADMIN_PATH=/backoffice`. |

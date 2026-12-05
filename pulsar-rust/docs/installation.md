@@ -34,6 +34,8 @@ pub fn configure() -> ApplicationBuilder {
   Without it, guests get a `401`.
 - `name` is the panel's display name, shared as `panel.name`. It defaults to `Admin`.
 - `gate` decides who may enter the panel. Guests go to the login page; signed-in users who fail the gate get a `403`.
+  Without a gate, any signed-in user may enter while `APP_ENV` is `local`, and nobody may elsewhere: set one before
+  you deploy.
 - `user` describes the signed-in user for the page props. It should return `id`, `name` and `email`.
 - `dashboard` adds a dashboard; the first one is the home page. See [Dashboards and metrics](dashboards.md).
 - `teams` lists the teams the signed-in user may switch between. See [Roles, permissions and teams](permissions.md#teams).
