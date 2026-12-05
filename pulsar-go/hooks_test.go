@@ -28,3 +28,25 @@ func TestInPanelIsFalseOutsideARequest(t *testing.T) {
 		t.Fatal("InPanel = true outside a panel request")
 	}
 }
+
+func TestColumnLabelsNameDeclaredColumns(t *testing.T) {
+	resource := panel.Resource[ticket, operator]{Key: "tickets", Name: "Ticket", Fields: []panel.Field{
+		panel.Text("Subject", "subject"),
+		panel.Badge("Status", "status"),
+	}}
+
+	labels := resource.ColumnLabels()
+
+	want := map[string]string{"subject": "Subject", "status": "Status"}
+	if !maps.Equal(labels, want) {
+		t.Fatalf("ColumnLabels = %v, want %v", labels, want)
+	}
+}
+
+func TestMorphNameIsTheModelsMorphName(t *testing.T) {
+	resource := panel.Resource[ticket, operator]{Key: "tickets", Name: "Ticket"}
+
+	if name := resource.MorphName(); name != "ticket" {
+		t.Fatalf("MorphName = %q, want ticket", name)
+	}
+}

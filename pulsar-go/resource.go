@@ -125,6 +125,30 @@ func (res Resource[M, U]) Read(ctx context.Context, as *U, id int64) (map[string
 	return res.ColumnValues(record), nil
 }
 
+func (res Resource[M, U]) ColumnLabels() map[string]string {
+	labels := make(map[string]string, len(res.Fields))
+	for _, field := range res.Fields {
+		if field.isColumn() {
+			labels[field.attribute] = field.label
+		}
+	}
+
+	return labels
+}
+
+func (res Resource[M, U]) MorphName() string {
+	return model.MorphName[M]()
+}
+
+func (res Resource[M, U]) ScopedIDs(ctx context.Context) (*db.Query, error) {
+	query, err := res.scoped(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return query.Select("id"), nil
+}
+
 func (res Resource[M, U]) ColumnValues(record any) map[string]any {
 	typed, ok := record.(M)
 	if !ok {

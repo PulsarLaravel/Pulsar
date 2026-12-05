@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"reflect"
 
+	"go.laravel.com/db"
 	"go.laravel.com/pagination"
 )
 
@@ -19,6 +20,9 @@ type ResourceDefinition interface {
 	ResourceLabel() string
 	ActionList() []ActionInfo
 	ColumnValues(record any) map[string]any
+	ColumnLabels() map[string]string
+	MorphName() string
+	ScopedIDs(ctx context.Context) (*db.Query, error)
 	Validate() error
 	navLabel() string
 	listed(ctx context.Context) (bool, error)
