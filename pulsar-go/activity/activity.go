@@ -163,6 +163,7 @@ func Observe[M, U any](definition panel.Resource[M, U]) []laravel.Listener {
 			options := activitylog.DefaultOptions()
 			options.Attributes = attributes
 			options.OnlyDirty = true
+			options.LogEmpty = false
 
 			return options
 		},

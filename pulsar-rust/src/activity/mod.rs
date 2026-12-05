@@ -104,7 +104,10 @@ pub fn options<R: Resource>() -> LogOptions {
         .filter(|attribute| !BOOKKEEPING.contains(attribute) && !HIDDEN.contains(attribute))
         .collect();
 
-    LogOptions::defaults().log_only(attributes).log_only_dirty()
+    LogOptions::defaults()
+        .log_only(attributes)
+        .log_only_dirty()
+        .dont_log_empty_changes()
 }
 
 pub fn annotate<C: Activity>(draft: &mut ActivityDraft) {

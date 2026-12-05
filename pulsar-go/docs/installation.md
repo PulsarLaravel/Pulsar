@@ -52,6 +52,7 @@ func configurePanel(options *panel.Options) {
 | `Dashboards` | The dashboards, the first one on the home page. See [Dashboards and metrics](dashboards.md). |
 | `Teams` | Lists the teams the signed-in user may switch between. See [Roles, permissions and teams](permissions.md#teams). |
 | `ActionGate` | Decides whether the current user may run an action, on top of its `Can`. The permission integration sets it. |
+| `ActionRan` | Runs after an action succeeds on a record, inside the action's transaction. An error rolls the action back. The activity integration sets it. See [Activity log](activity.md). |
 
 ## Remove your app's own login
 

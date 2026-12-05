@@ -703,5 +703,171 @@
       "rust"
     ],
     "schema": "resource-index"
+  },
+  {
+    "name": "activity-index",
+    "method": "GET",
+    "path": "/admin/resources/activity",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/1",
+        "json": {
+          "mileage": 99001,
+          "color": "#222222"
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/6",
+        "json": {
+          "mileage": 99002
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/cancel",
+        "json": {
+          "ids": [
+            13
+          ]
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "activity-index-coordinator",
+    "method": "GET",
+    "path": "/admin/resources/activity",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/1",
+        "json": {
+          "mileage": 99001,
+          "color": "#222222"
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/6",
+        "json": {
+          "mileage": 99002
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/cancel",
+        "json": {
+          "ids": [
+            13
+          ]
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "activity-detail",
+    "method": "GET",
+    "path": "/admin/resources/activity/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/1",
+        "json": {
+          "mileage": 99001,
+          "color": "#222222"
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/6",
+        "json": {
+          "mileage": 99002
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/cancel",
+        "json": {
+          "ids": [
+            13
+          ]
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "car-detail-activity",
+    "method": "GET",
+    "path": "/admin/resources/cars/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/1",
+        "json": {
+          "mileage": 99001,
+          "color": "#222222"
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "PUT",
+        "path": "/admin/resources/cars/6",
+        "json": {
+          "mileage": 99002
+        }
+      },
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/cancel",
+        "json": {
+          "ids": [
+            13
+          ]
+        }
+      }
+    ],
+    "partial": [
+      "relations.activity"
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

@@ -30,7 +30,15 @@ type conformanceScenario struct {
 	Headers   map[string]string `json:"headers"`
 	Follow    bool              `json:"follow"`
 	Partial   []string          `json:"partial"`
+	Before    []conformanceStep `json:"before"`
 	Languages []string          `json:"languages"`
+}
+
+type conformanceStep struct {
+	As     string `json:"as"`
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	JSON   any    `json:"json"`
 }
 
 type conformanceCapture struct {
@@ -68,6 +76,13 @@ func loadConformanceScenarios(t *testing.T) []conformanceScenario {
 func runConformanceScenario(t *testing.T, scenario conformanceScenario) conformanceCapture {
 	t.Helper()
 	client := tests.New(t).Seed("fleet").WithoutRedirects()
+	for _, step := range scenario.Before {
+		user := fleetUser(t, client.Context(), step.As)
+		response := sendConformanceRequest(client.NewBrowser().ActingAs(&user), conformanceScenario{Method: step.Method, Path: step.Path, JSON: step.JSON})
+		if response.Status >= http.StatusBadRequest {
+			t.Fatalf("%s %s before %s answered %d: %s", step.Method, step.Path, scenario.Name, response.Status, response.Body)
+		}
+	}
 	if scenario.As != nil {
 		user := fleetUser(t, client.Context(), *scenario.As)
 		client = client.ActingAs(&user)

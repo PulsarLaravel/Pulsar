@@ -26,6 +26,7 @@ for the task:
 | Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
+| The activity log, its resource and the activity card on a detail page | `activity.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -63,6 +64,9 @@ the installed version.
 - When the app uses the permission integration, check `permission.Allow(ctx, user, "view cars")` in policies
   rather than a role name, and keep tenant limits in `Scope`, read from `panel.TeamID(ctx)`. Declare new roles in
   the `permission.Config`, never by inserting rows.
+- When the app uses the activity integration, observe each logged model with `activity.Observe` and pass its
+  resource to `activity.Install`. Never write to `activity_log` by hand or log panel writes from a handler; the panel
+  logs them, and the Activity resource is read-only by design.
 - Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 

@@ -26,6 +26,7 @@ task:
 | Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
+| The activity log, its resource and the activity card on a detail page | `activity.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -60,6 +61,10 @@ the installed version.
 - When the app uses the permission integration, check `panel::permission::access::<C>(user, "view cars")` in
   abilities rather than a role name, and keep tenant limits in `scope`, read from `panel::team_id()`. Declare new
   roles in the `Permissions` config, never by inserting rows.
+- When the app uses the activity integration, implement `ActivityModel` for each logged model with
+  `panel::activity::options::<R>()` and `annotate::<C>()`, and list its resource in `Activity::subjects`. Never
+  write to `activity_log` by hand or log panel writes from a handler; the panel logs them, and the Activity resource
+  is read-only by design.
 - Never bypass the panel's checks from custom code. Use `panel::read` and `panel::update`, which run the same policies.
 - The `gate` decides who may enter the panel. Don't add a second admin check in a handler to override it.
 - The `share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.

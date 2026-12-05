@@ -224,3 +224,19 @@ func TestAViewerWithoutViewActivityIsKeptOut(t *testing.T) {
 
 	actingAsFleetUser(t, client, "robert@acme.test").Get("/admin/resources/activity").AssertStatus(http.StatusForbidden)
 }
+
+func TestAnUpdateThatChangesNoLoggedFieldLeavesNoActivity(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	toastAfter(t, client.ActingAs(&admin), "/admin/resources/reservations", "/admin/resources/reservations/actions/cancel",
+		map[string]any{"ids": []int64{13}})
+
+	events := []string{}
+	for _, entry := range activityLog(t, client) {
+		events = append(events, entry.Event+" "+entry.SubjectType+" "+entry.SubjectID)
+	}
+	if !slices.Equal(events, []string{"updated reservation 13", "run reservation 13"}) {
+		t.Fatalf("events = %v", events)
+	}
+}

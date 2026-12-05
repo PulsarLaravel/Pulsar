@@ -41,6 +41,9 @@ pub fn configure() -> ApplicationBuilder {
   sets it.
 - `permissions::<C>()`, behind the `spatie-permission` feature, adds roles and permissions. See
   [Roles, permissions and teams](permissions.md).
+- `action_ran` runs after an action succeeds on a record, inside the action's transaction. An error rolls the action
+  back.
+- `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.
 

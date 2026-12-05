@@ -10,6 +10,9 @@ contract in `docs/protocol/`.
   `captures/<language>/<name>.json`. `props` always includes `errors` and `flash`.
 - A scenario with `partial` (for example `["relations.cars"]`) is sent as an Inertia partial reload of
   `Panel/ResourceDetail` asking for only those props, the way a detail page loads its deferred relations.
+- A scenario with `before` (a list of `{as, method, path, json}`) makes those requests first, each as its own signed-in
+  browser, so the capture sees what they wrote but none of their session. The activity scenarios use it to have
+  something logged.
 - `conformance.test.ts` checks three things: every capture with a `schema` validates against it, every `partial`
   capture holds the props it asked for, and the Go and Rust captures of a scenario in both languages are equal once
   parsed. `panel.name` is left out of that comparison, since each app names its own panel.

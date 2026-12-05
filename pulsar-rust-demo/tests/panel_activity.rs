@@ -318,3 +318,24 @@ async fn a_viewer_without_view_activity_is_kept_out(app: Application) -> laravel
         .assert_status(403);
     Ok(())
 }
+
+#[laravel::test]
+async fn an_update_that_changes_no_logged_field_leaves_no_activity(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    app.post("/admin/resources/reservations/actions/cancel")
+        .acting_as(&admin)
+        .from("/admin/resources/reservations")
+        .json(json!({ "ids": [13] }))
+        .await
+        .assert_redirect();
+
+    let events: Vec<String> = activity_log()
+        .await?
+        .iter()
+        .map(|entry| format!("{} {}", entry.event, entry.subject))
+        .collect();
+    assert_eq!(events, ["updated reservation 13", "run reservation 13"]);
+    Ok(())
+}

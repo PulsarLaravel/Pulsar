@@ -28,7 +28,19 @@ struct Scenario {
     follow: bool,
     #[serde(default)]
     partial: Vec<String>,
+    #[serde(default)]
+    before: Vec<Step>,
     languages: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Step {
+    #[serde(rename = "as")]
+    as_user: String,
+    method: String,
+    path: String,
+    #[serde(default)]
+    json: Option<Value>,
 }
 
 #[laravel::test]
@@ -41,7 +53,14 @@ async fn conformance() -> laravel::Result<()> {
         }
         let app = app::testing::create();
         app.seed(seeders::fleet).await;
-        let capture = app.scope(async || capture(&app, &scenario).await).await?;
+        let capture = app
+            .scope(async || {
+                for step in &scenario.before {
+                    run_step(&app, &scenario.name, step).await?;
+                }
+                capture(&app, &scenario).await
+            })
+            .await?;
         fs::write(directory.join(format!("{}.json", scenario.name)), capture.to_string())
             .expect("the capture is written");
     }
@@ -89,6 +108,31 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
         "component": page.0,
         "props": page.1,
     }))
+}
+
+async fn run_step(app: &Application, scenario: &str, step: &Step) -> laravel::Result<()> {
+    let user = user(&step.as_user).await?;
+    let mut request = match step.method.as_str() {
+        "POST" => app.post(&step.path),
+        "PUT" => app.put(&step.path),
+        "DELETE" => app.delete(&step.path),
+        _ => app.get(&step.path),
+    };
+    request = request.acting_as(&user);
+    if let Some(body) = &step.json {
+        request = request.json(body);
+    }
+    let response = request.await;
+    assert!(
+        response.status().as_u16() < 400,
+        "{} {} before {scenario} answered {}: {}",
+        step.method,
+        step.path,
+        response.status(),
+        response.text()
+    );
+
+    Ok(())
 }
 
 async fn send(app: &Application, scenario: &Scenario) -> laravel::Result<laravel::testing::TestResponse> {
