@@ -119,3 +119,63 @@ func TestHasManyShowsOnlyOnDetail(t *testing.T) {
 		t.Fatal("a HasMany must show on the detail page only")
 	}
 }
+
+type absence struct {
+	ID              int64
+	UnavailableType string `db:"unavailable_type"`
+	UnavailableID   int64  `db:"unavailable_id"`
+}
+
+func TestMorphTypeOfUnknownResourceFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car"},
+		Resource[absence, inspector]{Key: "unavailabilities", Name: "Unavailability", Fields: []Field{
+			MorphTo("Applies to", "unavailable", MorphType("car", "carz")),
+		}},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: morph type "car" on "unavailabilities" maps to unknown resource "carz"` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestMorphManyWithoutMatchingMorphToFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{
+			MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
+		}},
+		Resource[garage, inspector]{Key: "drivers", Name: "Driver"},
+		Resource[absence, inspector]{Key: "unavailabilities", Name: "Unavailability", Fields: []Field{
+			MorphTo("Applies to", "unavailable", MorphType("driver", "drivers")),
+		}},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: field "unavailabilities" on "cars" needs a MorphTo "unavailable" on "unavailabilities" that lists "cars"` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestMorphRelationsThatMatchBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{
+			MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
+		}},
+		Resource[absence, inspector]{Key: "unavailabilities", Name: "Unavailability", Fields: []Field{
+			MorphTo("Applies to", "unavailable", MorphType("car", "cars")),
+		}},
+	}
+
+	if err := validateResources(resources); err != nil {
+		t.Fatalf("validateResources = %v, want nil", err)
+	}
+}
+
+func TestMorphToIsNeverOnAForm(t *testing.T) {
+	field := MorphTo("Applies to", "unavailable", MorphType("car", "cars"))
+
+	if field.visibleIn("form") || !field.visibleIn("index") || !field.visibleIn("detail") {
+		t.Fatal("a MorphTo shows on index and detail only")
+	}
+}

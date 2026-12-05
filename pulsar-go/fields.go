@@ -38,6 +38,8 @@ type Field struct {
 	maxDecimal *numeric.Decimal
 	related    string
 	foreignKey string
+	morphName  string
+	morphTypes []MorphTypeMapping
 }
 
 func Text(label, attribute string) Field {

@@ -50,8 +50,11 @@ func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 			t.Fatalf("Read[%s] = %#v, want %#v", attribute, values[attribute], value)
 		}
 	}
-	if len(values) != len(admin.Cars.Fields) {
-		t.Fatalf("Read returned %d attributes, want the %d declared fields", len(values), len(admin.Cars.Fields))
+	if _, listed := values["unavailabilities"]; listed {
+		t.Fatal("Read returned the unavailabilities relation; it reads only the car's own columns")
+	}
+	if columns := len(admin.Cars.Fields) - 1; len(values) != columns {
+		t.Fatalf("Read returned %d attributes, want the %d declared column fields", len(values), columns)
 	}
 }
 
@@ -86,6 +89,7 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		map[string]any{"key": "companies", "label": "Companies", "href": "/admin/resources/companies"},
 		map[string]any{"key": "drivers", "label": "Drivers", "href": "/admin/resources/drivers"},
 		map[string]any{"key": "locations", "label": "Locations", "href": "/admin/resources/locations"},
+		map[string]any{"key": "unavailabilities", "label": "Unavailabilities", "href": "/admin/resources/unavailabilities"},
 	}
 	if !reflect.DeepEqual(page.Props["navigation"], want) {
 		t.Fatalf("navigation = %#v, want %#v", page.Props["navigation"], want)

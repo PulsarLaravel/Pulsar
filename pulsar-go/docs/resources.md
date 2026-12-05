@@ -62,6 +62,8 @@ Each field has a constructor that names the component the form and list use:
 | `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. Use it for fixed lists; for another resource's records, use `BelongsTo`. |
 | `panel.BelongsTo(label, attribute, resourceKey)` | belongs_to | The column holds another resource's id. See [Relationships](#relationships). |
 | `panel.HasMany(label, name, resourceKey, foreignKey)` | has_many | Lists the other resource's records whose `foreignKey` holds this record's id. Detail page only. |
+| `panel.MorphTo(label, name, panel.MorphType(value, resourceKey)...)` | morph_to | Reads `<name>_type` and `<name>_id`, so one column pair can point at several resources. Lists and detail pages only. |
+| `panel.MorphMany(label, name, resourceKey, morphName)` | morph_many | Like `HasMany`, for the other side of a `MorphTo`. Detail page only, with no "Create" button. |
 | `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
 | `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
 | `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
@@ -102,12 +104,29 @@ in and locked. The button is hidden when the Cars `Create` policy refuses, and t
 A HasMany needs a matching `BelongsTo` on the other side: here, a `BelongsTo` on the car's `location_id` pointing
 at `locations`.
 
+A polymorphic relation stores the other record's type next to its id. An unavailability applies to a car or a
+driver:
+
+```go
+panel.MorphTo("Applies to", "unavailable", panel.MorphType("car", "cars"), panel.MorphType("driver", "drivers"))
+```
+
+`car` and `driver` are the values stored in `unavailable_type`. Each record shows its car's or driver's title, with
+the same scope and link rules as `BelongsTo`. A stored type that isn't listed is a server error, since it means the
+data is wrong. MorphTo can't be edited yet, so it never appears on forms.
+
+Cars then list their unavailabilities with
+`panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable")`. The MorphTo named
+`unavailable` must list `cars`.
+
 Resources refer to each other by key, which Go needs because two package-level resources can't point at each other
 directly. The app refuses to start when a key names no registered resource, when the user types differ, or when a
 HasMany has no matching BelongsTo:
 
 ```text
 panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"
+panel: morph type "car" on "unavailabilities" maps to unknown resource "carz"
+panel: field "unavailabilities" on "cars" needs a MorphTo "unavailable" on "unavailabilities" that lists "cars"
 ```
 
 ## Policies

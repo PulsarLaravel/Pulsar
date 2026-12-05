@@ -32,6 +32,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 		panel.Number("Seats", "seats").Required().Min(1).Max(9).HideFromIndex(),
 		panel.Badge("Status", "status").Map(map[string]string{"available": "success", "out": "info", "maintenance": "warning"}),
 		panel.DateTime("Updated", "updated_at"),
+		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 	},
 	Policy: panel.Policy[models.Car, models.User]{
 		ViewAny: policies.ViewAnyCar(),

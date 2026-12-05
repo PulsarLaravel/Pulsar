@@ -68,6 +68,9 @@ func (res Resource[M, U]) Validate() error {
 
 	columns := columnsOf[M]()
 	for _, field := range res.Fields {
+		if missing := missingMorphColumns(field, columns); field.morphTo() && len(missing) > 0 {
+			return fmt.Errorf("panel: %s has no column %q", res.Name, missing[0])
+		}
 		if !field.isColumn() {
 			continue
 		}

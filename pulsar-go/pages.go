@@ -441,6 +441,13 @@ func (res Resource[M, U]) describe(ctx context.Context, view string) ([]map[stri
 		if err != nil {
 			return nil, err
 		}
+		if field.morphTo() {
+			types, err := morphTypeOptions(ctx, field)
+			if err != nil {
+				return nil, err
+			}
+			descriptor["types"] = types
+		}
 		if field.belongsTo() && view == "form" {
 			options, err := relationOptions(ctx, field)
 			if err != nil {
@@ -485,6 +492,10 @@ func (res Resource[M, U]) values(record M, view string, related map[string]map[i
 	values := reflect.ValueOf(record)
 	encoded := map[string]any{}
 	for _, field := range res.Fields {
+		if field.morphTo() && field.visibleIn(view) {
+			encoded[field.attribute] = res.morphValueOf(field, values, related)
+			continue
+		}
 		if !field.visibleIn(view) || !field.isColumn() {
 			continue
 		}

@@ -37,7 +37,15 @@ func (f Field) hasMany() bool {
 }
 
 func (f Field) isColumn() bool {
-	return !f.hasMany()
+	return !f.hasMany() && !f.morphMany() && !f.morphTo()
+}
+
+type relationLink struct {
+	column     string
+	typeColumn string
+	typeValue  string
+	hide       string
+	via        string
 }
 
 type relationParams func(attribute string) (string, pagination.Page)
@@ -66,6 +74,12 @@ func validateRelations(definitions []ResourceDefinition) error {
 	}
 	for _, definition := range definitions {
 		for _, field := range definition.fieldList() {
+			if field.morphTo() {
+				if err := validateMorphTypes(definition, field, byKey); err != nil {
+					return err
+				}
+				continue
+			}
 			if field.related == "" {
 				continue
 			}
@@ -78,6 +92,9 @@ func validateRelations(definitions []ResourceDefinition) error {
 			}
 			if field.hasMany() && !pointsBack(target, field.foreignKey, definition.ResourceKey()) {
 				return fmt.Errorf("panel: field %q on %q needs a BelongsTo on %q.%q pointing back at %q", field.attribute, definition.ResourceKey(), field.related, field.foreignKey, definition.ResourceKey())
+			}
+			if _, lists := target.morphValue(field.morphName, definition.ResourceKey()); field.morphMany() && !lists {
+				return fmt.Errorf("panel: field %q on %q needs a MorphTo %q on %q that lists %q", field.attribute, definition.ResourceKey(), field.morphName, field.related, definition.ResourceKey())
 			}
 		}
 	}
@@ -177,6 +194,12 @@ func (res Resource[M, U]) relatedValues(ctx context.Context, records []M, view s
 	columns := columnsOf[M]()
 	resolved := map[string]map[int64]any{}
 	for _, field := range res.Fields {
+		if field.morphTo() && field.visibleIn(view) {
+			if err := res.morphValues(ctx, field, records, resolved); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if !field.belongsTo() || !field.visibleIn(view) {
 			continue
 		}
@@ -228,12 +251,16 @@ func relationOptions(ctx context.Context, field Field) ([]map[string]any, error)
 	return optionMaps(options), nil
 }
 
-func (res Resource[M, U]) relationIndex(ctx context.Context, foreignKey string, parentID int64, search string, page pagination.Page, viaKey string) (map[string]any, error) {
+func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, parentID int64, search string, page pagination.Page) (map[string]any, error) {
 	query, err := res.scoped(ctx)
 	if err != nil {
 		return nil, err
 	}
-	paginator, err := res.searched(query.WhereEq(foreignKey, parentID), search).OrderByDesc("id").Paginate(ctx, page)
+	query = query.WhereEq(link.column, parentID)
+	if link.typeColumn != "" {
+		query = query.WhereEq(link.typeColumn, link.typeValue)
+	}
+	paginator, err := res.searched(query, search).OrderByDesc("id").Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -242,22 +269,22 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, foreignKey string, 
 		return nil, err
 	}
 	for _, row := range rows {
-		delete(row["values"].(map[string]any), foreignKey)
+		delete(row["values"].(map[string]any), link.hide)
 	}
 	fields, err := res.describe(ctx, "index")
 	if err != nil {
 		return nil, err
 	}
 	fields = slices.DeleteFunc(fields, func(descriptor map[string]any) bool {
-		return descriptor["attribute"] == foreignKey
+		return descriptor["attribute"] == link.hide
 	})
 	resource, err := res.describeResource(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var createHref any
-	if resource["can_create"] == true {
-		createHref = fmt.Sprintf("%s/resources/%s/new?via=%s&via_id=%d", installed(ctx).options.Path, res.Key, viaKey, parentID)
+	if link.via != "" && resource["can_create"] == true {
+		createHref = fmt.Sprintf("%s/resources/%s/new?via=%s&via_id=%d", installed(ctx).options.Path, res.Key, link.via, parentID)
 	}
 
 	return map[string]any{
@@ -274,12 +301,17 @@ func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params re
 	props := map[string]any{}
 	hidden := map[string]bool{}
 	for _, field := range res.Fields {
-		if !field.hasMany() {
+		if !field.hasMany() && !field.morphMany() {
 			continue
 		}
 		target, _, err := relatedResource(ctx, field.related)
 		if err != nil {
 			return nil, nil, err
+		}
+		link := relationLink{column: field.foreignKey, hide: field.foreignKey, via: res.Key}
+		if field.morphMany() {
+			value, _ := target.morphValue(field.morphName, res.Key)
+			link = relationLink{column: field.morphName + "_id", typeColumn: field.morphName + "_type", typeValue: value, hide: field.morphName}
 		}
 		listed, err := target.listed(ctx)
 		if err != nil {
@@ -291,7 +323,7 @@ func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params re
 		}
 		search, page := params(field.attribute)
 		props["relations."+field.attribute] = inertia.Defer(func(ctx context.Context) (map[string]any, error) {
-			return target.relationIndex(ctx, field.foreignKey, id, search, page, res.Key)
+			return target.relationIndex(ctx, link, id, search, page)
 		})
 	}
 

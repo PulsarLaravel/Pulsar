@@ -27,6 +27,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 		panel.Decimal("Rating", "rating").Places(2).MinDecimal("0").MaxDecimal("5"),
 		panel.Badge("Status", "status").Map(map[string]string{"active": "success", "inactive": "neutral"}),
 		panel.DateTime("Updated", "updated_at"),
+		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 	},
 	Policy: panel.Policy[models.Driver, models.User]{
 		ViewAny: policies.ViewAnyDriver(),
