@@ -276,9 +276,10 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	if err != nil {
 		return nil, err
 	}
-	var exported any
+	var exported, imported any
 	if lens == nil {
 		exported = exportURL(ctx, res.Key)
+		imported = importURL(ctx, res.Key, resource["can_create"] == true)
 	}
 
 	return map[string]any{
@@ -291,7 +292,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"lenses":     res.lensLinks(ctx),
 		"actions":    actions,
 		"export_url": exported,
-		"import_url": nil,
+		"import_url": imported,
 	}, nil
 }
 
