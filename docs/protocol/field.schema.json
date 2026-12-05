@@ -322,7 +322,8 @@
                     "required": [
                         "view",
                         "update",
-                        "delete"
+                        "delete",
+                        "actions"
                     ],
                     "properties": {
                         "view": {
@@ -333,6 +334,9 @@
                         },
                         "delete": {
                             "type": "boolean"
+                        },
+                        "actions": {
+                            "$ref": "#/$defs/actionKeys"
                         }
                     }
                 }
@@ -551,6 +555,59 @@
                     "type": "string",
                     "pattern": "^/"
                 }
+            }
+        },
+        "action": {
+            "title": "ResourceAction",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "key",
+                "label",
+                "bulk",
+                "destructive",
+                "confirm",
+                "fields"
+            ],
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "label": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "bulk": {
+                    "type": "boolean"
+                },
+                "destructive": {
+                    "type": "boolean"
+                },
+                "confirm": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "fields": {
+                    "$ref": "#/$defs/fields"
+                }
+            }
+        },
+        "actions": {
+            "title": "ResourceActions",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/action"
+            }
+        },
+        "actionKeys": {
+            "title": "RunnableActions",
+            "type": "array",
+            "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
             }
         }
     }

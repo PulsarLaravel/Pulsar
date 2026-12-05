@@ -11,7 +11,8 @@
             "required": [
                 "resource",
                 "fields",
-                "record"
+                "record",
+                "actions"
             ],
             "properties": {
                 "resource": {
@@ -45,7 +46,8 @@
                             "additionalProperties": false,
                             "required": [
                                 "update",
-                                "delete"
+                                "delete",
+                                "actions"
                             ],
                             "properties": {
                                 "update": {
@@ -53,6 +55,9 @@
                                 },
                                 "delete": {
                                     "type": "boolean"
+                                },
+                                "actions": {
+                                    "$ref": "field.schema.json#/$defs/actionKeys"
                                 }
                             }
                         }
@@ -64,6 +69,9 @@
                     "additionalProperties": {
                         "$ref": "field.schema.json#/$defs/relationIndex"
                     }
+                },
+                "actions": {
+                    "$ref": "field.schema.json#/$defs/actions"
                 }
             }
         }

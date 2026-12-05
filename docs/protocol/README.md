@@ -47,6 +47,7 @@ shared definitions: timestamp, field values, select options and resource metadat
 | GET | `{p}/resources/{key}/{id}/edit` | `panel.edit` | `Panel/ResourceForm`, mode `edit` |
 | PUT | `{p}/resources/{key}/{id}` | `panel.update` | Redirect to the detail page, flash `toast` |
 | DELETE | `{p}/resources/{key}/{id}` | `panel.destroy` | Redirect to the index, flash `toast` |
+| POST | `{p}/resources/{key}/actions/{action}` | | Redirect back, flash `toast`; see Actions |
 
 Error responses:
 - An unknown `{key}`, a missing record, or a policy that denies as not found → 404.
@@ -148,4 +149,26 @@ an unknown `filter_*` key are all ignored. A date range on a timestamp column in
 
 **Lenses.** `lenses` lists `{key, label, href}` links to the resource's lenses. A lens page carries the index
 payload plus `lens: {key, label}`. An unknown lens is a 404, and a lens needs the same `ViewAny` as the index.
+
+**Actions** (index, lens and detail pages). `actions` lists every action the resource declares, in order, as
+`{key, label, bulk, destructive, confirm, fields}`. `fields` are form field descriptors, and `confirm` is a string or
+`null`. Each row's `can.actions`, and the detail record's `can.actions`, list the keys of the actions the user may
+run on that record.
+
+Running an action posts `ids` (a list of record ids) and the field values. In order:
+
+1. An unknown resource or action → 404.
+2. No ids, or more than 100 → `errors.ids`: `Select at least one record.` / `Select at most 100 records.`
+3. More than one id for an action that isn't bulk → `errors.ids`: `{label} runs on one record at a time.`
+4. The fields are validated as a form's are, and failures redirect back with `errors`.
+5. Each id, in the order given: a record outside the scope, or one the View policy hides, fails as `not found`;
+   one the action refuses fails as `not allowed`; otherwise the action runs.
+
+For a single id, field errors from the run itself redirect back as `errors`, and nothing is flashed. Otherwise the
+run redirects back and flashes `toast`:
+
+- every record done: `{label}: done.` for one record, `{label}: {n} done.` for more
+- some failed: `{label}: {done} of {n} done.` followed by up to three failures, each as
+  ` {Singular} #{id}: {reason}.`, then ` And {m} more.` A failure's reason is `not found`, `not allowed`, or the
+  first message of its field errors without its final full stop.
 

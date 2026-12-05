@@ -221,3 +221,47 @@ describe('filters and lenses', () => {
         expect(example('Panel-Lens').lens).toEqual({ key: 'high-mileage', label: 'High mileage' });
     });
 });
+
+describe('actions', () => {
+    test('the index and detail examples describe the resource actions', () => {
+        const index = example('Panel-ResourceIndex');
+        const detail = example('Panel-ResourceDetail');
+
+        expect(index.actions.map((action: { key: string }) => action.key)).toEqual(['take-out-of-rotation']);
+        expect(detail.actions).toEqual(index.actions);
+        expect(index.rows[0].can.actions).toEqual(['take-out-of-rotation']);
+        expect(detail.record.can.actions).toEqual(['take-out-of-rotation']);
+    });
+
+    test('an index without actions is rejected', () => {
+        const index = example('Panel-ResourceIndex');
+        delete index.actions;
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('an action without fields is rejected', () => {
+        const index = example('Panel-ResourceIndex');
+        delete index.actions[0].fields;
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('a row whose can has no actions is rejected', () => {
+        const index = example('Panel-ResourceIndex');
+        delete index.rows[0].can.actions;
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+    });
+
+    test('a detail record whose can has no actions is rejected', () => {
+        const detail = example('Panel-ResourceDetail');
+        delete detail.record.can.actions;
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
+    });
+});

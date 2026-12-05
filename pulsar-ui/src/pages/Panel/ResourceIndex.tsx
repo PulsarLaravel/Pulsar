@@ -14,7 +14,7 @@ export default function ResourceIndex(props: ResourceIndexProps) {
             <ResourceList
                 {...props}
                 listBase={base}
-                actions={
+                toolbar={
                     resource.can_create && (
                         <Button asChild>
                             <Link href={`${base}/new`}>Create {resource.singular_label}</Link>

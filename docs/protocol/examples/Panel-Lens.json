@@ -166,7 +166,10 @@
             "can": {
                 "view": true,
                 "update": true,
-                "delete": false
+                "delete": false,
+                "actions": [
+                    "take-out-of-rotation"
+                ]
             }
         }
     ],
@@ -259,5 +262,63 @@
     "lens": {
         "key": "high-mileage",
         "label": "High mileage"
-    }
+    },
+    "actions": [
+        {
+            "key": "take-out-of-rotation",
+            "label": "Take out of rotation",
+            "bulk": true,
+            "destructive": false,
+            "confirm": null,
+            "fields": [
+                {
+                    "attribute": "from",
+                    "label": "From",
+                    "component": "date",
+                    "required": true,
+                    "visibility": {
+                        "index": false,
+                        "detail": false,
+                        "form": true
+                    }
+                },
+                {
+                    "attribute": "until",
+                    "label": "Until",
+                    "component": "date",
+                    "required": true,
+                    "visibility": {
+                        "index": false,
+                        "detail": false,
+                        "form": true
+                    }
+                },
+                {
+                    "attribute": "reason",
+                    "label": "Reason",
+                    "component": "select",
+                    "required": true,
+                    "options": [
+                        {
+                            "value": "cleaning",
+                            "label": "Cleaning"
+                        },
+                        {
+                            "value": "maintenance",
+                            "label": "Maintenance"
+                        },
+                        {
+                            "value": "other",
+                            "label": "Other"
+                        }
+                    ],
+                    "visibility": {
+                        "index": false,
+                        "detail": false,
+                        "form": true
+                    }
+                }
+            ]
+        }
+    ]
 }

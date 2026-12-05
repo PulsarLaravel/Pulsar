@@ -23,10 +23,10 @@ export function listUrl(base: string, search: string, filters: Record<string, st
 
 type ResourceListProps = ResourceIndexProps & {
     listBase: string;
-    actions?: ReactNode;
+    toolbar?: ReactNode;
 };
 
-export function ResourceList({ panel, resource, fields, rows, pagination, search, filters, lenses, listBase, actions }: ResourceListProps) {
+export function ResourceList({ panel, resource, fields, rows, pagination, search, filters, lenses, listBase, toolbar }: ResourceListProps) {
     const active = filterParams(filters);
 
     function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -56,7 +56,7 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                         </nav>
                     )}
                 </div>
-                {actions}
+                {toolbar}
             </div>
             <FilterBar filters={filters} onChange={changeFilters} />
             <ResourceTable

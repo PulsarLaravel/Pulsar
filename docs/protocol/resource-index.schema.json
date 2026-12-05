@@ -15,7 +15,8 @@
                 "pagination",
                 "search",
                 "filters",
-                "lenses"
+                "lenses",
+                "actions"
             ],
             "properties": {
                 "resource": {
@@ -47,6 +48,9 @@
                     "items": {
                         "$ref": "field.schema.json#/$defs/lensLink"
                     }
+                },
+                "actions": {
+                    "$ref": "field.schema.json#/$defs/actions"
                 }
             }
         }

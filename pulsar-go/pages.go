@@ -257,6 +257,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"search":     search,
 		"filters":    filters,
 		"lenses":     res.lensLinks(ctx),
+		"actions":    []any{},
 	}, nil
 }
 
@@ -321,11 +322,12 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 	props := map[string]any{
 		"resource": resource,
 		"fields":   fields,
+		"actions":  []any{},
 		"record": map[string]any{
 			"id":     res.idOf(record),
 			"title":  res.title(record),
 			"values": res.values(record, "detail", related),
-			"can":    map[string]bool{"update": update, "delete": deletable},
+			"can":    map[string]any{"update": update, "delete": deletable, "actions": []string{}},
 		},
 	}
 	maps.Copy(props, relations)
@@ -470,7 +472,7 @@ func (res Resource[M, U]) row(ctx context.Context, record M, related map[string]
 	return map[string]any{
 		"id":     res.idOf(record),
 		"values": res.values(record, "index", related),
-		"can":    map[string]bool{"view": view, "update": update, "delete": deletable},
+		"can":    map[string]any{"view": view, "update": update, "delete": deletable, "actions": []string{}},
 	}, nil
 }
 

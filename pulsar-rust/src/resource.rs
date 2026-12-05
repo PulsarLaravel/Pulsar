@@ -467,6 +467,7 @@ async fn list_page<R: Resource>(
         "search": search,
         "filters": filters,
         "lenses": lens_links::<R>(),
+        "actions": [],
     }))
 }
 
@@ -549,7 +550,7 @@ async fn index_row<R: Resource>(
     Ok(json!({
         "id": R::record_id(record),
         "values": values_of(fields, record, View::Index, related),
-        "can": { "view": view, "update": update, "delete": delete },
+        "can": { "view": view, "update": update, "delete": delete, "actions": [] },
     }))
 }
 
@@ -601,13 +602,14 @@ where
     let mut props = Props::new();
     props.insert("resource", describe_resource::<R>(user).await?);
     props.insert("fields", describe_fields(user, &shown, View::Detail).await?);
+    props.insert("actions", json!([]));
     props.insert(
         "record",
         json!({
             "id": R::record_id(&record),
             "title": R::title(&record),
             "values": values_of(&shown, &record, View::Detail, &related),
-            "can": { "update": update, "delete": delete },
+            "can": { "update": update, "delete": delete, "actions": [] },
         }),
     );
     props.extend(relations);

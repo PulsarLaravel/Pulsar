@@ -8,6 +8,7 @@ export type ResourceIndexProps = SharedProps & {
     search: string;
     filters: Filter[];
     lenses: LensLink[];
+    actions: ResourceActions;
 };
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
@@ -19,6 +20,11 @@ export type Timestamp = string;
  * via the `definition` "value".
  */
 export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue;
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "actionKeys".
+ */
+export type RunnableActions = string[];
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema
  * via the `definition` "filter".
@@ -46,12 +52,18 @@ export type Filter =
               to: string | null;
           };
       };
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "actions".
+ */
+export type ResourceActions = ResourceAction[];
 export type FieldDescriptors = FieldDescriptor[];
 export type ResourceDetailProps = SharedProps & {
     resource: ResourceMeta;
     fields: FieldDescriptors;
     record: ResourceRecord;
     relations?: RelationIndexes;
+    actions: ResourceActions;
 };
 export type ResourceFormProps = SharedProps & {
     resource: ResourceMeta;
@@ -207,6 +219,7 @@ export interface ResourceRow {
         view: boolean;
         update: boolean;
         delete: boolean;
+        actions: RunnableActions;
     };
 }
 /**
@@ -240,6 +253,18 @@ export interface LensLink {
     label: string;
     href: string;
 }
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "action".
+ */
+export interface ResourceAction {
+    key: string;
+    label: string;
+    bulk: boolean;
+    destructive: boolean;
+    confirm: string | null;
+    fields: FieldDescriptors;
+}
 export interface ResourceRecord {
     id: number;
     title: string;
@@ -247,6 +272,7 @@ export interface ResourceRecord {
     can: {
         update: boolean;
         delete: boolean;
+        actions: RunnableActions;
     };
 }
 export interface RelationIndexes {
