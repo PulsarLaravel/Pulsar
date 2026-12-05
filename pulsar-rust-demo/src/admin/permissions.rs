@@ -29,6 +29,7 @@ impl Permissions for FleetPermissions {
                 "view users",
                 "update users",
                 "view activity",
+                "use find_available_cars",
             ]
             .map(String::from),
         );

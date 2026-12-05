@@ -122,10 +122,16 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    pub(crate) fn new<U>(resources: &[Arc<dyn ErasedResource<U>>]) -> Self {
+    pub(crate) fn new<U>(resources: &[Arc<dyn ErasedResource<U>>], tools: &[&'static str]) -> Self {
         let mut catalog = Self::default();
         for resource in resources {
             catalog.add(resource.key(), resource.label(), &resource.action_list());
+        }
+        for tool in tools {
+            let name = format!("use {tool}");
+            catalog.groups.insert(name.clone(), "Tools".to_owned());
+            catalog.labels.insert(name.clone(), (*tool).to_owned());
+            catalog.generated.push(name);
         }
 
         catalog

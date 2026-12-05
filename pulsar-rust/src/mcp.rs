@@ -78,6 +78,7 @@ pub(crate) async fn method_not_allowed() -> laravel::Result<Response> {
 
 pub(crate) async fn endpoint<U: Authenticatable>(
     resources: Inject<Registry<U>>,
+    custom: Inject<crate::tool::CustomTools<U>>,
     name: Inject<ServerName>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -98,8 +99,10 @@ pub(crate) async fn endpoint<U: Authenticatable>(
     let answer = match message.method.as_str() {
         "initialize" => Ok(initialize(&name.0, &message.params)),
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": crate::tools::list(&resources, &user).await? })),
-        "tools/call" => crate::tools::call(&resources, &user, &message.params).await?,
+        "tools/list" => {
+            Ok(json!({ "tools": crate::tools::list(&resources, &custom, &user).await? }))
+        }
+        "tools/call" => crate::tools::call(&resources, &custom, &user, &message.params).await?,
         _ => Err(RpcFailure::new(METHOD_NOT_FOUND, "Method not found")),
     };
     let answer = match answer {

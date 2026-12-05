@@ -19,7 +19,9 @@ use crate::spreadsheet::Cell;
 use crate::tools::{ToolKind, ToolOutcome, ToolSpec};
 
 mod tools;
+
 use laravel::inertia::{self, Props};
+pub(crate) use tools::call as tool_call;
 
 type RelatedValues = std::collections::HashMap<String, std::collections::HashMap<u64, Value>>;
 

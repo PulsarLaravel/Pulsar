@@ -7,6 +7,7 @@ mod locations;
 mod permissions;
 mod reservations;
 mod teams;
+mod tools;
 mod unavailabilities;
 mod users;
 
@@ -19,5 +20,6 @@ pub use locations::LocationsResource;
 pub use permissions::{FleetPermissions, assign_role};
 pub use reservations::ReservationsResource;
 pub use teams::teams;
+pub use tools::FindAvailableCars;
 pub use unavailabilities::UnavailabilitiesResource;
 pub use users::UsersResource;

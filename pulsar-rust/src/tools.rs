@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 use crate::field::Field;
 use crate::mcp::{INVALID_PARAMS, RpcFailure, arguments_of};
 use crate::resource::Registry;
+use crate::tool::CustomTools;
 
 pub enum ToolKind {
     Search,
@@ -238,6 +239,7 @@ fn singular_of<U>(resources: &Registry<U>) -> impl Fn(&str) -> String + Sync + '
 
 pub(crate) async fn list<U: Authenticatable>(
     resources: &Registry<U>,
+    custom: &CustomTools<U>,
     user: &U,
 ) -> laravel::Result<Vec<Value>> {
     let singular = singular_of(resources);
@@ -258,11 +260,18 @@ pub(crate) async fn list<U: Authenticatable>(
         }
     }
 
+    for tool in &custom.0 {
+        if tool.listed(user).await? {
+            listed.push(tool.describe());
+        }
+    }
+
     Ok(listed)
 }
 
 pub(crate) async fn call<U: Authenticatable>(
     resources: &Registry<U>,
+    custom: &CustomTools<U>,
     user: &U,
     params: &Value,
 ) -> laravel::Result<Result<Value, RpcFailure>> {
@@ -286,6 +295,21 @@ pub(crate) async fn call<U: Authenticatable>(
                 Err(failure) => failed(failure),
             }));
         }
+    }
+
+    for tool in &custom.0 {
+        if tool.name() != name {
+            continue;
+        }
+        crate::teams::enter_tool("mcp", tool.name());
+        if !tool.listed(user).await? {
+            return Ok(Ok(failed(ToolFailure::unauthorized())));
+        }
+
+        return Ok(Ok(match tool.call(user, arguments).await? {
+            Ok(blocks) => result(blocks, false),
+            Err(failure) => failed(failure),
+        }));
     }
 
     Ok(Err(RpcFailure::new(

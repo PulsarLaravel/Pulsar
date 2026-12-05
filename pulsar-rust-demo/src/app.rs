@@ -6,8 +6,8 @@ use spatie_medialibrary::MediaLibrary;
 use spatie_permission::{PermissionConfig, TeamRole};
 
 use crate::admin::{
-    CarsResource, CompaniesResource, DriversResource, FleetActivity, FleetPermissions, LocationsResource,
-    ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
+    CarsResource, CompaniesResource, DriversResource, FindAvailableCars, FleetActivity, FleetPermissions,
+    LocationsResource, ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::{Car, Company, Driver, User};
@@ -16,7 +16,9 @@ use crate::routes;
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn panel() -> panel::PanelServiceProvider<User> {
-    panel_with::<FleetPermissions>().spreadsheets(panel::spreadsheet::simple_excel())
+    panel_with::<FleetPermissions>()
+        .spreadsheets(panel::spreadsheet::simple_excel())
+        .mcp()
 }
 
 pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<User> {
@@ -31,6 +33,7 @@ pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<
         .resource::<UnavailabilitiesResource>()
         .resource::<UsersResource<C>>()
         .activity::<FleetActivity>()
+        .tool::<FindAvailableCars>()
         .permissions::<C>()
         .markdown()
         .teams(teams)

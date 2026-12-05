@@ -64,10 +64,14 @@ pub(crate) async fn markdown_renderer() -> laravel::Result<Option<MarkdownRender
 pub(crate) type RequestHook =
     Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
+pub(crate) type ToolGate<U> =
+    Arc<dyn Fn(U, &'static str) -> BoxFuture<'static, laravel::Result<bool>> + Send + Sync>;
+
 pub(crate) struct Hooks<U> {
     pub teams: Option<TeamsHook<U>>,
     pub action_gate: Option<ActionGate<U>>,
     pub action_ran: Option<ActionRan<U>>,
+    pub tool_gate: Option<ToolGate<U>>,
 }
 
 impl<U> Clone for Hooks<U> {
@@ -76,6 +80,7 @@ impl<U> Clone for Hooks<U> {
             teams: self.teams.clone(),
             action_gate: self.action_gate.clone(),
             action_ran: self.action_ran.clone(),
+            tool_gate: self.tool_gate.clone(),
         }
     }
 }
@@ -94,6 +99,26 @@ where
     Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
 {
     Arc::new(move |user, resource, action| Box::pin(gate(user, resource, action)))
+}
+
+pub(crate) fn tool_gate<U, F, Fut>(gate: F) -> ToolGate<U>
+where
+    F: Fn(U, &'static str) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
+{
+    Arc::new(move |user, name| Box::pin(gate(user, name)))
+}
+
+pub(crate) async fn tool_allowed<U: Authenticatable>(
+    user: &U,
+    name: &'static str,
+) -> laravel::Result<bool> {
+    let hooks = laravel::resolve::<Hooks<U>>().await?;
+    let Some(gate) = &hooks.tool_gate else {
+        return Ok(true);
+    };
+
+    gate(user.clone(), name).await
 }
 
 pub(crate) fn action_ran<U, F, Fut>(ran: F) -> ActionRan<U>

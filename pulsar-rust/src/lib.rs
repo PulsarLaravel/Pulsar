@@ -16,6 +16,7 @@ mod pages;
 pub mod permission;
 mod relations;
 mod resource;
+pub mod schema;
 mod share;
 pub mod skills;
 pub mod spreadsheet;
@@ -23,6 +24,7 @@ pub mod spreadsheet;
 pub mod tags;
 mod teams;
 mod tokens;
+mod tool;
 mod tools;
 
 use std::future::Future;
@@ -53,6 +55,7 @@ pub use share::Share;
 pub use spreadsheet::{Cell, Spreadsheets};
 pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id, tool_call};
 pub use tokens::issue_token;
+pub use tool::{ErasedTool, Tool, search_records, text, validate_tool_names};
 
 pub(crate) use teams::action_allowed;
 
@@ -88,6 +91,8 @@ pub struct PanelServiceProvider<U> {
     upload_disk: Option<String>,
     spreadsheets: Option<Spreadsheets>,
     mcp: Option<tokens::FindUser<U>>,
+    tools: Vec<Arc<dyn ErasedTool<U>>>,
+    tool_gate: Option<teams::ToolGate<U>>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -116,6 +121,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             upload_disk: None,
             spreadsheets: None,
             mcp: None,
+            tools: Vec::new(),
+            tool_gate: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -212,6 +219,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
+    pub fn tool<T: Tool<User = U>>(mut self) -> Self {
+        self.tools.push(Arc::new(tool::Entry::<T>::new()));
+        self
+    }
+
     pub fn spreadsheets(mut self, spreadsheets: Spreadsheets) -> Self {
         self.spreadsheets = Some(spreadsheets);
         self
@@ -272,7 +284,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self = self
             .resource::<permission::RolesResource<C>>()
             .resource::<permission::PermissionsResource<C>>();
-        let catalog = permission::Catalog::new(&self.resources);
+        let tool_names: Vec<&'static str> = self.tools.iter().map(|tool| tool.name()).collect();
+        let catalog = permission::Catalog::new(&self.resources, &tool_names);
         self.permission_error = permission::check(&C::config(), &catalog.generated).err();
         self.permission_names = catalog.generated.clone();
         self.action_gate = Some(teams::action_gate(
@@ -280,6 +293,9 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
                 permission::can::<C>(&user, &format!("run {action} on {resource}")).await
             },
         ));
+        self.tool_gate = Some(teams::tool_gate(|user: U, name: &'static str| async move {
+            permission::can::<C>(&user, &format!("use {name}")).await
+        }));
         self.before_request.push(permission::hook::<C>(catalog));
         self.registrations.push(Arc::new(|app: &mut Registrar| {
             app.singleton(|app| async move {
@@ -353,6 +369,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             teams: self.teams.clone(),
             action_gate: self.action_gate.clone(),
             action_ran: self.action_ran.clone(),
+            tool_gate: self.tool_gate.clone(),
         };
         let context = PanelContext::new(hooks.clone(), self.before_request.clone());
         let token_context = tokens::TokenContext {
@@ -375,6 +392,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(hooks);
         app.instance(teams::Markdown(self.markdown.clone()));
         app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
+        app.instance(tool::CustomTools(self.tools.clone()));
         app.instance(media::UploadDisk(
             self.upload_disk
                 .clone()
@@ -482,6 +500,15 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                 .check_relations(&keys)
                 .map_err(laravel::Error::msg)?;
         }
+        let resource_tools: Vec<String> = self
+            .resources
+            .iter()
+            .flat_map(|resource| resource.tools())
+            .map(|spec| spec.name)
+            .collect();
+        let resource_tools: Vec<&str> = resource_tools.iter().map(String::as_str).collect();
+        let custom: Vec<&str> = self.tools.iter().map(|tool| tool.name()).collect();
+        tool::validate_tool_names(&resource_tools, &custom).map_err(laravel::Error::msg)?;
         Dashboard::validate_all(&self.dashboards).map_err(laravel::Error::msg)?;
 
         Ok(())
