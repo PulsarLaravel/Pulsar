@@ -64,10 +64,14 @@ Error responses:
 {
   attribute,
   label,
-  component: "text" | "number" | "select" | "datetime" | "date",
+  component: "text" | "number" | "select" | "datetime" | "date" | "decimal" | "color" | "badge"
+           | "belongs_to" | "has_many" | "morph_to" | "morph_many",
   required: bool,
-  min?, max?, suffix?, grouped?,
+  min?, max?, suffix?, grouped?, places?,
   options?: [{value, label}],
+  resource?, locked?,
+  types?: [{value, resource, label}],
+  map?: {value: "success" | "info" | "warning" | "danger" | "neutral"},
   visibility: {index, detail, form}
 }
 ```
@@ -77,6 +81,19 @@ Error responses:
   (`8,250 mi`).
 - `date` values are calendar days written `YYYY-MM-DD`, with no time or zone. They are editable.
 - `datetime` fields are read-only (`visibility.form == false`). Their values are contract timestamps.
+- `decimal` values are strings (`"4.92"`), so precision survives JSON. `places` is the most digits allowed after
+  the point. `min` and `max` are strings.
+- `color` values are lowercase `#rrggbb`.
+- `badge` values are strings, shown with the variant `map` gives them. Unmapped values are `neutral`. Badges are
+  display-only.
+- `belongs_to` names the related resource in `resource`. On index and detail its value is
+  `{id, title, href}`. `title` and `href` are `null` when the related record is outside the user's scope, and
+  `href` alone is `null` when the user may not view it. On forms the value is the id, `options` lists what the
+  user may pick, and `locked: true` means the form came from the parent's "Create" button and the UI shows the
+  value read-only.
+- `morph_to` lists its allowed targets in `types`. Its value is `{type, id, title, href}` with the same `null`
+  rules. It is never on a form.
+- `has_many` and `morph_many` show on detail only. Their rows come as a relation index (below).
 
 **Page props:**
 - `Panel/ResourceIndex`:
@@ -87,7 +104,12 @@ Error responses:
   - `search`
   - Order is `id` descending. `per_page` is 25.
 - `Panel/ResourceDetail`: `resource`, `fields` (those visible on detail), and
-  `record: {id, values, can: {update, delete}}`.
+  `record: {id, title, values, can: {update, delete}}`. `title` is the resource's title for the record
+  (default `"{singular} #{id}"`).
+  - `relations`, a deferred prop: one relation index per `has_many` or `morph_many` field, keyed by its
+    attribute: `{resource, fields, rows, pagination, search, create_href}`. `per_page` is 10. The fields leave out
+    the one pointing back at the parent. Search and paging are partial reloads with `<attribute>_search` and
+    `<attribute>_page`. `create_href` is `null` when the user may not create the related resource.
 - `Panel/ResourceForm`: `resource`, `mode`, `fields` (those visible on the form), `values`, and
   `action: {method, url}`.
 - `Panel/Login`: shared props only.

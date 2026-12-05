@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { fields as components } from '@/fields';
+import { fieldComponents } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceIndexProps } from '@/protocol';
 
@@ -52,7 +52,7 @@ export default function ResourceIndex({ panel, resource, fields, rows, paginatio
                     {rows.map((row) => (
                         <TableRow key={row.id}>
                             {fields.map((field) => {
-                                const Index = components[field.component].Index;
+                                const Index = fieldComponents(field.component).Index;
 
                                 return (
                                     <TableCell key={field.attribute}>

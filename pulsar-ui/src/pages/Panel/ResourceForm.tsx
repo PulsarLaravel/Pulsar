@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
-import { fields as components, typedValues } from '@/fields';
+import { fieldComponents, typedValues } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceFormProps } from '@/protocol';
 
@@ -25,7 +25,10 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                 {({ processing }) => (
                     <>
                         {fields.map((field) => {
-                            const Input = components[field.component].Form;
+                            const Input = fieldComponents(field.component).Form;
+                            if (!Input) {
+                                return null;
+                            }
 
                             return (
                                 <Input

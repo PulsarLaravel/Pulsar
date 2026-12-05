@@ -1,12 +1,13 @@
-import type { FieldDescriptor, FieldValues } from '@/protocol';
+import type { FieldDescriptor } from '@/protocol';
 
 import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
 import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
+import type { FieldComponents } from './types';
 
-export const fields = {
+export const fields: Partial<Record<FieldDescriptor['component'], FieldComponents>> & { text: FieldComponents } = {
     text: TextField,
     number: NumberField,
     select: SelectField,
@@ -14,7 +15,14 @@ export const fields = {
     date: DateField,
 };
 
-export function typedValues(descriptors: FieldDescriptor[], submitted: Record<string, unknown>): FieldValues {
+export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {
+    return fields[component] ?? fields.text;
+}
+
+export function typedValues(
+    descriptors: FieldDescriptor[],
+    submitted: Record<string, unknown>,
+): Record<string, string | number | null> {
     return Object.fromEntries(
         descriptors
             .filter((field) => field.visibility.form)

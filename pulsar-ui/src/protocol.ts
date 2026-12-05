@@ -7,12 +7,22 @@ export type ResourceIndexProps = SharedProps & {
     pagination: Pagination;
     search: string;
 };
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "timestamp".
+ */
+export type Timestamp = string;
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "value".
+ */
+export type FieldValue = string | number | boolean | null | RelatedValue | MorphValue;
 export type FieldDescriptors = FieldDescriptor[];
-export type FieldValue = string | number | boolean | null;
 export type ResourceDetailProps = SharedProps & {
     resource: ResourceMeta;
     fields: FieldDescriptors;
     record: ResourceRecord;
+    relations?: RelationIndexes;
 };
 export type ResourceFormProps = SharedProps & {
     resource: ResourceMeta;
@@ -56,6 +66,10 @@ export interface NavigationItem {
 export interface ValidationErrors {
     [k: string]: string;
 }
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "resource".
+ */
 export interface ResourceMeta {
     key: string;
     label: string;
@@ -65,23 +79,91 @@ export interface ResourceMeta {
 export interface FieldDescriptor {
     attribute: string;
     label: string;
-    component: 'text' | 'number' | 'select' | 'datetime' | 'date';
+    component:
+        | 'text'
+        | 'number'
+        | 'select'
+        | 'datetime'
+        | 'date'
+        | 'belongs_to'
+        | 'has_many'
+        | 'morph_to'
+        | 'morph_many'
+        | 'badge'
+        | 'color'
+        | 'decimal';
     required: boolean;
-    min?: number;
-    max?: number;
+    min?: number | string;
+    max?: number | string;
     suffix?: string;
     grouped?: boolean;
     options?: FieldOption[];
+    resource?: string;
+    locked?: boolean;
+    types?: MorphTypeOption[];
+    map?: {
+        [k: string]: 'success' | 'info' | 'warning' | 'danger' | 'neutral';
+    };
+    places?: number;
     visibility: {
         index: boolean;
         detail: boolean;
         form: boolean;
     };
 }
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "option".
+ */
 export interface FieldOption {
     value: string | number;
     label: string;
 }
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "morphType".
+ */
+export interface MorphTypeOption {
+    value: string;
+    resource: string;
+    label: string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "values".
+ */
+export interface FieldValues {
+    [k: string]: FieldValue;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "relatedValue".
+ *
+ * This interface was referenced by `Protocol`'s JSON-Schema
+ * via the `definition` "relatedValue".
+ */
+export interface RelatedValue {
+    id: number;
+    title: string | null;
+    href: null | string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "morphValue".
+ *
+ * This interface was referenced by `Protocol`'s JSON-Schema
+ * via the `definition` "morphValue".
+ */
+export interface MorphValue {
+    type: string;
+    id: number;
+    title: string | null;
+    href: null | string;
+}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "row".
+ */
 export interface ResourceRow {
     id: number;
     values: FieldValues;
@@ -91,22 +173,39 @@ export interface ResourceRow {
         delete: boolean;
     };
 }
-export interface FieldValues {
-    [k: string]: FieldValue;
-}
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "pagination".
+ */
 export interface Pagination {
     page: number;
     per_page: number;
     total: number;
     last_page: number;
 }
+/**
+ * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * via the `definition` "relationIndex".
+ */
+export interface RelationIndex {
+    resource: ResourceMeta;
+    fields: FieldDescriptors;
+    rows: ResourceRow[];
+    pagination: Pagination;
+    search: string;
+    create_href: null | string;
+}
 export interface ResourceRecord {
     id: number;
+    title?: string;
     values: FieldValues;
     can: {
         update: boolean;
         delete: boolean;
     };
+}
+export interface RelationIndexes {
+    [k: string]: RelationIndex;
 }
 export interface FormAction {
     method: 'post' | 'put';

@@ -21,6 +21,9 @@ export async function generate() {
         type: 'object',
         additionalProperties: false,
         properties: Object.fromEntries(pages.map((page) => [page, { $ref: `${base}${page}.schema.json` }])),
+        $defs: Object.fromEntries(
+            ['relatedValue', 'morphValue'].map((name) => [name, { $ref: `${base}field.schema.json#/$defs/${name}` }]),
+        ),
     };
 
     return compile(root, 'Protocol', {
@@ -28,6 +31,7 @@ export async function generate() {
         cwd: protocol,
         additionalProperties: false,
         strictIndexSignatures: false,
+        unreachableDefinitions: true,
         $refOptions: { resolve: { http: false, https: false, local: localSchemas } },
         style: { singleQuote: true, tabWidth: 4, printWidth: 120 },
     });

@@ -67,6 +67,96 @@ describe('protocol', () => {
         expect(ajv.errorsText()).toContain('/fields/0/component must be equal to one of the allowed values');
     });
 
+    test('the detail example carries the record title', () => {
+        expect(example('Panel-ResourceDetail').record.title).toBe('2026 Mercedes-Benz S-Class · FLT-0001');
+    });
+
+    test('a detail page may carry relation indexes', () => {
+        const detail = example('Panel-ResourceDetail');
+        const index = example('Panel-ResourceIndex');
+        detail.relations = {
+            unavailabilities: {
+                resource: index.resource,
+                fields: index.fields,
+                rows: index.rows,
+                pagination: { page: 1, per_page: 10, total: 1, last_page: 1 },
+                search: '',
+                create_href: null,
+            },
+        };
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail), ajv.errorsText()).toBe(true);
+
+        delete detail.relations.unavailabilities.create_href;
+        expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
+        expect(ajv.errorsText()).toContain("must have required property 'create_href'");
+    });
+
+    test('a related value outside scope has no title or link', () => {
+        const detail = example('Panel-ResourceDetail');
+        detail.record.values.location_id = { id: 1, title: null, href: null };
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail), ajv.errorsText()).toBe(true);
+    });
+
+    test('a morph value names its type', () => {
+        const detail = example('Panel-ResourceDetail');
+        detail.record.values.unavailable = { type: 'car', id: 4, title: 'Car #4', href: '/admin/resources/cars/4' };
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail), ajv.errorsText()).toBe(true);
+    });
+
+    test('a decimal field sends its value as a string', () => {
+        const index = example('Panel-ResourceIndex');
+        index.fields.push({
+            attribute: 'rating',
+            label: 'Rating',
+            component: 'decimal',
+            required: false,
+            places: 2,
+            min: '0',
+            max: '5',
+            visibility: { index: true, detail: true, form: true },
+        });
+        index.rows[0].values.rating = '4.92';
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-index'), index), ajv.errorsText()).toBe(true);
+    });
+
+    test('relation and display fields describe their targets', () => {
+        const detail = example('Panel-ResourceDetail');
+        const visibility = { index: false, detail: true, form: false };
+        detail.fields.push(
+            { attribute: 'location_id', label: 'Location', component: 'belongs_to', required: true, resource: 'locations', locked: true, visibility },
+            { attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', required: false, resource: 'unavailabilities', visibility },
+            {
+                attribute: 'unavailable',
+                label: 'Applies to',
+                component: 'morph_to',
+                required: false,
+                types: [{ value: 'car', resource: 'cars', label: 'Car' }],
+                visibility,
+            },
+            { attribute: 'status', label: 'Status', component: 'badge', required: false, map: { out: 'info' }, visibility },
+            { attribute: 'color', label: 'Color', component: 'color', required: false, visibility },
+        );
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail), ajv.errorsText()).toBe(true);
+    });
+
+    test('a badge variant outside the five is rejected', () => {
+        const detail = example('Panel-ResourceDetail');
+        detail.fields[0] = { ...detail.fields[0], component: 'badge', map: { out: 'purple' } };
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
+    });
+
     test('generated types are current', async () => {
         expect(await generate()).toEqual(readFileSync(resolve(__dirname, 'protocol.ts'), 'utf8'));
     });

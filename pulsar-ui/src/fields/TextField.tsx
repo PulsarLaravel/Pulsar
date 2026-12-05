@@ -20,7 +20,9 @@ function Form({ field, value, error, name }: FormProps) {
                 defaultValue={blank(value)
                     ? ''
                     : String(value)}
-                maxLength={field.max}
+                maxLength={typeof field.max === 'number'
+                    ? field.max
+                    : undefined}
                 required={field.required}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error

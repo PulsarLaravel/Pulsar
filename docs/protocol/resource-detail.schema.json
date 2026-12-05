@@ -33,6 +33,9 @@
                         "id": {
                             "type": "integer"
                         },
+                        "title": {
+                            "type": "string"
+                        },
                         "values": {
                             "$ref": "field.schema.json#/$defs/values"
                         },
@@ -52,6 +55,13 @@
                                 }
                             }
                         }
+                    }
+                },
+                "relations": {
+                    "title": "RelationIndexes",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "field.schema.json#/$defs/relationIndex"
                     }
                 }
             }

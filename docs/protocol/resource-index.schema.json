@@ -25,72 +25,11 @@
                 "rows": {
                     "type": "array",
                     "items": {
-                        "title": "ResourceRow",
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                            "id",
-                            "values",
-                            "can"
-                        ],
-                        "properties": {
-                            "id": {
-                                "type": "integer"
-                            },
-                            "values": {
-                                "$ref": "field.schema.json#/$defs/values"
-                            },
-                            "can": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "required": [
-                                    "view",
-                                    "update",
-                                    "delete"
-                                ],
-                                "properties": {
-                                    "view": {
-                                        "type": "boolean"
-                                    },
-                                    "update": {
-                                        "type": "boolean"
-                                    },
-                                    "delete": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            }
-                        }
+                        "$ref": "field.schema.json#/$defs/row"
                     }
                 },
                 "pagination": {
-                    "title": "Pagination",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                        "page",
-                        "per_page",
-                        "total",
-                        "last_page"
-                    ],
-                    "properties": {
-                        "page": {
-                            "type": "integer",
-                            "minimum": 1
-                        },
-                        "per_page": {
-                            "type": "integer",
-                            "minimum": 1
-                        },
-                        "total": {
-                            "type": "integer",
-                            "minimum": 0
-                        },
-                        "last_page": {
-                            "type": "integer",
-                            "minimum": 1
-                        }
-                    }
+                    "$ref": "field.schema.json#/$defs/pagination"
                 },
                 "search": {
                     "type": "string"
