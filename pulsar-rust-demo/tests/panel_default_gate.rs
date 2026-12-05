@@ -9,7 +9,9 @@ fn without_gate(environment: &'static str) -> Application {
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
         .resource::<app::admin::CarsResource>();
 
-    app::testing::configure_with(panel).with_envs([("APP_ENV", environment)]).create()
+    app::testing::configure_with(panel)
+        .with_envs([("APP_ENV", environment)])
+        .create()
 }
 
 fn testing_app() -> Application {

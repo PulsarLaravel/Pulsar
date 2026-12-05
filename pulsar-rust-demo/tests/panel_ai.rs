@@ -193,8 +193,8 @@ fn context_at(request: &Request) -> String {
         .into_iter()
         .flatten()
         .filter_map(|block| block["text"].as_str())
-        .filter(|text| text.starts_with("<context>"))
-        .last()
+        .rev()
+        .find(|text| text.starts_with("<context>"))
         .unwrap_or_default()
         .to_owned()
 }

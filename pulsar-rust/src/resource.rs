@@ -102,6 +102,8 @@ pub trait Resource: Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<Access>> + Send;
 }
 
+pub type Sheet = (Vec<String>, Vec<Vec<Cell>>);
+
 pub trait ErasedResource<U>: Send + Sync {
     fn key(&self) -> &'static str;
 
@@ -195,7 +197,7 @@ pub trait ErasedResource<U>: Send + Sync {
         search: &'a str,
         params: &'a HashMap<String, String>,
         format: &'a str,
-    ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>>;
+    ) -> BoxFuture<'a, laravel::Result<Sheet>>;
 
     fn singular_label(&self) -> &'static str;
 
@@ -347,7 +349,7 @@ where
         search: &'a str,
         params: &'a HashMap<String, String>,
         format: &'a str,
-    ) -> BoxFuture<'a, laravel::Result<(Vec<String>, Vec<Vec<Cell>>)>> {
+    ) -> BoxFuture<'a, laravel::Result<Sheet>> {
         Box::pin(export_rows::<R>(user, search, params, format))
     }
 

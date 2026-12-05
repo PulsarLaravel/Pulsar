@@ -320,10 +320,9 @@ pub(crate) fn import_value(component: &str, cell: Cell) -> Value {
             _ => Value::String(text),
         };
     }
-    if component == "number" || component == "belongs_to" {
-        if let Some(number) = whole_number(&cell) {
-            return Value::from(number);
-        }
+    let numeric = component == "number" || component == "belongs_to";
+    if let Some(number) = whole_number(&cell).filter(|_| numeric) {
+        return Value::from(number);
     }
     match cell {
         Cell::DateTime(moment) if component == "date" => {

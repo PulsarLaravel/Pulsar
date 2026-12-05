@@ -388,7 +388,7 @@ async fn append_user(
     display: Vec<Value>,
 ) -> laravel::Result<()> {
     let rows = messages(conversation).await?;
-    let last = rows.iter().filter(|row| row.role != "display").last();
+    let last = rows.iter().rev().find(|row| row.role != "display");
     let Some(last) = last.filter(|row| row.role == "user") else {
         append(
             conversation,

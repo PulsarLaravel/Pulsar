@@ -513,7 +513,6 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(tokens::TokenGuard::<U> { find });
         app.instance(mcp::ServerName(name));
         let endpoint_gate = gate_for_mcp;
-        let endpoint_path = endpoint_path;
         app.routing().routes(move |route| {
             route.prefix(&endpoint_path).group(|route| {
                 route.get("/mcp", mcp::method_not_allowed);

@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use laravel::http::client;
-use laravel::testing::prelude::*;
 use panel::ai::anthropic::{Config, from_values, provider};
 use panel::ai::{Provider, Request};
 use serde_json::{Value, json};
@@ -152,7 +151,7 @@ async fn the_provider_reports_api_errors() -> laravel::Result<()> {
 }
 
 async fn reports_errors() -> laravel::Result<()> {
-    client::fake().with(
+    let http = client::fake().with(
         "anthropic.test/*",
         client::response()
             .status(400)
@@ -160,7 +159,11 @@ async fn reports_errors() -> laravel::Result<()> {
     );
     let sink = |_delta: String| -> panel::BoxFuture<'static, ()> { Box::pin(async {}) };
 
-    assert!(provider(settings()).respond(request(), &sink).await.is_err());
+    let failed = provider(settings()).respond(request(), &sink).await;
+
+    assert_eq!(http.sent().len(), 1, "the fake should serve the request");
+    let message = failed.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(message.contains("bad"), "{message}");
     Ok(())
 }
 

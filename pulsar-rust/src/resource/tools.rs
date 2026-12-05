@@ -267,7 +267,7 @@ async fn search<R: Resource>(
     }
 
     if let Err(error) = R::view_any(user).await?.authorize() {
-        return failure_of(error.into(), &one::<R>(), 0).map(Err);
+        return failure_of(error, &one::<R>(), 0).map(Err);
     }
     let fields = R::fields();
     let query = R::scope(user, R::query()).await?;
@@ -313,7 +313,7 @@ where
         Err(error) => return failure_of(error, &one::<R>(), id).map(Err),
     };
     if let Err(error) = R::view(user, &record).await?.authorize() {
-        return failure_of(error.into(), &one::<R>(), id).map(Err);
+        return failure_of(error, &one::<R>(), id).map(Err);
     }
     let values = detail_values::<R>(user, &R::fields(), &record).await?;
 

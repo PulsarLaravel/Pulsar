@@ -377,7 +377,10 @@ async fn exports_write_translations_as_json(app: Application) -> laravel::Result
         .read("csv", &response.text().into_bytes())
         .expect("the export reads back");
 
-    let column = headers.iter().position(|header| header == "pickup_instructions").expect("the column");
+    let column = headers
+        .iter()
+        .position(|header| header == "pickup_instructions")
+        .expect("the column");
     let first = rows
         .iter()
         .find(|row| matches!(&row[0], Cell::Integer(1)) || matches!(&row[0], Cell::Text(id) if id == "1"))
@@ -385,7 +388,10 @@ async fn exports_write_translations_as_json(app: Application) -> laravel::Result
     let Cell::Text(cell) = &first[column] else {
         panic!("cell = {:?}", first[column]);
     };
-    assert_eq!(serde_json::from_str::<Value>(cell)?, json!({ "en": ENGLISH, "fr": FRENCH }));
+    assert_eq!(
+        serde_json::from_str::<Value>(cell)?,
+        json!({ "en": ENGLISH, "fr": FRENCH })
+    );
     Ok(())
 }
 
@@ -398,7 +404,9 @@ async fn imports_read_translations_from_json(app: Application) -> laravel::Resul
         vec![Cell::Integer(1), Cell::Text(String::new())],
         vec![Cell::Integer(2), Cell::Text(r#"{"fr": "Porte 2"}"#.to_owned())],
     ];
-    let content = panel::spreadsheet::simple_excel().write("csv", &headers, &rows).expect("a csv file");
+    let content = panel::spreadsheet::simple_excel()
+        .write("csv", &headers, &rows)
+        .expect("a csv file");
 
     let response = app
         .post("/admin/resources/locations/import")
