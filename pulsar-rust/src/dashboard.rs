@@ -463,7 +463,10 @@ fn midnight(day: Date) -> laravel::Result<Timestamp> {
 }
 
 fn period_of(days: u32) -> laravel::Result<Period> {
-    let today = laravel::now().timestamp().to_zoned_datetime(TimeZone::UTC).date();
+    let today = laravel::now()
+        .timestamp()
+        .to_zoned_datetime(TimeZone::UTC)
+        .date();
     let first = today.checked_sub((i64::from(days) - 1).days())?;
 
     Ok(Period {

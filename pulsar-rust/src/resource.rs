@@ -11,7 +11,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::action::{Action, ActionInput, Failure, MAX_ACTION_RECORDS, summary};
-use crate::field::{Field, View, searchable_condition};
+use crate::field::{Field, SelectOption, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
@@ -68,6 +68,13 @@ pub trait Resource: Send + Sync + 'static {
         async move { Ok(query) }
     }
 
+    fn defaults(
+        _user: &Self::User,
+        values: Values,
+    ) -> impl Future<Output = laravel::Result<Values>> + Send {
+        async move { Ok(values) }
+    }
+
     fn view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
     fn create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -92,6 +99,8 @@ pub trait ErasedResource<U>: Send + Sync {
     fn key(&self) -> &'static str;
 
     fn label(&self) -> &'static str;
+
+    fn action_list(&self) -> Vec<(&'static str, &'static str)>;
 
     fn validate(&self) -> Result<(), String>;
 
@@ -171,6 +180,13 @@ where
 
     fn label(&self) -> &'static str {
         R::LABEL
+    }
+
+    fn action_list(&self) -> Vec<(&'static str, &'static str)> {
+        R::actions()
+            .iter()
+            .map(|action| (action.key, action.label))
+            .collect()
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -568,11 +584,13 @@ async fn index_row<R: Resource>(
     let view = R::view(user, record).await?.allowed();
     let update = R::update(user, record).await?.allowed();
     let delete = R::delete(user, record).await?.allowed();
-    let actions = runnable_actions::<R>(user, record, view);
+    let actions = runnable_actions::<R>(user, record, view).await?;
+    let mut values = values_of(fields, record, View::Index, related);
+    load_checklists(user, fields, record, View::Index, &mut values).await?;
 
     Ok(json!({
         "id": R::record_id(record),
-        "values": values_of(fields, record, View::Index, related),
+        "values": values,
         "can": { "view": view, "update": update, "delete": delete, "actions": actions },
     }))
 }
@@ -622,6 +640,10 @@ where
         .filter(|field| !hidden.contains(&field.attribute))
         .collect();
 
+    let mut values = values_of(&shown, &record, View::Detail, &related);
+    load_checklists(user, &shown, &record, View::Detail, &mut values).await?;
+    let runnable = runnable_actions::<R>(user, &record, true).await?;
+
     let mut props = Props::new();
     props.insert("resource", describe_resource::<R>(user).await?);
     props.insert("fields", describe_fields(user, &shown, View::Detail).await?);
@@ -631,8 +653,8 @@ where
         json!({
             "id": R::record_id(&record),
             "title": R::title(&record),
-            "values": values_of(&shown, &record, View::Detail, &related),
-            "can": { "update": update, "delete": delete, "actions": runnable_actions::<R>(user, &record, true) },
+            "values": values,
+            "can": { "update": update, "delete": delete, "actions": runnable },
         }),
     );
     props.extend(relations);
@@ -711,20 +733,26 @@ async fn describe_actions<R: Resource>(user: &R::User) -> laravel::Result<Vec<Va
     Ok(descriptors)
 }
 
-fn runnable_actions<R: Resource>(
+async fn runnable_actions<R: Resource>(
     user: &R::User,
     record: &R::Model,
     viewable: bool,
-) -> Vec<&'static str> {
+) -> laravel::Result<Vec<&'static str>> {
     if !viewable {
-        return Vec::new();
+        return Ok(Vec::new());
     }
 
-    R::actions()
-        .iter()
-        .filter(|action| action.allows(user, record))
-        .map(|action| action.key)
-        .collect()
+    let mut runnable = Vec::new();
+    for action in R::actions() {
+        if !crate::action_allowed(user, R::KEY, action.key).await? {
+            continue;
+        }
+        if action.allows(user, record) {
+            runnable.push(action.key);
+        }
+    }
+
+    Ok(runnable)
 }
 
 async fn run_action<R: Resource>(
@@ -739,6 +767,7 @@ where
         return Ok(None);
     };
     R::view_any(user).await?.authorize()?;
+    Access::from(crate::action_allowed(user, R::KEY, action.key).await?).authorize()?;
     let ids = action_ids(&action, body.get("ids"))?;
     let input = validate_action_input(user, &action, &body).await?;
 
@@ -914,7 +943,7 @@ async fn describe_resource<R: Resource>(user: &R::User) -> laravel::Result<Value
     }))
 }
 
-async fn describe_fields<U>(
+async fn describe_fields<U: Clone>(
     user: &U,
     fields: &[Field<impl Model, U>],
     view: View,
@@ -922,6 +951,11 @@ async fn describe_fields<U>(
     let mut descriptors = Vec::new();
     for field in fields.iter().filter(|field| field.shows_on(view)) {
         let mut descriptor = field.descriptor(user).await?;
+        if let Some(checklist) = field.checklist_parts() {
+            let options = (checklist.options)(user.clone()).await?;
+            descriptor["options"] =
+                Value::Array(options.iter().map(SelectOption::describe).collect());
+        }
         if let (Some(relation), View::Form) = (field.relation(), view) {
             let options: Vec<Value> = (relation.options)(user)
                 .await?
@@ -944,7 +978,10 @@ fn values_of<M: Model, U>(
 ) -> Map<String, Value> {
     fields
         .iter()
-        .filter(|field| field.shows_on(view) && (field.is_column() || field.morph().is_some()))
+        .filter(|field| {
+            field.shows_on(view)
+                && (field.is_column() || field.is_computed() || field.morph().is_some())
+        })
         .map(|field| {
             if let Some(morph) = field.morph() {
                 let key = format!("{}:{}", field.attribute, (morph.type_of)(record));
@@ -1048,17 +1085,106 @@ pub async fn update<R: Resource>(
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
-    let assignments = validate_form::<R>(user, &values, Some(id), true).await?;
+    let ValidForm {
+        assignments,
+        written,
+        lists,
+    } = validate_form::<R>(user, &values, Some(id), true).await?;
 
     let record = find_scoped::<R>(user, id).await?;
     R::update(user, &record).await?.authorize()?;
 
-    R::query()
-        .filter(<R::Model as Model>::META.key.eq(id))
-        .update_values(assignments)
-        .await?;
+    laravel::db::transaction(async |_tx| {
+        if written {
+            R::query()
+                .filter(<R::Model as Model>::META.key.eq(id))
+                .update_values(assignments)
+                .await?;
+        }
+        if lists.is_empty() {
+            return Ok(());
+        }
+        let saved = R::query()
+            .filter(<R::Model as Model>::META.key.eq(id))
+            .first_or_fail()
+            .await?;
+
+        save_checklists::<R>(user, saved, lists).await
+    })
+    .await
+}
+
+type Lists = Vec<(&'static str, Vec<Value>)>;
+
+async fn save_checklists<R: Resource>(
+    user: &R::User,
+    record: R::Model,
+    lists: Lists,
+) -> laravel::Result<()> {
+    let fields = R::fields();
+    for (attribute, values) in lists {
+        let Some(checklist) = fields
+            .iter()
+            .find(|field| field.attribute == attribute)
+            .and_then(Field::checklist_parts)
+        else {
+            continue;
+        };
+        (checklist.save)(user.clone(), record.clone(), values).await?;
+    }
 
     Ok(())
+}
+
+async fn load_checklists<M: Model, U: Clone>(
+    user: &U,
+    fields: &[Field<M, U>],
+    record: &M,
+    view: View,
+    values: &mut Map<String, Value>,
+) -> laravel::Result<()> {
+    for field in fields.iter().filter(|field| field.shows_on(view)) {
+        let Some(checklist) = field.checklist_parts() else {
+            continue;
+        };
+        let loaded = (checklist.load)(user.clone(), record.clone()).await?;
+        values.insert(field.attribute.to_owned(), Value::Array(loaded));
+    }
+
+    Ok(())
+}
+
+fn printed(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+async fn checked_list<M: Model, U: Clone>(
+    user: &U,
+    field: &Field<M, U>,
+    value: &Value,
+) -> laravel::Result<Result<Vec<Value>, String>> {
+    let Some(posted) = value.as_array() else {
+        return Ok(Err(field.type_message()));
+    };
+    let Some(checklist) = field.checklist_parts() else {
+        return Ok(Err(field.type_message()));
+    };
+    let options = (checklist.options)(user.clone()).await?;
+    let mut chosen = Vec::with_capacity(posted.len());
+    for item in posted {
+        let Some(option) = options
+            .iter()
+            .find(|option| printed(&option.value) == printed(item))
+        else {
+            return Ok(Err(field.selected_message()));
+        };
+        chosen.push(option.value.clone());
+    }
+
+    Ok(Ok(chosen))
 }
 
 async fn store_record<R: Resource>(
@@ -1071,16 +1197,30 @@ where
     R::create(user).await?.authorize()?;
 
     let now = laravel::now().timestamp();
-    let assignments = validate_form::<R>(user, &values, None, false)
+    let ValidForm {
+        assignments, lists, ..
+    } = validate_form::<R>(user, &values, None, false).await?;
+    let assignments = R::defaults(user, assignments)
         .await?
         .set("created_at", now)
         .set("updated_at", now);
 
-    let id = laravel::db::table(<R::Model as Model>::META.table)
-        .insert_get_id(assignments, <R::Model as Model>::META.key.name())
-        .await?;
+    laravel::db::transaction(async |_tx| {
+        let id = laravel::db::table(<R::Model as Model>::META.table)
+            .insert_get_id(assignments, <R::Model as Model>::META.key.name())
+            .await? as u64;
+        if lists.is_empty() {
+            return Ok(id);
+        }
+        let saved = R::query()
+            .filter(<R::Model as Model>::META.key.eq(id))
+            .first_or_fail()
+            .await?;
+        save_checklists::<R>(user, saved, lists).await?;
 
-    Ok(id as u64)
+        Ok(id)
+    })
+    .await
 }
 
 async fn destroy<R: Resource>(user: &R::User, id: u64) -> laravel::Result<()>
@@ -1113,7 +1253,14 @@ where
             let values: Map<String, Value> = fields
                 .iter()
                 .filter(|field| field.shows_on(View::Form))
-                .map(|field| (field.attribute.to_owned(), Value::Null))
+                .map(|field| {
+                    let empty = match field.checklist_parts() {
+                        Some(_) => Value::Array(Vec::new()),
+                        None => Value::Null,
+                    };
+
+                    (field.attribute.to_owned(), empty)
+                })
                 .collect();
 
             (
@@ -1125,10 +1272,12 @@ where
         Some(id) => {
             let record = find_scoped::<R>(user, id).await?;
             R::update(user, &record).await?.authorize()?;
+            let mut values = values_of(&fields, &record, View::Form, &RelatedValues::new());
+            load_checklists(user, &fields, &record, View::Form, &mut values).await?;
 
             (
                 "edit",
-                values_of(&fields, &record, View::Form, &RelatedValues::new()),
+                values,
                 json!({ "method": "put", "url": form_url::<R>(Some(id)) }),
             )
         }
@@ -1189,13 +1338,15 @@ async fn validate_form<R: Resource>(
     values: &Map<String, Value>,
     record: Option<u64>,
     partial: bool,
-) -> laravel::Result<Values>
+) -> laravel::Result<ValidForm>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
     let fields = R::fields();
     let mut errors = InvalidInput::new();
     let mut assignments = Values::new();
+    let mut lists = Lists::new();
+    let mut written = false;
 
     for attribute in values.keys() {
         if !fields
@@ -1211,6 +1362,25 @@ where
 
     for field in fields.iter().filter(|field| field.is_editable()) {
         let attribute = field.attribute.to_owned();
+        if field.checklist_parts().is_some() {
+            let Some(posted) = values.get(&attribute) else {
+                continue;
+            };
+            let posted = match posted {
+                Value::Null => Value::Array(Vec::new()),
+                other => other.clone(),
+            };
+            match checked_list(user, field, &posted).await? {
+                Err(message) => {
+                    errors.add(attribute, message);
+                }
+                Ok(chosen) if chosen.is_empty() && field.is_required() => {
+                    errors.add(attribute, field.required_message());
+                }
+                Ok(chosen) => lists.push((field.attribute, chosen)),
+            }
+            continue;
+        }
         let value = match values.get(&attribute) {
             Some(value) if !value.is_null() && value.as_str() != Some("") => value,
             _ => {
@@ -1244,7 +1414,10 @@ where
         }
 
         match field.write(assignments.clone(), value.clone()) {
-            Ok(next) => assignments = next,
+            Ok(next) => {
+                assignments = next;
+                written = true;
+            }
             Err(_) => {
                 errors.add(attribute, field.type_message());
             }
@@ -1255,7 +1428,17 @@ where
         return Err(errors.into());
     }
 
-    Ok(assignments)
+    Ok(ValidForm {
+        assignments,
+        written,
+        lists,
+    })
+}
+
+struct ValidForm {
+    assignments: Values,
+    written: bool,
+    lists: Lists,
 }
 
 async fn value_taken<R: Resource>(

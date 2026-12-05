@@ -10,6 +10,7 @@ mod relations;
 mod resource;
 mod share;
 pub mod skills;
+mod teams;
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -32,6 +33,9 @@ pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
 pub use resource::{Erased, ErasedResource, Registry, Resource, read, update};
 pub use share::Share;
+pub use teams::{PanelContext, Team, set_team, team_id};
+
+pub(crate) use teams::action_allowed;
 
 use share::{Describe, Shared};
 
@@ -56,6 +60,8 @@ pub struct PanelServiceProvider<U> {
     dashboards: Vec<Dashboard<U>>,
     exclude_app_inertia: Exclude,
     replaced_inertia: bool,
+    teams: Option<teams::TeamsHook<U>>,
+    action_gate: Option<teams::ActionGate<U>>,
     user: PhantomData<fn() -> U>,
 }
 
@@ -71,6 +77,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             dashboards: Vec::new(),
             exclude_app_inertia: |group| group,
             replaced_inertia: false,
+            teams: None,
+            action_gate: None,
             user: PhantomData,
         }
     }
@@ -114,6 +122,24 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         u64: laravel::model::ComparableTo<<R::Model as laravel::model::Model>::Key>,
     {
         self.resources.push(Arc::new(Erased::<R>::default()));
+        self
+    }
+
+    pub fn teams<F, Fut>(mut self, teams: F) -> Self
+    where
+        F: Fn(U) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<Vec<Team>>> + Send + 'static,
+    {
+        self.teams = Some(teams::teams_hook(teams));
+        self
+    }
+
+    pub fn action_gate<F, Fut>(mut self, gate: F) -> Self
+    where
+        F: Fn(U, &'static str, &'static str) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
+    {
+        self.action_gate = Some(teams::action_gate(gate));
         self
     }
 
@@ -167,6 +193,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             resources: registry.clone(),
         });
         let exclude = self.exclude_app_inertia;
+        let hooks = teams::Hooks {
+            teams: self.teams.clone(),
+            action_gate: self.action_gate.clone(),
+        };
+        let context = PanelContext::new(hooks.clone());
         let gate = Gate::<U> {
             allows: self.gate.clone(),
         };
@@ -176,12 +207,14 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(registry);
+        app.instance(hooks);
         app.instance(dashboard::Dashboards::new(
             self.dashboards.clone(),
             path.clone(),
         ));
         app.routing().web(move |route| {
             exclude(route.prefix(&path))
+                .middleware(context.clone())
                 .middleware(laravel::inertia::middleware(PanelInertia::new(
                     shared.clone(),
                 )))
@@ -207,6 +240,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             route.put("/resources/{key}/{id}", pages::update::<U>);
                             route.delete("/resources/{key}/{id}", pages::destroy::<U>);
                             route.post("/resources/{key}/actions/{action}", pages::run_action::<U>);
+                            route.post("/team", teams::switch::<U>);
                         });
                 });
         });

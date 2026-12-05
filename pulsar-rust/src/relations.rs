@@ -297,10 +297,7 @@ async fn scoped_options<R: Resource>(user: &R::User) -> laravel::Result<Vec<Sele
     let records = R::scope(user, R::query()).await?.get().await?;
     let mut options: Vec<SelectOption> = records
         .iter()
-        .map(|record| SelectOption {
-            value: json!(R::record_id(record)),
-            label: R::title(record),
-        })
+        .map(|record| SelectOption::new(json!(R::record_id(record)), R::title(record)))
         .collect();
     options.sort_by(|left, right| left.label.cmp(&right.label));
 

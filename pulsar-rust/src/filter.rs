@@ -168,10 +168,7 @@ pub(crate) fn variant_options(variants: &[(&'static str, &'static str)]) -> Vec<
     keys.sort_unstable();
 
     keys.into_iter()
-        .map(|key| SelectOption {
-            value: Value::String(key.to_owned()),
-            label: capitalize(key),
-        })
+        .map(|key| SelectOption::new(Value::String(key.to_owned()), capitalize(key)))
         .collect()
 }
 

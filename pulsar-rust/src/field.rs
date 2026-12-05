@@ -14,12 +14,53 @@ use serde_json::{Value, json};
 
 use crate::filter::{Filter, variant_options};
 use crate::relations::{Children, MorphColumns, MorphTarget, OptionsLookup, Relation};
-use crate::resource::Resource;
+use crate::resource::{BoxFuture, Resource};
 
 #[derive(Clone)]
 pub struct SelectOption {
     pub value: Value,
     pub label: String,
+    pub group: Option<String>,
+}
+
+impl SelectOption {
+    pub fn new(value: Value, label: impl Into<String>) -> Self {
+        Self {
+            value,
+            label: label.into(),
+            group: None,
+        }
+    }
+
+    pub fn group(mut self, group: impl Into<String>) -> Self {
+        self.group = Some(group.into());
+
+        self
+    }
+
+    pub(crate) fn describe(&self) -> Value {
+        let mut described = json!({ "value": self.value, "label": self.label });
+        if let Some(group) = &self.group {
+            described["group"] = json!(group);
+        }
+
+        described
+    }
+}
+
+type ChecklistOptions<U> =
+    Arc<dyn Fn(U) -> BoxFuture<'static, laravel::Result<Vec<SelectOption>>> + Send + Sync>;
+
+type ChecklistLoad<M, U> =
+    Arc<dyn Fn(U, M) -> BoxFuture<'static, laravel::Result<Vec<Value>>> + Send + Sync>;
+
+type ChecklistSave<M, U> =
+    Arc<dyn Fn(U, M, Vec<Value>) -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
+
+pub(crate) struct Checklist<M, U> {
+    pub options: ChecklistOptions<U>,
+    pub load: ChecklistLoad<M, U>,
+    pub save: ChecklistSave<M, U>,
 }
 
 pub type Lookup<U> = for<'a> fn(
@@ -63,6 +104,8 @@ pub struct Field<M, U> {
     messages: Vec<(&'static str, &'static str)>,
     filterable: bool,
     equals: Equals,
+    checklist: Option<Checklist<M, U>>,
+    computed: bool,
 }
 
 pub trait TextValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {}
@@ -177,6 +220,44 @@ impl<M: Model, U> Field<M, U> {
         field
     }
 
+    pub fn checklist<Options, Listed, Load, Loaded, Save, Saved>(
+        label: &'static str,
+        name: &'static str,
+        options: Options,
+        load: Load,
+        save: Save,
+    ) -> Self
+    where
+        Options: Fn(U) -> Listed + Send + Sync + 'static,
+        Listed: Future<Output = laravel::Result<Vec<SelectOption>>> + Send + 'static,
+        Load: Fn(U, M) -> Loaded + Send + Sync + 'static,
+        Loaded: Future<Output = laravel::Result<Vec<Value>>> + Send + 'static,
+        Save: Fn(U, M, Vec<Value>) -> Saved + Send + Sync + 'static,
+        Saved: Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        let mut field = Self::named::<String>(label, "checklist", name);
+        field.hide_index = true;
+        field.checklist = Some(Checklist {
+            options: Arc::new(move |user| Box::pin(options(user))),
+            load: Arc::new(move |user, record| Box::pin(load(user, record))),
+            save: Arc::new(move |user, record, values| Box::pin(save(user, record, values))),
+        });
+
+        field
+    }
+
+    pub fn computed(mut self, read: impl Fn(&M) -> Value + Send + Sync + 'static) -> Self {
+        self.read = Arc::new(read);
+        self.computed = true;
+        self.hide_form = true;
+
+        self
+    }
+
+    pub fn badge_input(label: &'static str, name: &'static str) -> Self {
+        Self::named::<String>(label, "badge", name)
+    }
+
     pub fn text_input(label: &'static str, name: &'static str) -> Self {
         Self::named::<String>(label, "text", name)
     }
@@ -229,6 +310,8 @@ impl<M: Model, U> Field<M, U> {
                 Ok(values.set(attribute, typed))
             }),
             messages: Vec::new(),
+            checklist: None,
+            computed: false,
             filterable: false,
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
@@ -588,7 +671,18 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub(crate) fn is_column(&self) -> bool {
-        self.children.is_none() && self.morph.is_none()
+        self.children.is_none()
+            && self.morph.is_none()
+            && self.checklist.is_none()
+            && !self.computed
+    }
+
+    pub(crate) fn is_computed(&self) -> bool {
+        self.computed
+    }
+
+    pub(crate) fn checklist_parts(&self) -> Option<&Checklist<M, U>> {
+        self.checklist.as_ref()
     }
 
     pub fn value(&self, model: &M) -> Value {
@@ -660,10 +754,7 @@ impl<M: Model, U> Field<M, U> {
         }
         if let Some(lookup) = self.lookup {
             let options = lookup(user).await?;
-            let options: Vec<Value> = options
-                .into_iter()
-                .map(|option| json!({ "value": option.value, "label": option.label }))
-                .collect();
+            let options: Vec<Value> = options.iter().map(SelectOption::describe).collect();
             object.insert("options".into(), Value::Array(options));
         }
 
@@ -676,6 +767,7 @@ fn expected_kind(component: &str) -> &'static str {
         "number" => "whole number",
         "date" => "date",
         "decimal" => "decimal number",
+        "checklist" => "list",
         _ => "text value",
     }
 }
@@ -782,6 +874,8 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             messages: Vec::new(),
             filterable: false,
             equals: Arc::new(|_: Value| None),
+            checklist: None,
+            computed: false,
         }
     }
 }

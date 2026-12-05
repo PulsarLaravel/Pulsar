@@ -148,22 +148,10 @@ impl Resource for CarsResource {
 fn fuel_options(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<Vec<SelectOption>>> + Send + '_>> {
     Box::pin(async {
         Ok(vec![
-            SelectOption {
-                value: json!("gas"),
-                label: "Gas".to_owned(),
-            },
-            SelectOption {
-                value: json!("diesel"),
-                label: "Diesel".to_owned(),
-            },
-            SelectOption {
-                value: json!("hybrid"),
-                label: "Hybrid".to_owned(),
-            },
-            SelectOption {
-                value: json!("ev"),
-                label: "EV".to_owned(),
-            },
+            SelectOption::new(json!("gas"), "Gas".to_owned()),
+            SelectOption::new(json!("diesel"), "Diesel".to_owned()),
+            SelectOption::new(json!("hybrid"), "Hybrid".to_owned()),
+            SelectOption::new(json!("ev"), "EV".to_owned()),
         ])
     })
 }
@@ -202,10 +190,7 @@ fn rotation_reasons(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result
             .map(|reason| {
                 let mut label = reason.to_owned();
                 label[..1].make_ascii_uppercase();
-                SelectOption {
-                    value: json!(reason),
-                    label,
-                }
+                SelectOption::new(json!(reason), label)
             })
             .collect())
     })
