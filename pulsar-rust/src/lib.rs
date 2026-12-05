@@ -51,7 +51,7 @@ pub use resource::{
 };
 pub use share::Share;
 pub use spreadsheet::{Cell, Spreadsheets};
-pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id};
+pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id, tool_call};
 pub use tokens::issue_token;
 
 pub(crate) use teams::action_allowed;

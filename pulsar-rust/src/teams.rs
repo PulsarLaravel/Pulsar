@@ -17,6 +17,7 @@ const TEAMS_KEY: &str = "panel.teams";
 const SESSION_KEY: &str = "panel.team";
 const IN_PANEL_KEY: &str = "panel.in_panel";
 pub(crate) const USER_KEY: &str = "panel.user";
+const TOOL_KEY: &str = "panel.tool";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Team {
@@ -133,6 +134,19 @@ pub(crate) fn enter_panel() {
 
 pub(crate) fn share_teams(current: Option<&Team>, teams: &[Team]) {
     context::add_hidden(TEAMS_KEY, describe(current, teams));
+}
+
+pub(crate) fn enter_tool(source: &str, name: &str) {
+    context::add_hidden(TOOL_KEY, json!({ "source": source, "name": name }));
+}
+
+pub fn tool_call() -> Option<(String, String)> {
+    let call: Value = context::get_hidden(TOOL_KEY)?;
+
+    Some((
+        call["source"].as_str()?.to_owned(),
+        call["name"].as_str()?.to_owned(),
+    ))
 }
 
 pub fn in_panel() -> bool {

@@ -1,30 +1,304 @@
 use laravel::auth::Authenticatable;
-use serde_json::{Value, json};
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value, json};
 
+use crate::field::Field;
 use crate::mcp::{INVALID_PARAMS, RpcFailure, arguments_of};
 use crate::resource::Registry;
 
+pub enum ToolKind {
+    Search,
+    Get,
+    Create,
+    Update,
+    Delete,
+    Action(&'static str),
+}
+
+pub struct ToolSpec {
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub read_only: bool,
+    pub destructive: bool,
+    pub kind: ToolKind,
+}
+
+pub struct ToolFailure {
+    pub message: String,
+    pub errors: Map<String, Value>,
+}
+
+impl ToolFailure {
+    pub(crate) fn invalid(field: &str, message: impl Into<String>) -> Self {
+        let mut errors = Map::new();
+        errors.insert(field.to_owned(), json!([message.into()]));
+
+        Self {
+            message: "The given data was invalid.".to_owned(),
+            errors,
+        }
+    }
+
+    pub(crate) fn unauthorized() -> Self {
+        Self {
+            message: "This action is unauthorized.".to_owned(),
+            errors: Map::new(),
+        }
+    }
+}
+
+pub type ToolOutcome = Result<Vec<Value>, ToolFailure>;
+
+pub(crate) fn failure_of(
+    error: laravel::Error,
+    singular: &str,
+    id: u64,
+) -> laravel::Result<ToolFailure> {
+    if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
+        let errors: Map<String, Value> = invalid
+            .errors()
+            .iter()
+            .map(|(field, messages)| (field.clone(), json!(messages)))
+            .collect();
+
+        return Ok(ToolFailure {
+            message: "The given data was invalid.".to_owned(),
+            errors,
+        });
+    }
+    match error.status().as_u16() {
+        403 => Ok(ToolFailure::unauthorized()),
+        404 => Ok(ToolFailure {
+            message: format!("No {singular} has the id {id}."),
+            errors: Map::new(),
+        }),
+        _ => Err(error),
+    }
+}
+
+pub(crate) fn tool_name(key: &str) -> String {
+    key.replace('-', "_")
+}
+
+pub(crate) fn with_article(word: &str) -> String {
+    match word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        true => format!("an {word}"),
+        false => format!("a {word}"),
+    }
+}
+
+pub(crate) fn whole_argument(
+    arguments: &Map<String, Value>,
+    name: &str,
+) -> Result<Option<i64>, ToolFailure> {
+    let value = match arguments.get(name) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(value) => value,
+    };
+    let whole = value.as_i64().or_else(|| {
+        value
+            .as_f64()
+            .filter(|number| number.fract() == 0.0 && number.abs() <= 9_007_199_254_740_992.0)
+            .map(|number| number as i64)
+    });
+
+    whole.map(Some).ok_or_else(|| {
+        ToolFailure::invalid(name, format!("The {name} field must be a whole number."))
+    })
+}
+
+pub(crate) fn required_id(arguments: &Map<String, Value>) -> Result<u64, ToolFailure> {
+    match whole_argument(arguments, "id")? {
+        Some(id) => Ok(u64::try_from(id).unwrap_or(0)),
+        None => Err(ToolFailure::invalid("id", "The id field is required.")),
+    }
+}
+
+pub(crate) fn object_schema(properties: Map<String, Value>, required: Vec<String>) -> Value {
+    json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": false,
+    })
+}
+
+pub(crate) async fn field_schema<M: laravel::model::Model, U: Clone>(
+    field: &Field<M, U>,
+    user: &U,
+    singular: &(dyn Fn(&str) -> String + Sync),
+) -> laravel::Result<Option<Value>> {
+    let mut schema = Map::new();
+    schema.insert("description".to_owned(), json!(field.label));
+    let (min, max) = field.bounds();
+    match field.component() {
+        "text" | "markdown" => {
+            schema.insert("type".to_owned(), json!("string"));
+            if let Some(max) = max {
+                schema.insert("maxLength".to_owned(), json!(max));
+            }
+            if let Some(min) = min {
+                schema.insert("minLength".to_owned(), json!(min));
+            }
+        }
+        "color" => {
+            schema.insert("type".to_owned(), json!("string"));
+            schema.insert("pattern".to_owned(), json!("^#[0-9a-fA-F]{6}$"));
+        }
+        "number" => {
+            schema.insert("type".to_owned(), json!("integer"));
+            if let Some(min) = min {
+                schema.insert("minimum".to_owned(), json!(min));
+            }
+            if let Some(max) = max {
+                schema.insert("maximum".to_owned(), json!(max));
+            }
+        }
+        "decimal" => {
+            schema.insert("type".to_owned(), json!("string"));
+            schema.insert("pattern".to_owned(), json!("^-?[0-9]+(\\.[0-9]+)?$"));
+        }
+        "date" => {
+            schema.insert("type".to_owned(), json!("string"));
+            schema.insert("format".to_owned(), json!("date"));
+        }
+        "select" => {
+            schema.insert("type".to_owned(), json!("string"));
+            let values: Vec<Value> = field
+                .choices(user)
+                .await?
+                .into_iter()
+                .map(|option| option.value)
+                .collect();
+            schema.insert("enum".to_owned(), Value::Array(values));
+        }
+        "belongs_to" => {
+            schema.insert("type".to_owned(), json!("integer"));
+            let related = singular(field.related_key().unwrap_or_default());
+            schema.insert(
+                "description".to_owned(),
+                json!(format!("The id of {}.", with_article(&related))),
+            );
+        }
+        "tags" | "checklist" => {
+            schema.insert("type".to_owned(), json!("array"));
+            schema.insert("items".to_owned(), json!({ "type": "string" }));
+        }
+        _ => return Ok(None),
+    }
+
+    Ok(Some(Value::Object(schema)))
+}
+
+pub(crate) fn includes_component(component: &str) -> bool {
+    matches!(
+        component,
+        "text"
+            | "markdown"
+            | "color"
+            | "number"
+            | "decimal"
+            | "date"
+            | "select"
+            | "belongs_to"
+            | "tags"
+            | "checklist"
+    )
+}
+
+pub(crate) async fn field_properties<M: laravel::model::Model, U: Clone>(
+    fields: &[Field<M, U>],
+    user: &U,
+    singular: &(dyn Fn(&str) -> String + Sync),
+) -> laravel::Result<(Map<String, Value>, Vec<String>)> {
+    let mut properties = Map::new();
+    let mut required = Vec::new();
+    for field in fields.iter().filter(|field| field.is_editable()) {
+        let Some(schema) = field_schema(field, user, singular).await? else {
+            continue;
+        };
+        properties.insert(field.attribute.to_owned(), schema);
+        if field.is_required() {
+            required.push(field.attribute.to_owned());
+        }
+    }
+
+    Ok((properties, required))
+}
+
+fn singular_of<U>(resources: &Registry<U>) -> impl Fn(&str) -> String + Sync + '_ {
+    move |key: &str| {
+        resources.find(key).map_or_else(
+            || key.to_owned(),
+            |resource| resource.singular_label().to_lowercase(),
+        )
+    }
+}
+
 pub(crate) async fn list<U: Authenticatable>(
-    _resources: &Registry<U>,
-    _user: &U,
+    resources: &Registry<U>,
+    user: &U,
 ) -> laravel::Result<Vec<Value>> {
-    Ok(Vec::new())
+    let singular = singular_of(resources);
+    let mut listed = Vec::new();
+    for resource in resources.iter() {
+        for spec in resource.tools() {
+            if !resource.tool_listed(user, &spec.kind).await? {
+                continue;
+            }
+            let schema = resource.tool_schema(user, &spec.kind, &singular).await?;
+            listed.push(json!({
+                "name": spec.name,
+                "title": spec.title,
+                "description": spec.description,
+                "inputSchema": schema,
+                "annotations": { "readOnlyHint": spec.read_only, "destructiveHint": spec.destructive },
+            }));
+        }
+    }
+
+    Ok(listed)
 }
 
 pub(crate) async fn call<U: Authenticatable>(
-    _resources: &Registry<U>,
-    _user: &U,
+    resources: &Registry<U>,
+    user: &U,
     params: &Value,
 ) -> laravel::Result<Result<Value, RpcFailure>> {
-    let (name, _arguments) = match arguments_of(params) {
+    let (name, arguments) = match arguments_of(params) {
         Ok(found) => found,
         Err(failure) => return Ok(Err(failure)),
     };
+    for resource in resources.iter() {
+        for spec in resource.tools() {
+            if spec.name != name {
+                continue;
+            }
+            crate::teams::enter_tool("mcp", &spec.name);
+            if !resource.tool_listed(user, &spec.kind).await? {
+                return Ok(Ok(failed(ToolFailure::unauthorized())));
+            }
+            let outcome = resource.tool_call(user, &spec.kind, arguments).await?;
+
+            return Ok(Ok(match outcome {
+                Ok(blocks) => result(blocks, false),
+                Err(failure) => failed(failure),
+            }));
+        }
+    }
 
     Ok(Err(RpcFailure::new(
         INVALID_PARAMS,
         format!("Unknown tool \"{name}\"."),
     )))
+}
+
+fn failed(failure: ToolFailure) -> Value {
+    result(
+        vec![json!({ "type": "error", "message": failure.message, "errors": failure.errors })],
+        true,
+    )
 }
 
 pub(crate) fn result(blocks: Vec<Value>, failed: bool) -> Value {

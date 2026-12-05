@@ -16,6 +16,9 @@ use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
 use crate::spreadsheet::Cell;
+use crate::tools::{ToolKind, ToolOutcome, ToolSpec};
+
+mod tools;
 use laravel::inertia::{self, Props};
 
 type RelatedValues = std::collections::HashMap<String, std::collections::HashMap<u64, Value>>;
@@ -186,6 +189,28 @@ pub trait ErasedResource<U>: Send + Sync {
 
     fn singular_label(&self) -> &'static str;
 
+    fn tools(&self) -> Vec<ToolSpec>;
+
+    fn tool_listed<'a>(
+        &'a self,
+        user: &'a U,
+        kind: &'a ToolKind,
+    ) -> BoxFuture<'a, laravel::Result<bool>>;
+
+    fn tool_schema<'a>(
+        &'a self,
+        user: &'a U,
+        kind: &'a ToolKind,
+        singular: &'a (dyn Fn(&str) -> String + Sync),
+    ) -> BoxFuture<'a, laravel::Result<Value>>;
+
+    fn tool_call<'a>(
+        &'a self,
+        user: &'a U,
+        kind: &'a ToolKind,
+        arguments: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<ToolOutcome>>;
+
     fn import_rows<'a>(
         &'a self,
         user: &'a U,
@@ -305,6 +330,36 @@ where
 
     fn singular_label(&self) -> &'static str {
         R::NAME
+    }
+
+    fn tools(&self) -> Vec<ToolSpec> {
+        tools::specs::<R>()
+    }
+
+    fn tool_listed<'a>(
+        &'a self,
+        user: &'a R::User,
+        kind: &'a ToolKind,
+    ) -> BoxFuture<'a, laravel::Result<bool>> {
+        Box::pin(tools::listed::<R>(user, kind))
+    }
+
+    fn tool_schema<'a>(
+        &'a self,
+        user: &'a R::User,
+        kind: &'a ToolKind,
+        singular: &'a (dyn Fn(&str) -> String + Sync),
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(tools::schema::<R>(user, kind, singular))
+    }
+
+    fn tool_call<'a>(
+        &'a self,
+        user: &'a R::User,
+        kind: &'a ToolKind,
+        arguments: Map<String, Value>,
+    ) -> BoxFuture<'a, laravel::Result<ToolOutcome>> {
+        Box::pin(tools::call::<R>(user, kind, arguments))
     }
 
     fn import_rows<'a>(
@@ -907,8 +962,6 @@ where
     let fields = R::fields();
     let update = R::update(user, &record).await?.allowed();
     let delete = R::delete(user, &record).await?.allowed();
-    let related =
-        related_values(user, &fields, std::slice::from_ref(&record), View::Detail).await?;
 
     let mut relations = Props::new();
     let mut hidden = Vec::new();
@@ -938,17 +991,7 @@ where
         .filter(|field| !hidden.contains(&field.attribute))
         .collect();
 
-    let mut values = values_of(&shown, &record, View::Detail, &related);
-    load_checklists(
-        user,
-        &shown,
-        &record,
-        View::Detail,
-        &mut values,
-        &media_url::<R>(&record),
-    )
-    .await?;
-    render_markdown(&shown, &mut values).await?;
+    let values = detail_values::<R>(user, &shown, &record).await?;
     let runnable = runnable_actions::<R>(user, &record, true).await?;
 
     let mut props = Props::new();
@@ -1318,6 +1361,27 @@ async fn describe_fields<U: Clone>(
     }
 
     Ok(descriptors)
+}
+
+async fn detail_values<R: Resource>(
+    user: &R::User,
+    fields: &[Field<R::Model, R::User>],
+    record: &R::Model,
+) -> laravel::Result<Map<String, Value>> {
+    let related = related_values(user, fields, std::slice::from_ref(record), View::Detail).await?;
+    let mut values = values_of(fields, record, View::Detail, &related);
+    load_checklists(
+        user,
+        fields,
+        record,
+        View::Detail,
+        &mut values,
+        &media_url::<R>(record),
+    )
+    .await?;
+    render_markdown(fields, &mut values).await?;
+
+    Ok(values)
 }
 
 fn values_of<M: Model, U>(

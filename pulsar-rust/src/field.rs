@@ -599,6 +599,14 @@ impl<M: Model, U> Field<M, U> {
         self.component
     }
 
+    pub(crate) fn bounds(&self) -> (Option<i64>, Option<i64>) {
+        (self.min, self.max)
+    }
+
+    pub(crate) fn related_key(&self) -> Option<&'static str> {
+        self.relation.as_ref().map(|relation| relation.key)
+    }
+
     pub(crate) fn has_lookup(&self) -> bool {
         self.lookup.is_some()
     }

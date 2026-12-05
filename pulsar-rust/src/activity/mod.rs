@@ -117,6 +117,14 @@ pub fn annotate<C: Activity>(draft: &mut ActivityDraft) {
     draft
         .properties
         .insert("source".to_owned(), Value::from(SOURCE));
+    if let Some((source, tool)) = crate::tool_call() {
+        draft
+            .properties
+            .insert("source".to_owned(), Value::from(source));
+        draft
+            .properties
+            .insert("tool".to_owned(), Value::from(tool));
+    }
     if draft.causer.is_some() {
         return;
     }
