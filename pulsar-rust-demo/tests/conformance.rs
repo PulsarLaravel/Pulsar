@@ -47,6 +47,7 @@ struct Step {
 async fn conformance() -> laravel::Result<()> {
     let directory = capture_directory();
 
+    let mut finished = Vec::new();
     for scenario in scenarios() {
         if !scenario.languages.iter().any(|language| language == "rust") {
             continue;
@@ -63,6 +64,7 @@ async fn conformance() -> laravel::Result<()> {
             .await?;
         fs::write(directory.join(format!("{}.json", scenario.name)), capture.to_string())
             .expect("the capture is written");
+        finished.push(app);
     }
 
     Ok(())
