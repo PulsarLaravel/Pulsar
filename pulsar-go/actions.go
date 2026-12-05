@@ -31,6 +31,7 @@ type Action[M, U any] struct {
 
 type Input struct {
 	values map[string]any
+	media  map[string][]any
 }
 
 func (input Input) Value(name string) any {
@@ -88,8 +89,14 @@ func (res Resource[M, U]) validateActions() error {
 			if field.attribute == "ids" {
 				return fmt.Errorf("panel: action %q on %q can't name a field \"ids\"", action.Key, res.Key)
 			}
+			if field.isMedia() {
+				if err := res.checkActionMedia(action, field); err != nil {
+					return err
+				}
+				continue
+			}
 			if _, ok := actionInputTypes[field.component]; !ok {
-				return fmt.Errorf("panel: action %q on %q can't ask for %q: only text, number, select and date fields can", action.Key, res.Key, field.attribute)
+				return fmt.Errorf("panel: action %q on %q can't ask for %q: only text, number, select, date and media fields can", action.Key, res.Key, field.attribute)
 			}
 			if field.component == "select" && field.options == nil {
 				return fmt.Errorf("panel: action %q on %q select %q has no options", action.Key, res.Key, field.attribute)
@@ -98,6 +105,33 @@ func (res Resource[M, U]) validateActions() error {
 	}
 
 	return nil
+}
+
+func (res Resource[M, U]) checkActionMedia(action Action[M, U], field Field) error {
+	if action.Bulk {
+		return fmt.Errorf("panel: bulk action %q on %q can't have media field %q", action.Key, res.Key, field.attribute)
+	}
+	for _, listed := range res.Fields {
+		if listed.attribute == field.attribute && listed.isMedia() {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("panel: action %q on %q has media field %q that isn't a media field of the resource", action.Key, res.Key, field.attribute)
+}
+
+func (res Resource[M, U]) actionMediaField(key, attribute string) (Field, bool) {
+	action, found := res.actionByKey(key)
+	if !found {
+		return Field{}, false
+	}
+	for _, field := range action.Fields {
+		if field.attribute == attribute && field.isMedia() {
+			return field, true
+		}
+	}
+
+	return Field{}, false
 }
 
 func (res Resource[M, U]) actionByKey(key string) (Action[M, U], bool) {
@@ -120,6 +154,9 @@ func (res Resource[M, U]) describeActions(ctx context.Context) ([]map[string]any
 				return nil, err
 			}
 			descriptor["visibility"] = map[string]bool{"index": false, "detail": false, "form": true}
+			if field.isMedia() {
+				descriptor["upload_url"] = panelPath(ctx) + "/uploads/" + res.Key + "/actions/" + action.Key + "/" + field.attribute
+			}
 			fields = append(fields, descriptor)
 		}
 		var confirm any
@@ -214,19 +251,22 @@ func (res Resource[M, U]) runAction(ctx context.Context, key string, body map[st
 			failures = append(failures, actionFailure{id: id, reason: reason})
 		}
 	}
+	if len(failures) == 0 {
+		res.clearStaged(ctx, input.media)
+	}
 
 	return actionOutcome{toast: actionSummary(action.Label, res.Name, len(ids), failures)}, true, nil
 }
 
 func (res Resource[M, U]) runAndRecord(ctx context.Context, action Action[M, U], id int64, input Input) (string, error) {
 	ran := actionRanHook(ctx)
-	if ran == nil {
+	if ran == nil && len(input.media) == 0 {
 		return res.runOne(ctx, action, id, input)
 	}
 
 	return db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
 		reason, err := res.runOne(ctx, action, id, input)
-		if err != nil || reason != "" {
+		if err != nil || reason != "" || ran == nil {
 			return reason, err
 		}
 
@@ -259,7 +299,33 @@ func (res Resource[M, U]) runOne(ctx context.Context, action Action[M, U], id in
 		return "not allowed", nil
 	}
 
-	return "", action.Run(ctx, as, record, input)
+	if err := action.Run(ctx, as, record, input); err != nil {
+		return "", err
+	}
+
+	return "", res.appendActionMedia(ctx, action, record, input)
+}
+
+func (res Resource[M, U]) appendActionMedia(ctx context.Context, action Action[M, U], record M, input Input) error {
+	for _, field := range action.Fields {
+		references := input.media[field.attribute]
+		if len(references) == 0 {
+			continue
+		}
+		current, err := field.media.load(ctx, record)
+		if err != nil {
+			return err
+		}
+		kept := make([]any, 0, len(current)+len(references))
+		for _, item := range current {
+			kept = append(kept, mediaReference{id: item.ID})
+		}
+		if err := res.saveMedia(ctx, record, field, append(kept, references...)); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func actionIDs(label string, bulk bool, raw any) ([]int64, error) {
@@ -295,8 +361,18 @@ func (action Action[M, U]) validate(ctx context.Context, body map[string]any) (I
 	}
 
 	values := make(map[string]any, len(action.Fields))
+	media := map[string][]any{}
 	for _, field := range action.Fields {
 		value, present := body[field.attribute]
+		if field.isMedia() {
+			references, message := field.checkActionMedia(value, present)
+			if message != "" {
+				invalid.Add(field.attribute, message)
+				continue
+			}
+			media[field.attribute] = references
+			continue
+		}
 		if !present || value == nil || value == "" {
 			if field.required {
 				invalid.Add(field.attribute, field.requiredMessage())
@@ -317,7 +393,27 @@ func (action Action[M, U]) validate(ctx context.Context, body map[string]any) (I
 		return Input{}, &web.InputError{Fields: invalid}
 	}
 
-	return Input{values: values}, nil
+	return Input{values: values, media: media}, nil
+}
+
+func (f Field) checkActionMedia(value any, present bool) ([]any, string) {
+	if !present || value == nil {
+		value = []any{}
+	}
+	references, message := f.checkMedia(value)
+	if message != "" {
+		return nil, message
+	}
+	for _, item := range references {
+		if item.(mediaReference).token == "" {
+			return nil, f.invalidMessage()
+		}
+	}
+	if f.required && len(references) == 0 {
+		return nil, f.requiredMessage()
+	}
+
+	return references, ""
 }
 
 func firstMessage(fields validation.Errors) string {

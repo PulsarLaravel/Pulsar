@@ -17,6 +17,7 @@ type User struct {
 	CompanyID       *int64     `json:"company_id"`
 	Title           string     `json:"title" db:",default"`
 	Phone           string     `json:"phone" db:",default"`
+	Preferences     string     `json:"preferences" db:",default"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 

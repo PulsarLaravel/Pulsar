@@ -12,6 +12,7 @@ import (
 
 	"panel.local/panel"
 	"panel.local/panel/activity"
+	"panel.local/panel/media"
 
 	"app/fleet"
 	"app/models"
@@ -38,6 +39,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 		}).Filterable(),
 		panel.Text("Flight number", "flight_number"),
 		panel.DateTime("Arrival", "arrival_at").HideFromIndex(),
+		damagePhotosField().HideFromIndex(),
 		panel.ComputedContext(panel.URL("Google Calendar", "google_calendar").LinkText("Add to Google Calendar").HideFromIndex(), func(ctx context.Context, reservation models.Reservation) (any, error) {
 			return calendarLink(ctx, reservation, (*calendarlinks.Link).Google)
 		}),
@@ -66,7 +68,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 		{
 			Key:    "check-in",
 			Label:  "Check in",
-			Fields: []panel.Field{odometerField(), fuelField(), panel.Text("Notes", "notes").Max(500), panel.Text("Damage", "damage").Max(2000)},
+			Fields: []panel.Field{odometerField(), fuelField(), panel.Text("Notes", "notes").Max(500), panel.Text("Damage", "damage").Max(2000), damagePhotosField()},
 			Can:    inStatus("active"),
 			Run:    checkIn,
 		},
@@ -122,6 +124,10 @@ func airportPickups(ctx context.Context, _ *models.User, query *model.Builder[mo
 		WhereEq("status", "pending").
 		WhereRaw("flight_number IS NOT NULL AND flight_number <> ''").
 		WhereRaw("datetime(starts_at) >= datetime(?) AND datetime(starts_at) <= datetime(?)", now.Format(sqlTime), now.Add(48*time.Hour).Format(sqlTime)), nil
+}
+
+func damagePhotosField() panel.Field {
+	return media.Images[models.Reservation]("Damage photos", "damage_photos").Accept("image/jpeg", "image/png").MaxFiles(10)
 }
 
 func odometerField() panel.Field {

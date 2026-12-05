@@ -73,7 +73,7 @@ func TestDetailListsRunnableActions(t *testing.T) {
 	for _, field := range checkIn["fields"].([]any) {
 		attributes = append(attributes, field.(map[string]any)["attribute"].(string))
 	}
-	if !slices.Equal(attributes, []string{"odometer", "fuel", "notes", "damage"}) {
+	if !slices.Equal(attributes, []string{"odometer", "fuel", "notes", "damage", "damage_photos"}) {
 		t.Fatalf("check-in fields = %v", attributes)
 	}
 }

@@ -298,6 +298,37 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 	return stageUpload(ctx, definition.ResourceKey(), field.attribute, input.File)
 }
 
+func (p *Panel) actionUpload(r *web.Request) *web.Response {
+	definition, found := p.resource(r)
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
+	ctx := r.Context()
+	allowed, err := definition.listed(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	gated, err := actionGated(ctx, definition.ResourceKey(), r.PathValue("action"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	field, ok := definition.actionMediaField(r.PathValue("action"), r.PathValue("field"))
+	if !allowed || !gated || !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	input, err := r.Bind[struct {
+		File *web.Upload `json:"file"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if problem := field.uploadProblem(input.File); problem != "" {
+		return uploadFailure(problem)
+	}
+
+	return stageUpload(ctx, definition.ResourceKey(), field.attribute, input.File)
+}
+
 func uploadableField(definition ResourceDefinition, attribute string) (Field, bool) {
 	for _, field := range definition.fieldList() {
 		if field.attribute == attribute && field.isMedia() && field.editable() {

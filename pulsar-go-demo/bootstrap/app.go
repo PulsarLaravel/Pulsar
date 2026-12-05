@@ -82,7 +82,7 @@ func Packages(change ...func(*panel.Options)) []laravel.Package {
 		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
 		activitylog.New(activity.Spatie[models.User]()),
 		spatietags.New(),
-		medialibrary.New(media.Configure("company", "car")),
+		medialibrary.New(media.Configure("company", "car", "reservation")),
 		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}
 }

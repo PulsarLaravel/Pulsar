@@ -43,6 +43,7 @@ type ResourceDefinition interface {
 	morphValue(name, parentKey string) (string, bool)
 	singularLabel() string
 	runAction(ctx context.Context, key string, body map[string]any) (actionOutcome, bool, error)
+	actionMediaField(key, attribute string) (Field, bool)
 	serveMedia(ctx context.Context, id, mediaID int64, conversion string) (*web.Response, error)
 	exportRows(ctx context.Context, search string, params url.Values, format string) ([]string, [][]any, error)
 	importRows(ctx context.Context, headers []string, rows [][]any, format string) (int, []string, error)

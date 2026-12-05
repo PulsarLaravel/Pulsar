@@ -122,6 +122,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Post("/resources/{key}/actions/{action}", p.runAction)
 		admin.Post("/resources/{key}/import", p.importSheet)
 		admin.Post("/uploads/{key}/{field}", p.upload)
+		admin.Post("/uploads/{key}/actions/{action}/{field}", p.actionUpload)
 		admin.Get("/resources/{key}/{id}/media/{media}", p.media)
 		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
