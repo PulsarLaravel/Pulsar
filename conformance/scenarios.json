@@ -315,5 +315,100 @@
       "rust"
     ],
     "schema": "resource-form"
+  },
+  {
+    "name": "cars-filter-status",
+    "method": "GET",
+    "path": "/admin/resources/cars?filter_status=maintenance",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "cars-filter-location-out-of-scope",
+    "method": "GET",
+    "path": "/admin/resources/cars?filter_location_id=4",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "cars-filter-available",
+    "method": "GET",
+    "path": "/admin/resources/cars?filter_available_from=2026-12-07&filter_available_to=2026-12-08",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "cars-filter-bogus",
+    "method": "GET",
+    "path": "/admin/resources/cars?filter_status=bogus&filter_available_from=12/01/2026&filter_nope=1&filter_location_id=abc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "drivers-index-filters",
+    "method": "GET",
+    "path": "/admin/resources/drivers?filter_license_expiry_to=2028-04-30",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "cars-lens-high-mileage",
+    "method": "GET",
+    "path": "/admin/resources/cars/lenses/high-mileage?filter_fuel_type=gas",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "lens"
+  },
+  {
+    "name": "drivers-lens-licenses",
+    "method": "GET",
+    "path": "/admin/resources/drivers/lenses/licenses-expiring",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "lens"
+  },
+  {
+    "name": "cars-lens-unknown",
+    "method": "GET",
+    "path": "/admin/resources/cars/lenses/nope",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

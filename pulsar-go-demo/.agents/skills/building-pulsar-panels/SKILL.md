@@ -47,6 +47,11 @@ the installed version.
 - Every resource needs a policy. `ViewAny` controls navigation and the list, `View`, `Update` and `Delete` control a
   record, and `Create` controls the create form.
 - Tenant limits go in the resource's `Scope`, so every query carries them. Don't filter in handlers.
+- To let admins narrow a list, mark a `Select`, `Badge`, `BelongsTo`, `Date` or `DateTime` field `.Filterable()`.
+  Write a custom filter (`panel.SelectFilter`, `panel.BooleanFilter`, `panel.DateRangeFilter` in `Filters`) only
+  when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.
+- For a saved, named view with its own query (overdue, expiring soon), add a `panel.Lens` to `Lenses` rather than a
+  new resource over the same model.
 - Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 

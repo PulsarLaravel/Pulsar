@@ -27,7 +27,7 @@ const scenarios: Scenario[] = JSON.parse(readFileSync(resolve(here, "scenarios.j
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 const protocol = resolve(root, "docs", "protocol");
-const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form"];
+const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form", "lens"];
 for (const name of schemaFiles) {
   ajv.addSchema(JSON.parse(readFileSync(resolve(protocol, `${name}.schema.json`), "utf8")));
 }
