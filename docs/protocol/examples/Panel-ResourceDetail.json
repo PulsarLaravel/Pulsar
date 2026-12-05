@@ -134,9 +134,8 @@
         {
             "attribute": "color",
             "label": "Color",
-            "component": "text",
+            "component": "color",
             "required": false,
-            "max": 30,
             "visibility": {
                 "index": false,
                 "detail": true,
@@ -202,8 +201,13 @@
         {
             "attribute": "status",
             "label": "Status",
-            "component": "text",
+            "component": "badge",
             "required": false,
+            "map": {
+                "available": "success",
+                "out": "info",
+                "maintenance": "warning"
+            },
             "visibility": {
                 "index": true,
                 "detail": true,

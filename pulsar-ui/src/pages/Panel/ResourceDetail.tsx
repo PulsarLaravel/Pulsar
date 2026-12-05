@@ -21,7 +21,7 @@ export default function ResourceDetail({ panel, resource, fields, record }: Reso
     const singular = resource.singular_label.toLowerCase();
 
     return (
-        <PanelLayout title={`${resource.singular_label} ${record.id}`}>
+        <PanelLayout title={record.title}>
             <div className="mb-6 flex gap-2">
                 {record.can.update && (
                     <Button asChild variant="outline">

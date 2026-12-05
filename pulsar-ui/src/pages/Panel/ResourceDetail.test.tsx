@@ -19,6 +19,19 @@ test('shows each label with its value', () => {
     expect(screen.getByText('Gas')).toBeInTheDocument();
 });
 
+test('the heading is the record title', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, props());
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2026 Mercedes-Benz S-Class · FLT-0001');
+});
+
+test('badge and color fields render with their own components', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, props());
+
+    expect(screen.getByText('Available')).toHaveAttribute('data-variant', 'success');
+    expect(screen.getByTestId('swatch')).toBeInTheDocument();
+});
+
 test('timestamps are shown localized, not raw', () => {
     const { container } = renderPage('Panel/ResourceDetail', ResourceDetail, props());
 

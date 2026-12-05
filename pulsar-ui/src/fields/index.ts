@@ -1,7 +1,10 @@
 import type { FieldDescriptor } from '@/protocol';
 
+import { BadgeField } from './BadgeField';
+import { ColorField } from './ColorField';
 import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
+import { DecimalField } from './DecimalField';
 import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
@@ -13,6 +16,9 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     select: SelectField,
     datetime: DateTimeField,
     date: DateField,
+    decimal: DecimalField,
+    color: ColorField,
+    badge: BadgeField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {

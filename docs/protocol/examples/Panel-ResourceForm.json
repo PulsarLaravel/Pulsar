@@ -135,9 +135,8 @@
         {
             "attribute": "color",
             "label": "Color",
-            "component": "text",
+            "component": "color",
             "required": false,
-            "max": 30,
             "visibility": {
                 "index": false,
                 "detail": true,
