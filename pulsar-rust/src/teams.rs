@@ -101,6 +101,7 @@ where
     Arc::new(move |user, resource, action| Box::pin(gate(user, resource, action)))
 }
 
+#[cfg(feature = "spatie-permission")]
 pub(crate) fn tool_gate<U, F, Fut>(gate: F) -> ToolGate<U>
 where
     F: Fn(U, &'static str) -> Fut + Send + Sync + 'static,
