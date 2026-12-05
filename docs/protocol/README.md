@@ -97,6 +97,8 @@ Error responses:
 - `decimal` values are strings (`"4.92"`), so precision survives JSON. `places` is the most digits allowed after
   the point. `min` and `max` are strings.
 - `color` values are lowercase `#rrggbb`.
+- `url` values are absolute `http` or `https` addresses (`The :attribute field must be a valid URL.` otherwise);
+  the descriptor's `link_text` (string or null) is shown instead of the address.
 - `badge` values are strings, shown with the variant `map` gives them. Unmapped values are `neutral`. Badges are
   display-only.
 - `belongs_to` names the related resource in `resource`. On index and detail its value is

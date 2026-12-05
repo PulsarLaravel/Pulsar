@@ -274,7 +274,8 @@ export interface FieldDescriptor {
         | 'tags'
         | 'image'
         | 'images'
-        | 'file';
+        | 'file'
+        | 'url';
     required: boolean;
     min?: number | string;
     max?: number | string;
@@ -298,6 +299,10 @@ export interface FieldDescriptor {
         detail: boolean;
         form: boolean;
     };
+    /**
+     * For url fields: text to show instead of the address.
+     */
+    link_text?: string | null;
 }
 /**
  * This interface was referenced by `FieldDescriptor`'s JSON-Schema

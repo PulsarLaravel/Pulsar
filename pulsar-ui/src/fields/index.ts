@@ -14,6 +14,7 @@ import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
 import { TagsField } from './TagsField';
 import { TextField } from './TextField';
+import { UrlField } from './UrlField';
 import type { FieldComponents } from './types';
 
 export const fields: Partial<Record<FieldDescriptor['component'], FieldComponents>> & { text: FieldComponents } = {
@@ -33,6 +34,7 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     image: ImageField,
     images: ImagesField,
     file: FileField,
+    url: UrlField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {

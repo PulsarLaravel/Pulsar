@@ -39,7 +39,8 @@
                 "tags",
                 "image",
                 "images",
-                "file"
+                "file",
+                "url"
             ]
         },
         "required": {
@@ -138,6 +139,13 @@
                     "type": "boolean"
                 }
             }
+        },
+        "link_text": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "For url fields: text to show instead of the address."
         }
     },
     "$defs": {
