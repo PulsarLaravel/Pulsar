@@ -17,7 +17,8 @@
             "additionalProperties": false,
             "required": [
                 "name",
-                "path"
+                "path",
+                "tokens_url"
             ],
             "properties": {
                 "name": {
@@ -26,6 +27,13 @@
                 "path": {
                     "type": "string",
                     "pattern": "^/"
+                },
+                "tokens_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The API tokens page, or null when MCP isn't enabled."
                 }
             }
         },

@@ -12,6 +12,7 @@ seed data.
 | `Panel/ResourceDetail` | `resource-detail.schema.json` | `examples/Panel-ResourceDetail.json` |
 | `Panel/ResourceForm` | `resource-form.schema.json` | `examples/Panel-ResourceForm.json` |
 | `Panel/Lens` | `lens.schema.json` | `examples/Panel-Lens.json` |
+| `Panel/Tokens` | `tokens.schema.json` | `examples/Panel-Tokens.json` |
 
 `shared.schema.json` holds the props every page receives. `field.schema.json` holds the field descriptor plus the
 shared definitions: timestamp, field values, select options and resource metadata.
@@ -60,7 +61,8 @@ Error responses:
   gets a `422` whose `errors` hold every message per attribute, as a list.
 
 **Shared props** (every panel page, including Login):
-- `panel`: `{name, path}`. `name` comes from the `Name` option and defaults to `"Admin"`.
+- `panel`: `{name, path, tokens_url}`. `name` comes from the `Name` option and defaults to `"Admin"`. `tokens_url`
+  is `{p}/tokens` when MCP is enabled, otherwise `null`.
 - `auth`: `{user: {id, name, email} | null}`
 - `navigation`: `[{key, label, href}]`. It lists only resources whose `ViewAny` allows the user, and is `[]` for
   guests.
@@ -252,3 +254,14 @@ Both need the spreadsheet integration; without it the routes answer 404.
   every field). Rows go through the form's validation in one transaction: any failure saves nothing and redirects back
   with `errors.import`: one message holding one problem per line, such as `Row 3: The vin field is required.` (at most
   20 lines, then `…and {n} more.`). Success redirects to the index with `toast` `Imported {n} {name}.`
+
+## API tokens and MCP
+
+Only when MCP is enabled. See `mcp.md` for the MCP endpoint itself.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `{p}/tokens` | `Panel/Tokens`: the signed-in admin's tokens, newest first, and `mcp_url` |
+| POST | `{p}/tokens` | `{name}` (required, at most 60 characters); redirect back, flash `token` with the plain token |
+| DELETE | `{p}/tokens/{id}` | revoke one of the admin's own tokens (another admin's is a `404`); redirect back |
+| POST | `{p}/mcp` | MCP over Streamable HTTP, authenticated by `Authorization: Bearer <token>` |

@@ -101,6 +101,13 @@ export type LensProps = ResourceIndexProps & {
         label: string;
     };
 };
+export type TokensProps = SharedProps & {
+    tokens: ApiToken[];
+    /**
+     * The absolute MCP endpoint URL to give an agent.
+     */
+    mcp_url: string;
+};
 
 export interface Protocol {
     login?: LoginProps;
@@ -109,6 +116,7 @@ export interface Protocol {
     'resource-detail'?: ResourceDetailProps;
     'resource-form'?: ResourceFormProps;
     lens?: LensProps;
+    tokens?: TokensProps;
 }
 export interface SharedProps {
     panel: PanelInfo;
@@ -121,6 +129,10 @@ export interface SharedProps {
 export interface PanelInfo {
     name: string;
     path: string;
+    /**
+     * The API tokens page, or null when MCP isn't enabled.
+     */
+    tokens_url: string | null;
 }
 export interface Auth {
     user: null | PanelUser;
@@ -418,4 +430,11 @@ export interface RelationIndexes {
 export interface FormAction {
     method: 'post' | 'put';
     url: string;
+}
+export interface ApiToken {
+    id: number;
+    name: string;
+    team: string | null;
+    last_used_at: Timestamp | null;
+    created_at: Timestamp;
 }

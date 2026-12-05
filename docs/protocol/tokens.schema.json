@@ -1,0 +1,65 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/tokens.schema.json",
+    "title": "TokensProps",
+    "allOf": [
+        {
+            "$ref": "shared.schema.json"
+        },
+        {
+            "type": "object",
+            "required": [
+                "tokens",
+                "mcp_url"
+            ],
+            "properties": {
+                "tokens": {
+                    "type": "array",
+                    "items": {
+                        "title": "ApiToken",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "id",
+                            "name",
+                            "team",
+                            "last_used_at",
+                            "created_at"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "team": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "last_used_at": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "field.schema.json#/$defs/timestamp"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "created_at": {
+                                "$ref": "field.schema.json#/$defs/timestamp"
+                            }
+                        }
+                    }
+                },
+                "mcp_url": {
+                    "type": "string",
+                    "description": "The absolute MCP endpoint URL to give an agent."
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,40 @@
+{
+    "panel": {
+        "name": "Admin",
+        "path": "/admin",
+        "tokens_url": "/admin/tokens"
+    },
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Ada Admin",
+            "email": "admin@fleet.test"
+        }
+    },
+    "team": null,
+    "navigation": [
+        {
+            "key": "cars",
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        }
+    ],
+    "errors": {},
+    "tokens": [
+        {
+            "id": 2,
+            "name": "Claude Code",
+            "team": "Acme Corp",
+            "last_used_at": "2026-12-05T09:30:00Z",
+            "created_at": "2026-12-05T09:00:00Z"
+        },
+        {
+            "id": 1,
+            "name": "Laptop",
+            "team": "Acme Corp",
+            "last_used_at": null,
+            "created_at": "2026-12-04T15:00:00Z"
+        }
+    ],
+    "mcp_url": "http://localhost/admin/mcp"
+}

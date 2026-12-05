@@ -15,6 +15,7 @@ const schemaForComponent: Record<string, string> = {
     'Panel-ResourceDetail': 'resource-detail',
     'Panel-ResourceForm': 'resource-form',
     'Panel-Lens': 'lens',
+    'Panel-Tokens': 'tokens',
 };
 
 function readJson(path: string) {

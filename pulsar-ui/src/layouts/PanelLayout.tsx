@@ -57,6 +57,11 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 {auth.user && (
                     <div className="mt-auto flex flex-col gap-2 border-t pt-4 text-sm">
                         <span className="font-medium">{auth.user.name}</span>
+                        {panel.tokens_url && (
+                            <Link href={panel.tokens_url} className="text-muted-foreground underline-offset-4 hover:underline">
+                                API tokens
+                            </Link>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => router.post(`${panel.path}/logout`)}>
                             Sign out
                         </Button>
