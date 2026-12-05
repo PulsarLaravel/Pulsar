@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Deferred, Link, router } from '@inertiajs/react';
 
 import {
     AlertDialog,
@@ -11,12 +11,17 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { RelationCard, RelationSkeleton } from '@/components/RelationCard';
 import { Button } from '@/components/ui/button';
 import { fieldComponents } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceDetailProps } from '@/protocol';
 
-export default function ResourceDetail({ panel, resource, fields, record }: ResourceDetailProps) {
+const relationComponents = ['has_many', 'morph_many'];
+
+export default function ResourceDetail({ panel, resource, fields, record, relations }: ResourceDetailProps) {
+    const values = fields.filter((field) => !relationComponents.includes(field.component));
+    const relationFields = fields.filter((field) => relationComponents.includes(field.component));
     const url = `${panel.path}/resources/${resource.key}/${record.id}`;
     const singular = resource.singular_label.toLowerCase();
 
@@ -47,7 +52,7 @@ export default function ResourceDetail({ panel, resource, fields, record }: Reso
                 )}
             </div>
             <dl className="grid max-w-3xl grid-cols-[12rem_1fr] gap-x-6 gap-y-3 rounded-lg border p-6">
-                {fields.map((field) => {
+                {values.map((field) => {
                     const Detail = fieldComponents(field.component).Detail;
 
                     return (
@@ -60,6 +65,18 @@ export default function ResourceDetail({ panel, resource, fields, record }: Reso
                     );
                 })}
             </dl>
+            {relationFields.map((field) => (
+                <Deferred key={field.attribute} data={`relations.${field.attribute}`} fallback={<RelationSkeleton label={field.label} />}>
+                    {relations?.[field.attribute] && (
+                        <RelationCard
+                            panelPath={panel.path}
+                            attribute={field.attribute}
+                            label={field.label}
+                            relation={relations[field.attribute]}
+                        />
+                    )}
+                </Deferred>
+            ))}
         </PanelLayout>
     );
 }
