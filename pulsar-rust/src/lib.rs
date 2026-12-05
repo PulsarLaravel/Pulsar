@@ -69,6 +69,7 @@ pub struct PanelServiceProvider<U> {
     teams: Option<teams::TeamsHook<U>>,
     action_gate: Option<teams::ActionGate<U>>,
     action_ran: Option<teams::ActionRan<U>>,
+    markdown: Option<teams::MarkdownRenderer>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -93,6 +94,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             teams: None,
             action_gate: None,
             action_ran: None,
+            markdown: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -158,6 +160,16 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         Fut: Future<Output = laravel::Result<bool>> + Send + 'static,
     {
         self.action_gate = Some(teams::action_gate(gate));
+        self
+    }
+
+    pub fn markdown_renderer<F, Fut>(mut self, render: F) -> Self
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        self.markdown = Some(Arc::new(move |source| Box::pin(render(source))));
+
         self
     }
 
@@ -296,6 +308,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(registry);
         app.instance(hooks);
+        app.instance(teams::Markdown(self.markdown.clone()));
         for registration in &self.registrations {
             registration(app);
         }

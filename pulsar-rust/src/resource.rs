@@ -642,6 +642,7 @@ where
 
     let mut values = values_of(&shown, &record, View::Detail, &related);
     load_checklists(user, &shown, &record, View::Detail, &mut values).await?;
+    render_markdown(&shown, &mut values).await?;
     let runnable = runnable_actions::<R>(user, &record, true).await?;
 
     let mut props = Props::new();
@@ -977,8 +978,12 @@ async fn describe_fields<U: Clone>(
     view: View,
 ) -> laravel::Result<Vec<Value>> {
     let mut descriptors = Vec::new();
+    let rendered = crate::teams::markdown_renderer().await?.is_some();
     for field in fields.iter().filter(|field| field.shows_on(view)) {
         let mut descriptor = field.descriptor(user).await?;
+        if field.is_markdown() {
+            descriptor["rendered"] = json!(rendered);
+        }
         if let Some(checklist) = field.checklist_parts() {
             let options = (checklist.options)(user.clone()).await?;
             descriptor["options"] =
@@ -1203,6 +1208,27 @@ async fn load_checklists<M: Model, U: Clone>(
     Ok(())
 }
 
+async fn render_markdown<M: Model, U>(
+    fields: &[Field<M, U>],
+    values: &mut Map<String, Value>,
+) -> laravel::Result<()> {
+    let Some(render) = crate::teams::markdown_renderer().await? else {
+        return Ok(());
+    };
+    for field in fields.iter().filter(|field| field.is_markdown()) {
+        let Some(source) = values.get(field.attribute).and_then(Value::as_str) else {
+            continue;
+        };
+        if source.is_empty() {
+            continue;
+        }
+        let html = render(source.to_owned()).await?;
+        values.insert(field.attribute.to_owned(), Value::String(html));
+    }
+
+    Ok(())
+}
+
 fn printed(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -1215,6 +1241,9 @@ async fn checked_list<M: Model, U: Clone>(
     field: &Field<M, U>,
     value: &Value,
 ) -> laravel::Result<Result<Vec<Value>, String>> {
+    if field.is_tags() {
+        return Ok(field.checked_tags(value));
+    }
     let Some(posted) = value.as_array() else {
         return Ok(Err(field.type_message()));
     };

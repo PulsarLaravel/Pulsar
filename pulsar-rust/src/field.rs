@@ -57,6 +57,10 @@ type ChecklistLoad<M, U> =
 type ChecklistSave<M, U> =
     Arc<dyn Fn(U, M, Vec<Value>) -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
+const MAX_TAGS: usize = 20;
+
+const MAX_TAG_LENGTH: usize = 50;
+
 pub(crate) struct Checklist<M, U> {
     pub options: ChecklistOptions<U>,
     pub load: ChecklistLoad<M, U>,
@@ -244,6 +248,102 @@ impl<M: Model, U> Field<M, U> {
         });
 
         field
+    }
+
+    pub fn markdown<T: TextValue>(label: &'static str, column: Column<M, T>) -> Self
+    where
+        Column<M, T>: Copy + Send + Sync + 'static,
+    {
+        let mut field = Self::bind(label, "markdown", column);
+        field.hide_index = true;
+
+        field
+    }
+
+    pub fn tags<Suggest, Suggested, Load, Loaded, Save, Saved>(
+        label: &'static str,
+        name: &'static str,
+        suggest: Suggest,
+        load: Load,
+        save: Save,
+    ) -> Self
+    where
+        Suggest: Fn(U) -> Suggested + Send + Sync + 'static,
+        Suggested: Future<Output = laravel::Result<Vec<String>>> + Send + 'static,
+        Load: Fn(U, M) -> Loaded + Send + Sync + 'static,
+        Loaded: Future<Output = laravel::Result<Vec<String>>> + Send + 'static,
+        Save: Fn(U, M, Vec<String>) -> Saved + Send + Sync + 'static,
+        Saved: Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        let mut field = Self::named::<String>(label, "tags", name);
+        field.hide_index = true;
+        field.checklist = Some(Checklist {
+            options: Arc::new(move |user| {
+                let suggested = suggest(user);
+                Box::pin(async move {
+                    let names = suggested.await?;
+
+                    Ok(names
+                        .into_iter()
+                        .map(|name| SelectOption::new(Value::String(name.clone()), name))
+                        .collect())
+                })
+            }),
+            load: Arc::new(move |user, record| {
+                let loaded = load(user, record);
+                Box::pin(async move {
+                    let names = loaded.await?;
+
+                    Ok(names.into_iter().map(Value::String).collect())
+                })
+            }),
+            save: Arc::new(move |user, record, values: Vec<Value>| {
+                let names = values
+                    .into_iter()
+                    .filter_map(|value| value.as_str().map(str::to_owned))
+                    .collect();
+                Box::pin(save(user, record, names))
+            }),
+        });
+
+        field
+    }
+
+    pub(crate) fn is_tags(&self) -> bool {
+        self.component == "tags"
+    }
+
+    pub(crate) fn is_markdown(&self) -> bool {
+        self.component == "markdown"
+    }
+
+    pub(crate) fn checked_tags(&self, value: &Value) -> Result<Vec<Value>, String> {
+        let Some(posted) = value.as_array() else {
+            return Err(self.type_message());
+        };
+        let mut names: Vec<Value> = Vec::with_capacity(posted.len());
+        for item in posted.iter().filter(|item| !item.is_null()) {
+            let Some(text) = item.as_str() else {
+                return Err(self.type_message());
+            };
+            let name = text.trim();
+            if name.is_empty() || names.iter().any(|known| known == name) {
+                continue;
+            }
+            if name.chars().count() > MAX_TAG_LENGTH {
+                return Err(self.message(
+                    "tag_max",
+                    "Each tag may not be longer than 50 characters.",
+                    &[],
+                ));
+            }
+            names.push(Value::String(name.to_owned()));
+        }
+        if names.len() > MAX_TAGS {
+            return Err(self.message("tags_max", "There may not be more than 20 tags.", &[]));
+        }
+
+        Ok(names)
     }
 
     pub fn computed(mut self, read: impl Fn(&M) -> Value + Send + Sync + 'static) -> Self {
@@ -746,6 +846,9 @@ impl<M: Model, U> Field<M, U> {
         if let Some(places) = self.places {
             object.insert("places".into(), json!(places));
         }
+        if self.is_markdown() {
+            object.insert("rendered".into(), json!(false));
+        }
         if let Some(min) = &self.min_decimal {
             object.insert("min".into(), json!(min.to_string()));
         }
@@ -767,7 +870,7 @@ fn expected_kind(component: &str) -> &'static str {
         "number" => "whole number",
         "date" => "date",
         "decimal" => "decimal number",
-        "checklist" => "list",
+        "checklist" | "tags" => "list",
         _ => "text value",
     }
 }

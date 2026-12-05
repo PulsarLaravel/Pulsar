@@ -48,6 +48,18 @@ pub(crate) type ActionRan<U> = Arc<
         + Sync,
 >;
 
+pub(crate) type MarkdownRenderer =
+    Arc<dyn Fn(String) -> BoxFuture<'static, laravel::Result<String>> + Send + Sync>;
+
+#[derive(Clone)]
+pub(crate) struct Markdown(pub Option<MarkdownRenderer>);
+
+pub(crate) async fn markdown_renderer() -> laravel::Result<Option<MarkdownRenderer>> {
+    let markdown = laravel::resolve::<Markdown>().await?;
+
+    Ok(markdown.0.clone())
+}
+
 pub(crate) type RequestHook =
     Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
 
