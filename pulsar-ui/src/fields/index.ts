@@ -8,8 +8,10 @@ import { ColorField } from './ColorField';
 import { DateField } from './DateField';
 import { DateTimeField } from './DateTimeField';
 import { DecimalField } from './DecimalField';
+import { MarkdownField } from './MarkdownField';
 import { NumberField } from './NumberField';
 import { SelectField } from './SelectField';
+import { TagsField } from './TagsField';
 import { TextField } from './TextField';
 import type { FieldComponents } from './types';
 
@@ -25,6 +27,8 @@ export const fields: Partial<Record<FieldDescriptor['component'], FieldComponent
     belongs_to: BelongsToField,
     morph_to: MorphToField,
     checklist: ChecklistField,
+    markdown: MarkdownField,
+    tags: TagsField,
 };
 
 export function fieldComponents(component: FieldDescriptor['component']): FieldComponents {
@@ -45,6 +49,9 @@ export function typedValues(
 function typedValue(field: FieldDescriptor, submitted: unknown) {
     if (field.component === 'checklist') {
         return checkedValues(field, submitted);
+    }
+    if (field.component === 'tags') {
+        return tagNames(submitted);
     }
     if (submitted === undefined || submitted === '') {
         return null;
@@ -68,4 +75,12 @@ function checkedValues(field: FieldDescriptor, submitted: unknown) {
     return (field.options ?? [])
         .filter((option) => ticked.includes(String(option.value)))
         .map((option) => option.value);
+}
+
+function tagNames(submitted: unknown) {
+    if (!Array.isArray(submitted)) {
+        return [];
+    }
+
+    return submitted.map((name) => String(name).trim()).filter((name) => name !== '');
 }

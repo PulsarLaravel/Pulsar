@@ -23,3 +23,16 @@ test('a checklist submits the ticked option values, or none', () => {
     expect(typedValues([checklist], { roles: ['2'] })).toEqual({ roles: [2] });
     expect(typedValues([checklist], {})).toEqual({ roles: [] });
 });
+
+test('tags submit their trimmed names, or none', () => {
+    const tags = {
+        attribute: 'features',
+        label: 'Features',
+        component: 'tags' as const,
+        required: false,
+        visibility: { index: false, detail: true, form: true },
+    };
+
+    expect(typedValues([tags], { features: [' Wi-Fi ', '', 'Cooler'] })).toEqual({ features: ['Wi-Fi', 'Cooler'] });
+    expect(typedValues([tags], {})).toEqual({ features: [] });
+});

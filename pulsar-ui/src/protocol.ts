@@ -244,7 +244,9 @@ export interface FieldDescriptor {
         | 'badge'
         | 'color'
         | 'decimal'
-        | 'checklist';
+        | 'checklist'
+        | 'markdown'
+        | 'tags';
     required: boolean;
     min?: number | string;
     max?: number | string;
@@ -258,6 +260,7 @@ export interface FieldDescriptor {
         [k: string]: 'success' | 'info' | 'warning' | 'danger' | 'neutral';
     };
     places?: number;
+    rendered?: boolean;
     visibility: {
         index: boolean;
         detail: boolean;

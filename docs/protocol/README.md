@@ -70,9 +70,9 @@ Error responses:
   attribute,
   label,
   component: "text" | "number" | "select" | "datetime" | "date" | "decimal" | "color" | "badge"
-           | "belongs_to" | "has_many" | "morph_to" | "morph_many",
+           | "belongs_to" | "has_many" | "morph_to" | "morph_many" | "checklist" | "markdown" | "tags",
   required: bool,
-  min?, max?, suffix?, grouped?, places?,
+  min?, max?, suffix?, grouped?, places?, rendered?,
   options?: [{value, label}],
   resource?, locked?,
   types?: [{value, resource, label}],
@@ -194,6 +194,18 @@ runs from UTC midnight N−1 days ago to UTC midnight tomorrow; the previous per
 which forms and detail pages use to group them. Its value in rows, records and form values is an array of option
 values, and a form posts an array. Every posted value must be one of the options; anything else is a 422 on the
 field.
+
+**Markdown.** A `markdown` field's column holds Markdown source. Form values are the source. On detail pages,
+when `rendered` is `true`, the value is HTML the server rendered and sanitised (no raw HTML, no unsafe links), and
+the UI inserts it as HTML. When `rendered` is `false` the value is the source, shown as text. The markup of rendered
+HTML comes from each backend's Markdown renderer and may differ between backends in attributes and whitespace; the
+text and structure don't.
+
+**Tags.** A `tags` field is a multi-value field that isn't a column. Its value is an array of tag names and a form
+posts an array of names. `options` are suggestions, not a limit: any name may be posted. The server trims names,
+drops empty ones and repeats, and answers 422 on the field when a name is longer than 50 characters
+(`Each tag may not be longer than 50 characters.`) or there are more than 20 (`There may not be more than 20
+tags.`).
 
 **Teams.** When the panel has teams, every page shares `team`: `{current: {id, label} | null, options: [{id,
 label}]}`, ids as strings. Without teams, or for a guest, `team` is `null`. The current team is kept in the

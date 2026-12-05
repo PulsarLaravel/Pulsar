@@ -34,7 +34,9 @@
                 "badge",
                 "color",
                 "decimal",
-                "checklist"
+                "checklist",
+                "markdown",
+                "tags"
             ]
         },
         "required": {
@@ -92,6 +94,9 @@
         "places": {
             "type": "integer",
             "minimum": 0
+        },
+        "rendered": {
+            "type": "boolean"
         },
         "visibility": {
             "type": "object",
