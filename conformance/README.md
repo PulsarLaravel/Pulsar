@@ -31,3 +31,24 @@ ran. `captures/` is generated and ignored by git.
 
 If the two languages disagree, the bug is in the language that departs from the contract. Fix it there, starting
 with a failing test in that language.
+
+## Browser flows
+
+`npm run e2e` (in `conformance/`) runs the main spec's UI-level flows in Chromium against both demos, with the same
+assertions for each:
+
+- the dashboard's metrics, a lens, check-out and check-in with a damage photo, an assignment refused by the location
+  rule and then made, taking a car out of rotation (the UI's "create" flow: reservations are only created by the fleet
+  rules), the assistant's confirm flow, and MCP calls with a token made on the Tokens page.
+
+How it runs:
+
+- `e2e/serve.mjs go|rust` builds the demo, points `DATABASE_URL` at a scratch SQLite file in the OS temp directory,
+  migrates it fresh, seeds it and serves on 8791 (Go) or 8792 (Rust). It refuses to migrate a database that already
+  has migrations, so a misconfigured run can't wipe a dev database.
+- `e2e/stub-model.mjs` (port 8790) answers the Messages API's streaming format: a `reservations_remove_driver` tool
+  call first, then a closing text once it sees a tool result. Both demos reach it through `ANTHROPIC_BASE_URL`.
+- Playwright starts all three servers; one worker runs the flows in order, each on its own records.
+
+Playwright is pinned to 1.65.2, whose Chromium build may already be cached; otherwise run `npx playwright install
+chromium` once. The browser flows aren't part of `node run.mjs`, which stays the fast contract run.
