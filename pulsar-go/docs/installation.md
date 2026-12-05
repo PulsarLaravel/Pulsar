@@ -54,6 +54,8 @@ func configurePanel(options *panel.Options) {
 | `ActionGate` | Decides whether the current user may run an action, on top of its `Can`. The permission integration sets it. |
 | `RenderMarkdown` | Renders Markdown fields on detail pages. The markdown integration sets it. See [Markdown](markdown.md). |
 | `UploadDisk` | The disk uploads wait on until a form is saved. Defaults to `local`. See [Media](media.md). |
+| `AI` | The assistant's provider: `anthropic.FromEnv(options.Env)`. See [The assistant](ai.md). |
+| `Env` | The app's environment, read-only, for integrations that read settings. |
 | `MCP` | Serves MCP and the API tokens page: `panel.MCP[models.User]()`. See [MCP](mcp.md). |
 | `Tools` | Custom tools agents can call. See [Tools](tools.md). |
 | `ToolGate` | Decides whether the current user may use a custom tool. The permission integration sets it. |

@@ -33,6 +33,7 @@ for the task:
 | Exporting records to CSV or Excel and importing them back | `spreadsheets.md` |
 | API tokens and the MCP server for agents | `mcp.md` |
 | Built-in and custom tools that agents call | `tools.md` |
+| The assistant side panel, its provider and conversations | `ai.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.

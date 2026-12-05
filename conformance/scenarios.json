@@ -1418,5 +1418,16 @@
       "id": "abc",
       "method": "resources/list"
     }
+  },
+  {
+    "name": "ai-conversation-without-provider",
+    "method": "GET",
+    "path": "/admin/ai/conversation?resource=cars",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]

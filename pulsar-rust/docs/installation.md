@@ -47,6 +47,7 @@ pub fn configure() -> ApplicationBuilder {
   renderer. See [Markdown](markdown.md).
 - `upload_disk(name)` sets the disk uploads wait on until a form is saved. It defaults to `local`. See
   [Media](media.md).
+- `ai_from_env(panel::ai::anthropic::from_env)` (or `ai(provider)`) adds the assistant. See [The assistant](ai.md).
 - `mcp()` serves MCP and the API tokens page; `tool::<T>()` adds a custom tool (before `permissions`). See
   [MCP](mcp.md) and [Tools](tools.md).
 - `spreadsheets(...)` reads and writes CSV and Excel files for export and import; the `spatie-simple-excel` feature
