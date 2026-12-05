@@ -2,7 +2,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use laravel::db::{IntoExpr, Values};
+use laravel::db::{Condition, IntoExpr, Values};
 use laravel::model::ComparableTo;
 use laravel::model::{Column, Model};
 use laravel::numeric::Decimal;
@@ -12,9 +12,11 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::relations::{Children, MorphColumns, MorphTarget, Relation};
+use crate::filter::{Filter, variant_options};
+use crate::relations::{Children, MorphColumns, MorphTarget, OptionsLookup, Relation};
 use crate::resource::Resource;
 
+#[derive(Clone)]
 pub struct SelectOption {
     pub value: Value,
     pub label: String,
@@ -31,6 +33,8 @@ type Reader<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
 pub struct WrongType;
 
 type Writer = Arc<dyn Fn(Values, Value) -> Result<Values, WrongType> + Send + Sync>;
+
+type Equals = Arc<dyn Fn(Value) -> Option<Condition> + Send + Sync>;
 
 pub struct Field<M, U> {
     pub attribute: &'static str,
@@ -57,6 +61,8 @@ pub struct Field<M, U> {
     read: Reader<M>,
     write: Writer,
     messages: Vec<(&'static str, &'static str)>,
+    filterable: bool,
+    equals: Equals,
 }
 
 impl<M: Model, U> Field<M, U> {
@@ -187,6 +193,12 @@ impl<M: Model, U> Field<M, U> {
                 Ok(values.set(attribute, typed))
             }),
             messages: Vec::new(),
+            filterable: false,
+            equals: Arc::new(move |value: Value| {
+                let typed: T = serde_json::from_value(value).ok()?;
+
+                Some(laravel::db::col(attribute).eq(typed))
+            }),
         }
     }
 
@@ -248,6 +260,80 @@ impl<M: Model, U> Field<M, U> {
         self.hide_form = true;
 
         self
+    }
+
+    pub fn filterable(mut self) -> Self {
+        self.filterable = true;
+
+        self
+    }
+
+    pub(crate) fn is_filterable(&self) -> bool {
+        self.filterable
+    }
+
+    pub(crate) fn filter_kind(&self) -> Option<&'static str> {
+        match self.component {
+            "select" | "badge" | "belongs_to" => Some("select"),
+            "date" | "datetime" => Some("date_range"),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn filter(&self) -> Option<Filter<M, U>>
+    where
+        U: 'static,
+    {
+        if !self.filterable {
+            return None;
+        }
+        let kind = self.filter_kind()?;
+        let attribute = self.attribute;
+        if kind == "date_range" {
+            return Some(Filter {
+                key: attribute,
+                label: self.label,
+                kind,
+                options: None,
+                apply: Arc::new(move |_user, mut query, input| {
+                    if let Some(from) = input.from {
+                        query =
+                            query.filter(laravel::db::col(attribute).date().ge(from.to_string()));
+                    }
+                    if let Some(to) = input.to {
+                        query = query.filter(laravel::db::col(attribute).date().le(to.to_string()));
+                    }
+
+                    query
+                }),
+            });
+        }
+        let options: OptionsLookup<U> = if let Some(relation) = &self.relation {
+            relation.options.clone()
+        } else if let Some(lookup) = self.lookup {
+            Arc::new(move |user| lookup(user))
+        } else {
+            let fixed = variant_options(&self.variants);
+            Arc::new(move |_user| {
+                let fixed = fixed.clone();
+
+                Box::pin(async move { Ok(fixed) })
+            })
+        };
+        let equals = self.equals.clone();
+
+        Some(Filter {
+            key: attribute,
+            label: self.label,
+            kind,
+            options: Some(options),
+            apply: Arc::new(move |_user, query, input| {
+                match input.selected.clone().and_then(|value| equals(value)) {
+                    Some(condition) => query.filter(condition),
+                    None => query,
+                }
+            }),
+        })
     }
 
     pub fn is_searchable(&self) -> bool {
@@ -638,6 +724,8 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             read: Arc::new(|_: &M| Value::Null),
             write: Arc::new(|_: Values, _: Value| Err(WrongType)),
             messages: Vec::new(),
+            filterable: false,
+            equals: Arc::new(|_: Value| None),
         }
     }
 }

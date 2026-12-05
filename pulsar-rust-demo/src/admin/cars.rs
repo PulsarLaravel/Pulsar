@@ -2,13 +2,17 @@ use std::future::Future;
 use std::pin::Pin;
 
 use laravel::auth::Access;
-use laravel::db::Builder;
-use panel::{Field, Resource, SelectOption};
+use laravel::db::{self, Builder, col};
+use laravel::model::MorphType;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use laravel::time::tz::TimeZone;
+use panel::{Field, Filter, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, UnavailabilitiesResource};
-use crate::models::{Car, User};
+use crate::models::{Car, Reservation, Unavailability, User};
 use crate::policies::CarPolicy;
 
 pub struct CarsResource;
@@ -41,27 +45,33 @@ impl Resource for CarsResource {
                     ("required", "Every car needs a license plate."),
                     ("unique", "That plate is already registered to another car."),
                 ]),
-            Field::belongs_to::<LocationsResource>("Location", Car::location_id).required(),
+            Field::belongs_to::<LocationsResource>("Location", Car::location_id)
+                .required()
+                .filterable(),
             Field::color("Color", Car::color).hide_from_index(),
             Field::number("Mileage", Car::mileage)
                 .required()
                 .min(0)
                 .suffix("mi")
                 .grouped(),
-            Field::select("Fuel type", Car::fuel_type, fuel_options).required(),
+            Field::select("Fuel type", Car::fuel_type, fuel_options)
+                .required()
+                .filterable(),
             Field::number("Seats", Car::seats)
                 .required()
                 .min(1)
                 .max(9)
                 .hide_from_index(),
-            Field::badge("Status", Car::status).map([
-                ("available", "success"),
-                ("out", "info"),
-                ("maintenance", "warning"),
-            ]),
+            Field::badge("Status", Car::status)
+                .map([("available", "success"), ("out", "info"), ("maintenance", "warning")])
+                .filterable(),
             Field::datetime("Updated", Car::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
         ]
+    }
+
+    fn filters() -> Vec<Filter<Car, User>> {
+        vec![Filter::date_range("available", "Available between", available_between)]
     }
 
     fn query() -> Builder<Car> {
@@ -126,4 +136,31 @@ fn fuel_options(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result<Vec
             },
         ])
     })
+}
+
+fn midnight(date: Date) -> Option<Timestamp> {
+    date.to_zoned_datetime(TimeZone::UTC)
+        .ok()
+        .map(|zoned| zoned.timestamp())
+}
+
+fn available_between(_user: &User, query: Builder<Car>, from: Option<Date>, to: Option<Date>) -> Builder<Car> {
+    let start = from.and_then(midnight);
+    let end = to.and_then(|to| to.tomorrow().ok()).and_then(midnight);
+    let mut unavailable = Unavailability::query()
+        .filter(Unavailability::unavailable_type.eq(MorphType::of::<Car>()))
+        .filter(col("unavailabilities.unavailable_id").eq(col("cars.id")));
+    let mut reserved = Reservation::query()
+        .filter(Reservation::status.is_in(vec!["pending", "active"]))
+        .filter(col("reservations.car_id").eq(col("cars.id")));
+    if let Some(end) = end {
+        unavailable = unavailable.filter(Unavailability::starts_at.lt(end));
+        reserved = reserved.filter(Reservation::starts_at.lt(end));
+    }
+    if let Some(start) = start {
+        unavailable = unavailable.filter(Unavailability::ends_at.gt(start));
+        reserved = reserved.filter(Reservation::ends_at.gt(start));
+    }
+
+    query.filter(!db::exists(unavailable)).filter(!db::exists(reserved))
 }

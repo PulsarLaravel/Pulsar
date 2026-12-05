@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
@@ -10,6 +11,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::field::{Field, View, searchable_condition};
+use crate::filter::{Filter, valid_filter_key};
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
 use laravel::inertia::{self, Props};
 
@@ -36,6 +38,10 @@ pub trait Resource: Send + Sync + 'static {
     const NAME: &'static str;
 
     fn fields() -> Vec<Field<Self::Model, Self::User>>;
+
+    fn filters() -> Vec<Filter<Self::Model, Self::User>> {
+        Vec::new()
+    }
 
     fn query() -> Builder<Self::Model>;
 
@@ -88,6 +94,7 @@ pub trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         search: &'a str,
         page: u64,
+        params: &'a HashMap<String, String>,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
 
     fn show<'a>(
@@ -148,7 +155,7 @@ where
             ));
         }
 
-        Ok(())
+        validate_filters::<R>()
     }
 
     fn check_relations(&self, keys: &[&'static str]) -> Result<(), String> {
@@ -183,8 +190,9 @@ where
         user: &'a R::User,
         search: &'a str,
         page: u64,
+        params: &'a HashMap<String, String>,
     ) -> BoxFuture<'a, laravel::Result<Value>> {
-        Box::pin(index_page::<R>(user, search, page))
+        Box::pin(index_page::<R>(user, search, page, params))
     }
 
     fn show<'a>(
@@ -263,15 +271,89 @@ pub fn valid_key(key: &str) -> bool {
         })
 }
 
+fn filter_list<R: Resource>(fields: &[Field<R::Model, R::User>]) -> Vec<Filter<R::Model, R::User>> {
+    fields
+        .iter()
+        .filter_map(Field::filter)
+        .chain(R::filters())
+        .collect()
+}
+
+fn validate_filters<R: Resource>() -> Result<(), String> {
+    let fields = R::fields();
+    if let Some(field) = fields
+        .iter()
+        .find(|field| field.is_filterable() && field.filter_kind().is_none())
+    {
+        return Err(format!(
+            "panel: field {:?} on {:?} can't be filtered",
+            field.attribute,
+            R::KEY
+        ));
+    }
+    let mut seen = HashSet::new();
+    for filter in filter_list::<R>(&fields) {
+        if !valid_filter_key(filter.key) {
+            return Err(format!(
+                "panel: filter key {:?} on {:?} must start with a lowercase letter and use only lowercase letters, digits and underscores",
+                filter.key,
+                R::KEY
+            ));
+        }
+        if !seen.insert(filter.key) {
+            return Err(format!(
+                "panel: two filters on {:?} use the key {:?}",
+                R::KEY,
+                filter.key
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+async fn filtered<R: Resource>(
+    user: &R::User,
+    fields: &[Field<R::Model, R::User>],
+    mut query: Builder<R::Model>,
+    params: &HashMap<String, String>,
+) -> laravel::Result<(Builder<R::Model>, Vec<Value>)> {
+    let mut descriptors = Vec::new();
+    for filter in filter_list::<R>(fields) {
+        let mut descriptor =
+            json!({ "key": filter.key, "label": filter.label, "kind": filter.kind });
+        let options = match &filter.options {
+            Some(lookup) => lookup(user).await?,
+            None => Vec::new(),
+        };
+        if filter.options.is_some() {
+            descriptor["options"] = options
+                .iter()
+                .map(|option| json!({ "value": option.value, "label": option.label }))
+                .collect();
+        }
+        let (input, value) = filter.read(params, &options);
+        if !value.is_null() {
+            query = (filter.apply)(user, query, &input);
+        }
+        descriptor["value"] = value;
+        descriptors.push(descriptor);
+    }
+
+    Ok((query, descriptors))
+}
+
 async fn index_page<R: Resource>(
     user: &R::User,
     search: &str,
     page: u64,
+    params: &HashMap<String, String>,
 ) -> laravel::Result<Value> {
     R::view_any(user).await?.authorize()?;
 
     let fields = R::fields();
-    let mut query = R::scope(user, R::query()).await?;
+    let query = R::scope(user, R::query()).await?;
+    let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
     }
@@ -297,7 +379,7 @@ async fn index_page<R: Resource>(
             "last_page": total.div_ceil(PAGE_SIZE).max(1),
         },
         "search": search,
-        "filters": [],
+        "filters": filters,
         "lenses": [],
     }))
 }

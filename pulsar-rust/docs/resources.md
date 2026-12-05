@@ -151,6 +151,43 @@ Records the user's `view_any` or `scope` doesn't allow never appear, and the tot
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags come from the
 same policies the server enforces. A record outside the scope returns `404`, the same as a missing one.
 
+## Filters
+
+A filter narrows the list. It always runs after the resource's `scope`, so it can never show more than the user
+could already see.
+
+Call `.filterable()` on a field for a filter with no query code:
+
+| Field | Filter |
+| --- | --- |
+| `Field::select` | a select of the field's options; `column = value` |
+| `Field::badge` | a select of the `map` keys, sorted, labelled with a capital first letter |
+| `Field::belongs_to` | a select of the related resource's records in scope, as on the form |
+| `Field::date`, `Field::datetime` | a from–to date range; the `to` day is included whole |
+
+`.filterable()` on any other field fails at boot with `panel: field "make" on "cars" can't be filtered`.
+
+For anything one column can't express, return custom filters from `filters()`:
+
+```rust
+fn filters() -> Vec<Filter<Car, User>> {
+    vec![Filter::date_range("available", "Available between", available_between)]
+}
+```
+
+- `Filter::select(key, label, options, apply)` gets the chosen option's value as a `&str`.
+- `Filter::boolean(key, label, apply)` runs when the box is ticked.
+- `Filter::date_range(key, label, apply)` gets `from` and `to` as `Option<Date>`.
+
+`apply` receives the signed-in user and the scoped query and returns the narrowed query. It is synchronous; build
+the conditions you need, such as `db::exists(...)` subqueries, rather than loading records. Keys use lowercase
+letters, digits and underscores, and two filters on a resource can't share one. Field filters come first, in field
+order, then custom filters.
+
+Filters live in the URL: `filter_<key>=<value>`, `filter_<key>=1`, and `filter_<key>_from` / `filter_<key>_to` as
+`YYYY-MM-DD`. A value outside a select's options (another company's location, say), a boolean other than `1`, a date
+in another format and an unknown key are ignored. The page reports only the filters that applied.
+
 ## Creating, editing and deleting
 
 The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/{key}`. The edit form at

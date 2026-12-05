@@ -1,4 +1,5 @@
 mod field;
+mod filter;
 mod inertia;
 mod login;
 mod pages;
@@ -22,6 +23,7 @@ use laravel::routing::RouteGroup;
 use serde_json::{Map, Value};
 
 pub use field::{Field, SelectOption, View};
+pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use resource::{Erased, ErasedResource, Registry, Resource, read, update};
 pub use share::Share;

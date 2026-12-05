@@ -35,7 +35,7 @@ impl Resource for UnavailabilitiesResource {
                 ("sick", "danger"),
                 ("other", "neutral"),
             ]),
-            Field::datetime("Starts", Unavailability::starts_at),
+            Field::datetime("Starts", Unavailability::starts_at).filterable(),
             Field::datetime("Ends", Unavailability::ends_at),
             Field::text("Notes", Unavailability::notes).hide_from_index(),
         ]

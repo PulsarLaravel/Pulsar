@@ -33,11 +33,24 @@ pub struct IndexQuery {
     page: Option<String>,
 }
 
+fn query_params(request: &Request) -> HashMap<String, String> {
+    request
+        .full_url()
+        .split_once('?')
+        .map(|(_, query)| {
+            form_urlencoded::parse(query.as_bytes())
+                .into_owned()
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub async fn index<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<ResourceParams>,
     Query(query): Query<IndexQuery>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
@@ -46,7 +59,9 @@ pub async fn index<U: Authenticatable>(
     let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
     let search = query.search.unwrap_or_default();
 
-    let props = resource.index(&user, &search, page).await?;
+    let props = resource
+        .index(&user, &search, page, &query_params(&request))
+        .await?;
 
     Ok(inertia::render("Panel/ResourceIndex", props))
 }
@@ -65,17 +80,9 @@ pub async fn show<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let url = request.full_url();
-    let query: HashMap<String, String> = url
-        .split_once('?')
-        .map(|(_, query)| {
-            form_urlencoded::parse(query.as_bytes())
-                .into_owned()
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let props = resource.show(&user, id, RelationParams::new(query)).await?;
+    let props = resource
+        .show(&user, id, RelationParams::new(query_params(&request)))
+        .await?;
 
     Ok(inertia::render("Panel/ResourceDetail", props))
 }

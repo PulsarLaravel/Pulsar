@@ -1,10 +1,12 @@
 use laravel::auth::Access;
-use laravel::db::Builder;
-use panel::{Field, Resource};
+use laravel::db::{self, Builder, col};
+use laravel::model::MorphType;
+use laravel::time::{Dates, ToSpan};
+use panel::{Field, Filter, Resource};
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, UnavailabilitiesResource};
-use crate::models::{Driver, User};
+use crate::models::{Driver, Unavailability, User};
 use crate::policies::DriverPolicy;
 
 pub struct DriversResource;
@@ -20,7 +22,9 @@ impl Resource for DriversResource {
     fn fields() -> Vec<Field<Driver, User>> {
         vec![
             Field::text("Name", Driver::name).required().max(80).searchable(),
-            Field::belongs_to::<LocationsResource>("Location", Driver::location_id).required(),
+            Field::belongs_to::<LocationsResource>("Location", Driver::location_id)
+                .required()
+                .filterable(),
             Field::text("Phone", Driver::phone).max(30).hide_from_index(),
             Field::text("Email", Driver::email).max(120).searchable(),
             Field::text("License number", Driver::license_number)
@@ -29,15 +33,27 @@ impl Resource for DriversResource {
                 .unique()
                 .searchable()
                 .messages([("unique", "That license is already on file for another driver.")]),
-            Field::date("License expiry", Driver::license_expiry).required(),
+            Field::date("License expiry", Driver::license_expiry)
+                .required()
+                .filterable(),
             Field::decimal("Rating", Driver::rating)
                 .places(2)
                 .min_decimal("0")
                 .max_decimal("5"),
-            Field::badge("Status", Driver::status).map([("active", "success"), ("inactive", "neutral")]),
+            Field::badge("Status", Driver::status)
+                .map([("active", "success"), ("inactive", "neutral")])
+                .filterable(),
             Field::datetime("Updated", Driver::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
         ]
+    }
+
+    fn filters() -> Vec<Filter<Driver, User>> {
+        vec![Filter::boolean(
+            "unavailable",
+            "Unavailable this week",
+            unavailable_this_week,
+        )]
     }
 
     fn query() -> Builder<Driver> {
@@ -79,4 +95,15 @@ impl Resource for DriversResource {
     async fn delete(user: &User, driver: &Driver) -> laravel::Result<Access> {
         DriverPolicy::delete(user, driver).await
     }
+}
+
+fn unavailable_this_week(_user: &User, query: Builder<Driver>) -> Builder<Driver> {
+    let now = laravel::now().timestamp();
+    let away = Unavailability::query()
+        .filter(Unavailability::unavailable_type.eq(MorphType::of::<Driver>()))
+        .filter(col("unavailabilities.unavailable_id").eq(col("drivers.id")))
+        .filter(Unavailability::starts_at.lt(now.plus(7.days())))
+        .filter(Unavailability::ends_at.gt(now));
+
+    query.filter(db::exists(away))
 }

@@ -18,7 +18,7 @@ type RelatedLookup<U> =
     Arc<dyn for<'a> Fn(&'a U, Vec<u64>) -> BoxFuture<'a, laravel::Result<Related>> + Send + Sync>;
 type ScopeCheck<U> =
     Arc<dyn for<'a> Fn(&'a U, u64) -> BoxFuture<'a, laravel::Result<bool>> + Send + Sync>;
-type OptionsLookup<U> =
+pub(crate) type OptionsLookup<U> =
     Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, laravel::Result<Vec<SelectOption>>> + Send + Sync>;
 
 type ListedCheck<U> =

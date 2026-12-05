@@ -54,6 +54,10 @@ async fn belongs_to_titles_load_in_one_query(app: Application) -> laravel::Resul
 
     let page: Value = serde_json::from_str(&response.text()).expect("a page object");
     assert_eq!(page["props"]["rows"].as_array().map(Vec::len), Some(25));
-    assert_eq!(location_queries.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        location_queries.load(Ordering::SeqCst),
+        2,
+        "one query for the row titles and one for the Location filter's options"
+    );
     Ok(())
 }
