@@ -124,6 +124,11 @@ pub fn annotate<C: Activity>(draft: &mut ActivityDraft) {
         draft
             .properties
             .insert("tool".to_owned(), Value::from(tool));
+        if let Some(conversation) = crate::tool_conversation() {
+            draft
+                .properties
+                .insert("conversation".to_owned(), Value::from(conversation));
+        }
     }
     if draft.causer.is_some() {
         return;

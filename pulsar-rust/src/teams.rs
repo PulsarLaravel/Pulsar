@@ -165,6 +165,19 @@ pub(crate) fn enter_tool(source: &str, name: &str) {
     context::add_hidden(TOOL_KEY, json!({ "source": source, "name": name }));
 }
 
+pub(crate) fn enter_ai_tool(name: &str, conversation: u64) {
+    context::add_hidden(
+        TOOL_KEY,
+        json!({ "source": "ai", "name": name, "conversation": conversation }),
+    );
+}
+
+pub fn tool_conversation() -> Option<u64> {
+    let call: Value = context::get_hidden(TOOL_KEY)?;
+
+    call["conversation"].as_u64()
+}
+
 pub fn tool_call() -> Option<(String, String)> {
     let call: Value = context::get_hidden(TOOL_KEY)?;
 

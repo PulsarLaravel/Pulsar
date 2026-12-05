@@ -41,6 +41,12 @@ pub trait Tool: Send + Sync + 'static {
 pub trait ErasedTool<U>: Send + Sync {
     fn name(&self) -> &'static str;
 
+    fn title(&self) -> &'static str;
+
+    fn read_only(&self) -> bool;
+
+    fn features(&self) -> Vec<&'static str>;
+
     fn describe(&self) -> Value;
 
     fn listed<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<bool>>;
@@ -65,6 +71,18 @@ pub(crate) struct CustomTools<U>(pub Vec<Arc<dyn ErasedTool<U>>>);
 impl<T: Tool> ErasedTool<T::User> for Entry<T> {
     fn name(&self) -> &'static str {
         T::NAME
+    }
+
+    fn title(&self) -> &'static str {
+        T::TITLE
+    }
+
+    fn read_only(&self) -> bool {
+        T::READ_ONLY
+    }
+
+    fn features(&self) -> Vec<&'static str> {
+        T::features()
     }
 
     fn describe(&self) -> Value {

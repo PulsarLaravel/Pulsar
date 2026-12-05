@@ -193,6 +193,12 @@ pub trait ErasedResource<U>: Send + Sync {
 
     fn tools(&self) -> Vec<ToolSpec>;
 
+    fn record_title<'a>(
+        &'a self,
+        user: &'a U,
+        id: u64,
+    ) -> BoxFuture<'a, laravel::Result<Option<String>>>;
+
     fn tool_listed<'a>(
         &'a self,
         user: &'a U,
@@ -336,6 +342,23 @@ where
 
     fn tools(&self) -> Vec<ToolSpec> {
         tools::specs::<R>()
+    }
+
+    fn record_title<'a>(
+        &'a self,
+        user: &'a R::User,
+        id: u64,
+    ) -> BoxFuture<'a, laravel::Result<Option<String>>> {
+        Box::pin(async move {
+            let Ok(record) = find_scoped::<R>(user, id).await else {
+                return Ok(None);
+            };
+            if !R::view(user, &record).await?.allowed() {
+                return Ok(None);
+            }
+
+            Ok(Some(R::title(&record)))
+        })
     }
 
     fn tool_listed<'a>(

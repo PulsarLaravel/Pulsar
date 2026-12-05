@@ -24,6 +24,7 @@ pub struct Shared<U> {
     pub name: String,
     pub path: String,
     pub tokens: bool,
+    pub ai: bool,
     pub describe: Option<Describe<U>>,
     pub share: Option<Share>,
     pub resources: Registry<U>,
@@ -47,13 +48,17 @@ impl<U: Authenticatable> Shared<U> {
         for (key, value) in app {
             props.insert(key, value);
         }
+        let ai_url = match self.ai {
+            true => json!(format!("{}/ai", self.path)),
+            false => Value::Null,
+        };
         let tokens_url = match self.tokens {
             true => json!(format!("{}/tokens", self.path)),
             false => Value::Null,
         };
         props.insert(
             "panel",
-            json!({ "name": self.name, "path": self.path, "tokens_url": tokens_url }),
+            json!({ "name": self.name, "path": self.path, "tokens_url": tokens_url, "ai_url": ai_url }),
         );
         props.insert("auth", json!({ "user": user }));
         props.insert("navigation", Value::Array(navigation));

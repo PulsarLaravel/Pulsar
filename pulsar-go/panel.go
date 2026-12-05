@@ -136,9 +136,8 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 			admin.Delete("/tokens/{id}", p.revokeToken)
 		}
 	})
-	app.Migrations(aiMigration)
+	app.Migrations(aiMigration, tokenMigration)
 	if p.options.MCP != nil {
-		app.Migrations(tokenMigration)
 		app.Bare(func(route *routing.Router, cfg *config.Config) {
 			endpoint := route.Prefix(p.options.Path)
 			endpoint.Get("/mcp", methodNotAllowed)

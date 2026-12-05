@@ -12,6 +12,7 @@ infer = "0.19"
 serde = "1.0.229"
 serde_json = "1.0.154"
 sha2 = "0.11.3"
+tracing = "0.1"
 spatie-laravel-permission = { version = "0.1.3", optional = true }
 spatie-laravel-activitylog = { version = "0.2.2", optional = true }
 spatie-laravel-markdown = { version = "0.1.2", optional = true }

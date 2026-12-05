@@ -5,7 +5,10 @@ use serde_json::{Map, Value, json};
 use crate::field::Field;
 use crate::mcp::{INVALID_PARAMS, RpcFailure, arguments_of};
 use crate::resource::Registry;
-use crate::tool::CustomTools;
+use std::sync::Arc;
+
+use crate::resource::ErasedResource;
+use crate::tool::{CustomTools, ErasedTool};
 
 pub enum ToolKind {
     Search,
@@ -333,4 +336,115 @@ pub(crate) fn result(blocks: Vec<Value>, failed: bool) -> Value {
         "structuredContent": { "blocks": blocks },
         "isError": failed,
     })
+}
+
+pub(crate) enum Found<U> {
+    Resource(Arc<dyn ErasedResource<U>>, ToolSpec),
+    Custom(Arc<dyn ErasedTool<U>>),
+}
+
+impl<U: Authenticatable> Found<U> {
+    pub(crate) fn title(&self) -> String {
+        match self {
+            Self::Resource(_, spec) => spec.title.clone(),
+            Self::Custom(tool) => tool.title().to_owned(),
+        }
+    }
+
+    pub(crate) fn read_only(&self) -> bool {
+        match self {
+            Self::Resource(_, spec) => spec.read_only,
+            Self::Custom(tool) => tool.read_only(),
+        }
+    }
+
+    async fn listed(&self, user: &U) -> laravel::Result<bool> {
+        match self {
+            Self::Resource(resource, spec) => resource.tool_listed(user, &spec.kind).await,
+            Self::Custom(tool) => tool.listed(user).await,
+        }
+    }
+
+    pub(crate) async fn execute(
+        &self,
+        user: &U,
+        arguments: Map<String, Value>,
+    ) -> laravel::Result<(Vec<Value>, bool)> {
+        if !self.listed(user).await? {
+            return Ok((failure_blocks(ToolFailure::unauthorized().message), true));
+        }
+        let outcome = match self {
+            Self::Resource(resource, spec) => {
+                resource.tool_call(user, &spec.kind, arguments).await?
+            }
+            Self::Custom(tool) => tool.call(user, arguments).await?,
+        };
+
+        Ok(match outcome {
+            Ok(blocks) => (blocks, false),
+            Err(failure) => (
+                vec![
+                    json!({ "type": "error", "message": failure.message, "errors": failure.errors }),
+                ],
+                true,
+            ),
+        })
+    }
+}
+
+pub(crate) fn failure_blocks(message: String) -> Vec<Value> {
+    vec![json!({ "type": "error", "message": message, "errors": {} })]
+}
+
+pub(crate) fn find<U: Authenticatable>(
+    resources: &Registry<U>,
+    custom: &CustomTools<U>,
+    name: &str,
+) -> Option<Found<U>> {
+    for resource in resources.iter() {
+        if let Some(spec) = resource.tools().into_iter().find(|spec| spec.name == name) {
+            return Some(Found::Resource(resource.clone(), spec));
+        }
+    }
+
+    custom
+        .0
+        .iter()
+        .find(|tool| tool.name() == name)
+        .map(|tool| Found::Custom(tool.clone()))
+}
+
+pub(crate) async fn ai_tools<U: Authenticatable>(
+    resources: &Registry<U>,
+    custom: &CustomTools<U>,
+    user: &U,
+) -> laravel::Result<Vec<Value>> {
+    Ok(list(resources, custom, user)
+        .await?
+        .into_iter()
+        .map(|tool| json!({ "name": tool["name"], "description": tool["description"], "input_schema": tool["inputSchema"] }))
+        .collect())
+}
+
+pub(crate) async fn featured<U: Authenticatable>(
+    resources: &Registry<U>,
+    custom: &CustomTools<U>,
+    user: &U,
+    key: &str,
+) -> laravel::Result<Vec<String>> {
+    let mut names = Vec::new();
+    if let Some(resource) = resources.find(key) {
+        for spec in resource.tools() {
+            if resource.tool_listed(user, &spec.kind).await? {
+                names.push(spec.name);
+            }
+        }
+    }
+    for tool in &custom.0 {
+        if tool.features().contains(&key) && tool.listed(user).await? {
+            names.push(tool.name().to_owned());
+        }
+    }
+
+    Ok(names)
 }

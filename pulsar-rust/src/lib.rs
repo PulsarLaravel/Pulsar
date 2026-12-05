@@ -1,6 +1,7 @@
 mod action;
 #[cfg(feature = "spatie-activitylog")]
 pub mod activity;
+pub mod ai;
 mod dashboard;
 mod field;
 mod filter;
@@ -48,12 +49,15 @@ pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
 pub use media::{MediaHooks, MediaItem, MediaSlot, StagedUpload};
+pub use resource::BoxFuture;
 pub use resource::{
     Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
 };
 pub use share::Share;
 pub use spreadsheet::{Cell, Spreadsheets};
-pub use teams::{PanelContext, Team, in_panel, panel_user_id, set_team, team_id, tool_call};
+pub use teams::{
+    PanelContext, Team, in_panel, panel_user_id, set_team, team_id, tool_call, tool_conversation,
+};
 pub use tokens::issue_token;
 pub use tool::{ErasedTool, Tool, search_records, text, validate_tool_names};
 
@@ -93,6 +97,7 @@ pub struct PanelServiceProvider<U> {
     mcp: Option<tokens::FindUser<U>>,
     tools: Vec<Arc<dyn ErasedTool<U>>>,
     tool_gate: Option<teams::ToolGate<U>>,
+    ai: Option<Arc<dyn ai::Provider>>,
     before_request: Vec<teams::RequestHook>,
     permission_names: Vec<String>,
     permission_error: Option<String>,
@@ -123,6 +128,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             mcp: None,
             tools: Vec::new(),
             tool_gate: None,
+            ai: None,
             before_request: Vec::new(),
             permission_names: Vec::new(),
             permission_error: None,
@@ -216,6 +222,16 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
                 .first()
                 .await
         }));
+        self
+    }
+
+    pub fn ai(mut self, provider: impl ai::Provider) -> Self {
+        self.ai = Some(Arc::new(provider));
+        self
+    }
+
+    pub fn ai_provider(mut self, provider: Option<Arc<dyn ai::Provider>>) -> Self {
+        self.ai = provider;
         self
     }
 
@@ -360,6 +376,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             name: name.clone(),
             path: path.clone(),
             tokens: self.mcp.is_some(),
+            ai: self.ai.is_some(),
             describe: self.describe.clone(),
             share: self.share.clone(),
             resources: registry.clone(),
@@ -393,6 +410,15 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         app.instance(teams::Markdown(self.markdown.clone()));
         app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
         app.instance(tool::CustomTools(self.tools.clone()));
+        app.migrations().add(token_migrations());
+        let ai_routes = self.ai.is_some();
+        if let Some(provider) = &self.ai {
+            app.instance(ai::Settings::<U> {
+                provider: provider.clone(),
+                name: name.clone(),
+                describe: self.describe.clone(),
+            });
+        }
         app.instance(media::UploadDisk(
             self.upload_disk
                 .clone()
@@ -442,6 +468,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             );
                             route.post("/uploads/{key}/{field}", media::upload::<U>);
                             route.post("/team", teams::switch::<U>);
+                            if ai_routes {
+                                route.get("/ai/conversation", ai::conversation::<U>);
+                                route.post("/ai/messages", ai::send::<U>);
+                                route.post("/ai/conversations/{id}/confirm", ai::confirm::<U>);
+                            }
                             if mcp_routes {
                                 route.get("/tokens", tokens::page::<U>);
                                 route.post("/tokens", tokens::create::<U>);
@@ -453,7 +484,6 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         let Some(find) = mcp else {
             return;
         };
-        app.migrations().add(token_migrations());
         app.instance(tokens::TokenGuard::<U> { find });
         app.instance(mcp::ServerName(name));
         let endpoint_gate = gate_for_mcp;
