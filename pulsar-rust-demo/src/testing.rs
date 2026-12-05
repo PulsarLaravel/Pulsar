@@ -1,3 +1,8 @@
+use std::path::Path;
+use std::sync::Once;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
 use laravel::Application;
 use laravel::config::filesystems::LocalDisk;
 use laravel::foundation::ApplicationBuilder;
@@ -9,6 +14,31 @@ pub fn create() -> Application {
 
 pub fn configure() -> ApplicationBuilder {
     for_testing(crate::configure())
+}
+
+static SCRATCH_APPS: AtomicU64 = AtomicU64::new(0);
+
+static STALE_SCRATCH: Once = Once::new();
+
+const STALE_AFTER: Duration = Duration::from_secs(600);
+
+fn remove_stale_scratch(parent: &Path) {
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return;
+    };
+    let own = format!("{}-", std::process::id());
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let stale = entry
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age > STALE_AFTER);
+        if stale && !name.starts_with(&own) {
+            std::fs::remove_dir_all(entry.path()).ok();
+        }
+    }
 }
 
 pub fn configure_with(panel: panel::PanelServiceProvider<crate::models::User>) -> ApplicationBuilder {
@@ -36,7 +66,10 @@ fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
             ("WORKFLOW_STORE", "memory"),
         ])
         .with_config(|config, _| {
-            let scratch = std::env::temp_dir().join(format!("pulsar-rust-demo-tests-{}", std::process::id()));
+            let parent = std::env::temp_dir().join("pulsar-rust-demo-tests");
+            STALE_SCRATCH.call_once(|| remove_stale_scratch(&parent));
+            let app = SCRATCH_APPS.fetch_add(1, Ordering::Relaxed);
+            let scratch = parent.join(format!("{}-{app}", std::process::id()));
             config
                 .filesystems
                 .add_disk("local", LocalDisk::new(scratch.to_string_lossy().into_owned()));
