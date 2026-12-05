@@ -91,7 +91,7 @@ async fn company_admin_sees_only_their_companys_cars(app: Application) -> larave
 
     assert_eq!(props["pagination"]["total"], acme_cars);
     for row in rows_of(&props) {
-        let location = row["values"]["location_id"].as_u64().expect("a location id");
+        let location = row["values"]["location_id"]["id"].as_u64().expect("a location id");
         assert!(
             ACME_LOCATIONS.contains(&location),
             "car {} is not at an Acme location",
@@ -222,7 +222,9 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
         props["navigation"],
         serde_json::json!([
             { "key": CarsResource::KEY, "label": "Cars", "href": "/admin/resources/cars" },
+            { "key": "companies", "label": "Companies", "href": "/admin/resources/companies" },
             { "key": DriversResource::KEY, "label": "Drivers", "href": "/admin/resources/drivers" },
+            { "key": "locations", "label": "Locations", "href": "/admin/resources/locations" },
         ])
     );
     Ok(())

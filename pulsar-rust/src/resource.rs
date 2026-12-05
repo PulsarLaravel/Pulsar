@@ -10,6 +10,9 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::field::{Field, View, searchable_condition};
+use crate::relations::related_value;
+
+type RelatedValues = std::collections::HashMap<&'static str, std::collections::HashMap<u64, Value>>;
 
 pub const PAGE_SIZE: u64 = 25;
 
@@ -235,9 +238,10 @@ async fn index_page<R: Resource>(
         .get()
         .await?;
 
+    let related = related_values(user, &fields, &records, View::Index).await?;
     let mut rows = Vec::with_capacity(records.len());
     for record in &records {
-        rows.push(index_row::<R>(user, &fields, record).await?);
+        rows.push(index_row::<R>(user, &fields, record, &related).await?);
     }
 
     Ok(json!({
@@ -258,6 +262,7 @@ async fn index_row<R: Resource>(
     user: &R::User,
     fields: &[Field<R::Model, R::User>],
     record: &R::Model,
+    related: &RelatedValues,
 ) -> laravel::Result<Value> {
     let view = R::view(user, record).await?.allowed();
     let update = R::update(user, record).await?.allowed();
@@ -265,7 +270,7 @@ async fn index_row<R: Resource>(
 
     Ok(json!({
         "id": R::record_id(record),
-        "values": values_of(fields, record, View::Index),
+        "values": values_of(fields, record, View::Index, related),
         "can": { "view": view, "update": update, "delete": delete },
     }))
 }
@@ -280,6 +285,8 @@ where
     let fields = R::fields();
     let update = R::update(user, &record).await?.allowed();
     let delete = R::delete(user, &record).await?.allowed();
+    let related =
+        related_values(user, &fields, std::slice::from_ref(&record), View::Detail).await?;
 
     Ok(json!({
         "resource": describe_resource::<R>(user).await?,
@@ -287,7 +294,7 @@ where
         "record": {
             "id": R::record_id(&record),
             "title": R::title(&record),
-            "values": values_of(&fields, &record, View::Detail),
+            "values": values_of(&fields, &record, View::Detail, &related),
             "can": { "update": update, "delete": delete },
         },
     }))
@@ -322,18 +329,66 @@ async fn describe_fields<U>(
 ) -> laravel::Result<Vec<Value>> {
     let mut descriptors = Vec::new();
     for field in fields.iter().filter(|field| field.shows_on(view)) {
-        descriptors.push(field.descriptor(user).await?);
+        let mut descriptor = field.descriptor(user).await?;
+        if let (Some(relation), View::Form) = (field.relation(), view) {
+            let options: Vec<Value> = (relation.options)(user)
+                .await?
+                .into_iter()
+                .map(|option| json!({ "value": option.value, "label": option.label }))
+                .collect();
+            descriptor["options"] = Value::Array(options);
+        }
+        descriptors.push(descriptor);
     }
 
     Ok(descriptors)
 }
 
-fn values_of<M: Model, U>(fields: &[Field<M, U>], record: &M, view: View) -> Map<String, Value> {
+fn values_of<M: Model, U>(
+    fields: &[Field<M, U>],
+    record: &M,
+    view: View,
+    related: &RelatedValues,
+) -> Map<String, Value> {
     fields
         .iter()
         .filter(|field| field.shows_on(view))
-        .map(|field| (field.attribute.to_owned(), field.value(record)))
+        .map(|field| {
+            let value = field.value(record);
+            let resolved = related
+                .get(field.attribute)
+                .zip(value.as_u64())
+                .and_then(|(values, id)| values.get(&id).cloned());
+
+            (field.attribute.to_owned(), resolved.unwrap_or(value))
+        })
         .collect()
+}
+
+async fn related_values<M: Model, U>(
+    user: &U,
+    fields: &[Field<M, U>],
+    records: &[M],
+    view: View,
+) -> laravel::Result<RelatedValues> {
+    let mut resolved = RelatedValues::new();
+    for field in fields.iter().filter(|field| field.shows_on(view)) {
+        let Some(relation) = field.relation() else {
+            continue;
+        };
+        let ids: Vec<u64> = records
+            .iter()
+            .filter_map(|record| field.value(record).as_u64())
+            .collect();
+        let related = (relation.related)(user, ids.clone()).await?;
+        let values = ids
+            .into_iter()
+            .map(|id| (id, related_value(id, &related, relation.href(id))))
+            .collect();
+        resolved.insert(field.attribute, values);
+    }
+
+    Ok(resolved)
 }
 
 pub async fn read<R: Resource>(user: &R::User, id: u64) -> laravel::Result<Value>
@@ -436,7 +491,7 @@ where
 
             (
                 "edit",
-                values_of(&fields, &record, View::Form),
+                values_of(&fields, &record, View::Form, &RelatedValues::new()),
                 json!({ "method": "put", "url": form_url::<R>(Some(id)) }),
             )
         }

@@ -2,7 +2,8 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use super::locations::{company_location_ids, location_options};
+use super::LocationsResource;
+use super::locations::company_location_ids;
 use crate::models::{Driver, User};
 use crate::policies::DriverPolicy;
 
@@ -19,7 +20,7 @@ impl Resource for DriversResource {
     fn fields() -> Vec<Field<Driver, User>> {
         vec![
             Field::text("Name", Driver::name).required().max(80).searchable(),
-            Field::select("Location", Driver::location_id, location_options).required(),
+            Field::belongs_to::<LocationsResource>("Location", Driver::location_id).required(),
             Field::text("Phone", Driver::phone).max(30).hide_from_index(),
             Field::text("Email", Driver::email).max(120).searchable(),
             Field::text("License number", Driver::license_number)

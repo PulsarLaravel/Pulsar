@@ -6,7 +6,8 @@ use laravel::db::Builder;
 use panel::{Field, Resource, SelectOption};
 use serde_json::json;
 
-use super::locations::{company_location_ids, location_options};
+use super::LocationsResource;
+use super::locations::company_location_ids;
 use crate::models::{Car, User};
 use crate::policies::CarPolicy;
 
@@ -40,7 +41,7 @@ impl Resource for CarsResource {
                     ("required", "Every car needs a license plate."),
                     ("unique", "That plate is already registered to another car."),
                 ]),
-            Field::select("Location", Car::location_id, location_options).required(),
+            Field::belongs_to::<LocationsResource>("Location", Car::location_id).required(),
             Field::color("Color", Car::color).hide_from_index(),
             Field::number("Mileage", Car::mileage)
                 .required()

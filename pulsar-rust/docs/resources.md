@@ -22,7 +22,7 @@ impl Resource for CarsResource {
         vec![
             Field::number("Year", Car::year).required().min(1990).max(2100),
             Field::text("VIN", Car::vin).required().max(17).unique().searchable().hide_from_index(),
-            Field::select("Location", Car::location_id, location_options).required(),
+            Field::belongs_to::<LocationsResource>("Location", Car::location_id).required(),
             Field::number("Mileage", Car::mileage).required().min(0).suffix("mi").grouped(),
             Field::text("Status", Car::status).hide_from_form(),
             Field::datetime("Updated", Car::updated_at),
@@ -76,7 +76,8 @@ stop the app with an error that names the problem.
 | --- | --- | --- |
 | `Field::text(label, column)` | text | `max` limits the length. |
 | `Field::number(label, column)` | number | `min` and `max` limit the value. |
-| `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. |
+| `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. Use it for fixed lists; for another resource's records, use `belongs_to`. |
+| `Field::belongs_to::<R>(label, column)` | belongs_to | The column holds the id of a record of resource `R`. See [Relationships](#relationships). |
 | `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
@@ -86,6 +87,20 @@ stop the app with an error that names the problem.
 Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
 `hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a
 crafted request.
+
+## Relationships
+
+`Field::belongs_to::<LocationsResource>("Location", Car::location_id)` links a car to the `LocationsResource`
+registered on the provider. The panel then:
+
+- shows the location's title, linked to its page, on the list and detail pages. Titles for a whole page load in one
+  query.
+- offers, on the form, only the locations that resource's `scope` lets the user reach, ordered by title.
+- refuses, with `The selected location is invalid.`, any id outside that scope, even from a crafted request.
+
+The related resource's `scope` and `view` policy decide everything, so you never repeat a tenant filter in a field.
+If the user can reach the location but `view` refuses them, the title shows without a link. If the location is
+outside their scope, only `#id` shows. The compiler checks that both resources share a user type.
 
 ## The list page
 

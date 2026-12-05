@@ -3,6 +3,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::db::{IntoExpr, Values};
+use laravel::model::ComparableTo;
 use laravel::model::{Column, Model};
 use laravel::numeric::Decimal;
 use laravel::time::civil::Date;
@@ -10,6 +11,9 @@ use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+
+use crate::relations::Relation;
+use crate::resource::Resource;
 
 pub struct SelectOption {
     pub value: Value,
@@ -47,6 +51,7 @@ pub struct Field<M, U> {
     places: Option<u32>,
     min_decimal: Option<Decimal>,
     max_decimal: Option<Decimal>,
+    relation: Option<Relation<U>>,
     read: Reader<M>,
     write: Writer,
     messages: Vec<(&'static str, &'static str)>,
@@ -125,13 +130,19 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub fn min_decimal(mut self, min: &'static str) -> Self {
-        self.min_decimal = Some(min.parse().expect("min_decimal takes a decimal such as \"0\""));
+        self.min_decimal = Some(
+            min.parse()
+                .expect("min_decimal takes a decimal such as \"0\""),
+        );
 
         self
     }
 
     pub fn max_decimal(mut self, max: &'static str) -> Self {
-        self.max_decimal = Some(max.parse().expect("max_decimal takes a decimal such as \"5\""));
+        self.max_decimal = Some(
+            max.parse()
+                .expect("max_decimal takes a decimal such as \"5\""),
+        );
 
         self
     }
@@ -162,6 +173,7 @@ impl<M: Model, U> Field<M, U> {
             places: None,
             min_decimal: None,
             max_decimal: None,
+            relation: None,
             read: Arc::new(move |model: &M| {
                 serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
             }),
@@ -333,10 +345,16 @@ impl<M: Model, U> Field<M, U> {
     fn normalize_decimal(&self, value: &Value) -> Result<Value, String> {
         let number: Decimal = match value {
             Value::String(text) => text.parse().map_err(|_| self.type_message())?,
-            Value::Number(number) => number.to_string().parse().map_err(|_| self.type_message())?,
+            Value::Number(number) => number
+                .to_string()
+                .parse()
+                .map_err(|_| self.type_message())?,
             _ => return Err(self.type_message()),
         };
-        if let Some(places) = self.places.filter(|places| number.fractional_digit_count() > i64::from(*places)) {
+        if let Some(places) = self
+            .places
+            .filter(|places| number.fractional_digit_count() > i64::from(*places))
+        {
             return Err(self.places_message(places));
         }
         if let Some(min) = self.min_decimal.as_ref().filter(|min| number < **min) {
@@ -358,7 +376,11 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub fn color_message(&self) -> String {
-        self.message("color", "The :attribute field must be a hex color like #1e3a8a.", &[])
+        self.message(
+            "color",
+            "The :attribute field must be a hex color like #1e3a8a.",
+            &[],
+        )
     }
 
     pub fn places_message(&self, places: u32) -> String {
@@ -370,6 +392,13 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub async fn allows_option(&self, user: &U, value: &Value) -> laravel::Result<bool> {
+        if let Some(relation) = &self.relation {
+            let Some(id) = value.as_u64() else {
+                return Ok(false);
+            };
+
+            return (relation.in_scope)(user, id).await;
+        }
         let Some(lookup) = self.lookup else {
             return Ok(true);
         };
@@ -398,6 +427,10 @@ impl<M: Model, U> Field<M, U> {
             View::Detail => !self.hide_detail,
             View::Form => !self.hide_form,
         }
+    }
+
+    pub(crate) fn relation(&self) -> Option<&Relation<U>> {
+        self.relation.as_ref()
     }
 
     pub fn value(&self, model: &M) -> Value {
@@ -436,6 +469,9 @@ impl<M: Model, U> Field<M, U> {
         if self.grouped {
             object.insert("grouped".into(), json!(true));
         }
+        if let Some(relation) = &self.relation {
+            object.insert("resource".into(), json!(relation.key));
+        }
         if !self.variants.is_empty() {
             let variants: serde_json::Map<String, Value> = self
                 .variants
@@ -472,6 +508,19 @@ fn expected_kind(component: &str) -> &'static str {
         "date" => "date",
         "decimal" => "decimal number",
         _ => "text value",
+    }
+}
+
+impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
+    pub fn belongs_to<R: Resource<User = U>>(label: &'static str, column: Column<M, u64>) -> Self
+    where
+        Column<M, u64>: Copy + Send + Sync + 'static,
+        u64: ComparableTo<<R::Model as Model>::Key>,
+    {
+        let mut field = Self::bind(label, "belongs_to", column);
+        field.relation = Some(Relation::to::<R>());
+
+        field
     }
 }
 

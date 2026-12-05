@@ -1,7 +1,9 @@
 mod car;
+mod company;
 mod driver;
 
 pub use car::CarPolicy;
+pub use company::{CompanyPolicy, LocationPolicy};
 pub use driver::DriverPolicy;
 
 use crate::models::{Location, User};

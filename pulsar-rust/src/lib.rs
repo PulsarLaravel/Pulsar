@@ -2,6 +2,7 @@ mod field;
 mod inertia;
 mod login;
 mod pages;
+mod relations;
 mod resource;
 mod share;
 pub mod skills;
