@@ -28,6 +28,8 @@ mod teams;
 mod tokens;
 mod tool;
 mod tools;
+#[cfg(feature = "spatie-translatable")]
+pub mod translatable;
 
 use std::future::Future;
 use std::marker::PhantomData;

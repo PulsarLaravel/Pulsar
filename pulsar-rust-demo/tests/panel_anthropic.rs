@@ -192,7 +192,10 @@ async fn uses_the_base_url() -> laravel::Result<()> {
     ]);
     let sink = |_delta: String| -> panel::BoxFuture<'static, ()> { Box::pin(async {}) };
 
-    from_values(&values).expect("a provider").respond(request(), &sink).await?;
+    from_values(&values)
+        .expect("a provider")
+        .respond(request(), &sink)
+        .await?;
 
     let sent = http.sent();
     assert_eq!(sent.first().expect("a request").url(), "https://stub.test/v1/messages");

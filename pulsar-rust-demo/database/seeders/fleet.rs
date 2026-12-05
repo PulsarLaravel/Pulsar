@@ -68,6 +68,12 @@ struct SeedLocation {
     city: String,
     timezone: String,
     phone: String,
+    #[serde(default = "no_translations")]
+    pickup_instructions: serde_json::Value,
+}
+
+fn no_translations() -> serde_json::Value {
+    serde_json::json!({})
 }
 
 #[derive(Deserialize)]
@@ -186,6 +192,7 @@ pub async fn fleet() -> laravel::Result<()> {
             timezone: location.timezone,
             phone: location.phone,
             opening_hours: opening_hours,
+            pickup_instructions: Json(location.pickup_instructions),
         })
         .await?;
     }

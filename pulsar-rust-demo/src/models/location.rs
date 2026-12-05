@@ -19,6 +19,8 @@ pub struct Location {
     #[default]
     pub phone: String,
     pub opening_hours: Json<OpeningHours>,
+    #[default]
+    pub pickup_instructions: Json<serde_json::Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

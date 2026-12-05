@@ -20,6 +20,7 @@ spatie-laravel-markdown = { version = "0.1.2", optional = true }
 spatie-laravel-tags = { version = "0.1.2", optional = true }
 spatie-laravel-medialibrary = { version = "0.1.6", optional = true }
 spatie-simple-excel = { version = "1.0.2", optional = true }
+spatie-laravel-translatable = { version = "0.1.4", optional = true }
 
 [features]
 spatie-permission = ["dep:spatie-laravel-permission"]
@@ -28,6 +29,7 @@ spatie-markdown = ["dep:spatie-laravel-markdown"]
 spatie-tags = ["dep:spatie-laravel-tags"]
 spatie-medialibrary = ["dep:spatie-laravel-medialibrary"]
 spatie-simple-excel = ["dep:spatie-simple-excel"]
+spatie-translatable = ["dep:spatie-laravel-translatable"]
 
 [dev-dependencies]
 laravel-rust = { version = "0.2.0", default-features = false, features = ["database-sqlite", "inertia"] }

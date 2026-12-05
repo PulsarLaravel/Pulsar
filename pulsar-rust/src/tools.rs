@@ -128,7 +128,42 @@ pub(crate) fn object_schema(properties: Map<String, Value>, required: Vec<String
     })
 }
 
+async fn translations_schema<M: laravel::model::Model, U: Clone>(
+    field: &Field<M, U>,
+    user: &U,
+    singular: &(dyn Fn(&str) -> String + Sync),
+) -> laravel::Result<Option<Value>> {
+    let inner = untranslated_schema(field, user, singular).await?;
+    let Some(inner) = inner else {
+        return Ok(None);
+    };
+    let properties: Map<String, Value> = field
+        .locale_list()
+        .iter()
+        .map(|locale| ((*locale).to_owned(), inner.clone()))
+        .collect();
+
+    Ok(Some(json!({
+        "description": field.label,
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": false,
+    })))
+}
+
 pub(crate) async fn field_schema<M: laravel::model::Model, U: Clone>(
+    field: &Field<M, U>,
+    user: &U,
+    singular: &(dyn Fn(&str) -> String + Sync),
+) -> laravel::Result<Option<Value>> {
+    if field.translator().is_some() {
+        return translations_schema(field, user, singular).await;
+    }
+
+    untranslated_schema(field, user, singular).await
+}
+
+async fn untranslated_schema<M: laravel::model::Model, U: Clone>(
     field: &Field<M, U>,
     user: &U,
     singular: &(dyn Fn(&str) -> String + Sync),

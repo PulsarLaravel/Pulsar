@@ -277,6 +277,7 @@ where
             ));
         }
 
+        validate_translatable::<R>()?;
         validate_filters::<R>()?;
         validate_lenses::<R>()?;
 
@@ -1132,6 +1133,30 @@ where
 
 const ACTION_COMPONENTS: [&str; 4] = ["text", "number", "select", "date"];
 
+fn validate_translatable<R: Resource>() -> Result<(), String> {
+    for field in R::fields()
+        .iter()
+        .filter(|field| field.translator().is_some())
+    {
+        if field.locale_list().is_empty() {
+            return Err(format!(
+                "panel: translatable field {:?} on {:?} has no locales",
+                field.attribute,
+                R::KEY
+            ));
+        }
+        if field.is_searchable() {
+            return Err(format!(
+                "panel: translatable field {:?} on {:?} can't be searchable",
+                field.attribute,
+                R::KEY
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 fn validate_actions<R: Resource>() -> Result<(), String> {
     let mut seen = HashSet::new();
     for action in R::actions() {
@@ -1161,7 +1186,7 @@ fn validate_actions<R: Resource>() -> Result<(), String> {
                 check_action_media::<R>(&action, field)?;
                 continue;
             }
-            if !ACTION_COMPONENTS.contains(&field.component()) {
+            if !ACTION_COMPONENTS.contains(&field.component()) || field.translator().is_some() {
                 return Err(format!(
                     "panel: action {:?} on {:?} can't ask for {:?}: only text, number, select, date and media fields can",
                     action.key,
@@ -1814,6 +1839,18 @@ async fn load_checklists<M: Model, U: Clone>(
     media_url: &str,
 ) -> laravel::Result<()> {
     for field in fields.iter().filter(|field| field.shows_on(view)) {
+        if let Some(display) = field.translator() {
+            let stored = values.get(field.attribute).cloned().unwrap_or(Value::Null);
+            let shown = match view {
+                View::Index => match display(stored).await? {
+                    Value::String(text) if text.is_empty() => Value::Null,
+                    shown => shown,
+                },
+                _ => field.translations(&stored),
+            };
+            values.insert(field.attribute.to_owned(), shown);
+            continue;
+        }
         if let Some(resolve) = field.resolver() {
             let resolved = resolve(user.clone(), record.clone()).await?;
             values.insert(field.attribute.to_owned(), resolved);
@@ -1841,6 +1878,15 @@ async fn render_markdown<M: Model, U>(
         return Ok(());
     };
     for field in fields.iter().filter(|field| field.is_markdown()) {
+        if let Some(Value::Object(translations)) = values.get_mut(field.attribute) {
+            for text in translations.values_mut() {
+                let Some(source) = text.as_str().filter(|source| !source.is_empty()) else {
+                    continue;
+                };
+                *text = Value::String(render(source.to_owned()).await?);
+            }
+            continue;
+        }
         let Some(source) = values.get(field.attribute).and_then(Value::as_str) else {
             continue;
         };
@@ -2096,6 +2142,31 @@ where
                     errors.add(attribute, field.required_message());
                 }
                 Ok(references) => lists.push((field.attribute, references)),
+            }
+            continue;
+        }
+        if field.translator().is_some() {
+            let Some(posted) = values.get(&attribute) else {
+                if field.is_required() && !partial {
+                    errors.add(attribute, field.required_message());
+                }
+                continue;
+            };
+            let checked = match field.checked_translations(posted) {
+                Ok(checked) => checked,
+                Err(message) => {
+                    errors.add(attribute, message);
+                    continue;
+                }
+            };
+            match field.write(assignments.clone(), checked) {
+                Ok(next) => {
+                    assignments = next;
+                    written = true;
+                }
+                Err(_) => {
+                    errors.add(attribute, field.type_message());
+                }
             }
             continue;
         }

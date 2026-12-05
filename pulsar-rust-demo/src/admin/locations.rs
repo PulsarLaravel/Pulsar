@@ -30,6 +30,9 @@ impl Resource for LocationsResource {
                 .max(64)
                 .hide_from_index(),
             Field::text("Phone", Location::phone).max(30).hide_from_index(),
+            panel::translatable::markdown("Pickup instructions", Location::pickup_instructions)
+                .locales(["en", "fr"])
+                .max(500),
             Field::text_input("Opening hours", "opening_hours")
                 .hide_from_index()
                 .computed_with(|_, location: Location| async move { crate::fleet::hours_summary(&location) }),

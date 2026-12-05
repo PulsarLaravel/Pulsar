@@ -3282,6 +3282,7 @@ dependencies = [
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
  "spatie-laravel-tags",
+ "spatie-laravel-translatable",
  "spatie-simple-excel",
  "tracing",
  "url",

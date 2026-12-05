@@ -59,12 +59,14 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
         .with_schema(laravel::db::schema!("database/schema"))
         .with_config(|config, _| {
             config.section_mut::<PermissionConfig>().teams = true;
+            config.section_mut::<spatie_translatable::Translatable>().fallback_any = true;
         })
         .with_providers(move |providers| {
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
             providers.add(spatie_activitylog::service_provider());
             providers.add(spatie_tags::service_provider());
             providers.add(spatie_medialibrary::service_provider());
+            providers.add(spatie_translatable::service_provider());
             providers.add(panel);
         })
         .with_events(|events, _| {

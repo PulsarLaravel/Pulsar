@@ -10,7 +10,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::filter::{Filter, variant_options};
 use crate::relations::{Children, MorphColumns, MorphTarget, OptionsLookup, Relation};
@@ -56,6 +56,9 @@ type ChecklistLoad<M, U> =
 
 type ChecklistSave<M, U> =
     Arc<dyn Fn(U, M, Vec<Value>) -> BoxFuture<'static, laravel::Result<()>> + Send + Sync>;
+
+pub(crate) type Translate =
+    Arc<dyn Fn(Value) -> BoxFuture<'static, laravel::Result<Value>> + Send + Sync>;
 
 type Resolve<M, U> = Arc<dyn Fn(U, M) -> BoxFuture<'static, laravel::Result<Value>> + Send + Sync>;
 
@@ -115,6 +118,8 @@ pub struct Field<M, U> {
     computed: bool,
     resolve: Option<Resolve<M, U>>,
     link_text: Option<&'static str>,
+    locales: Vec<&'static str>,
+    translate: Option<Translate>,
 }
 
 pub trait TimestampValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {
@@ -196,6 +201,97 @@ impl<M: Model, U> Field<M, U> {
         Column<M, T>: Copy + Send + Sync + 'static,
     {
         Self::bind(label, "url", column)
+    }
+
+    #[cfg(feature = "spatie-translatable")]
+    pub(crate) fn translatable_column(
+        label: &'static str,
+        component: &'static str,
+        column: Column<M, laravel::db::Json<Value>>,
+        translate: Translate,
+    ) -> Self
+    where
+        Column<M, laravel::db::Json<Value>>: Copy + Send + Sync + 'static,
+    {
+        let mut field = Self::bind(label, component, column);
+        field.hide_index = component == "markdown";
+        field.translate = Some(translate);
+
+        field
+    }
+
+    pub fn locales<const N: usize>(mut self, locales: [&'static str; N]) -> Self {
+        self.locales = locales.to_vec();
+
+        self
+    }
+
+    pub(crate) fn translator(&self) -> Option<&Translate> {
+        self.translate.as_ref()
+    }
+
+    pub(crate) fn locale_list(&self) -> &[&'static str] {
+        &self.locales
+    }
+
+    pub(crate) fn translations(&self, stored: &Value) -> Value {
+        let mut translations = Map::new();
+        for locale in &self.locales {
+            let text = stored
+                .get(*locale)
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            translations.insert((*locale).to_owned(), json!(text));
+        }
+
+        Value::Object(translations)
+    }
+
+    pub(crate) fn checked_translations(&self, value: &Value) -> Result<Value, String> {
+        let not_translations = || {
+            self.message(
+                "translations",
+                "The :attribute field must be a set of translations.",
+                &[],
+            )
+        };
+        let posted = match value {
+            Value::Null => &Map::new(),
+            Value::Object(posted) => posted,
+            _ => return Err(not_translations()),
+        };
+        let mut translations = Map::new();
+        for (locale, item) in posted {
+            if !self.locales.contains(&locale.as_str()) {
+                return Err(self.message(
+                    "translation_locale",
+                    "The :attribute field has no :locale translation.",
+                    &[(":locale", locale.clone())],
+                ));
+            }
+            let text = match item {
+                Value::Null => continue,
+                Value::String(text) => text,
+                _ => return Err(not_translations()),
+            };
+            if text.is_empty() {
+                continue;
+            }
+            let label = format!("{} ({})", self.label, locale.to_uppercase());
+            if let Some(message) = self.length_message(&label, text) {
+                return Err(message);
+            }
+            translations.insert(locale.clone(), json!(text));
+        }
+        let default_missing = self
+            .locales
+            .first()
+            .is_some_and(|locale| !translations.contains_key(*locale));
+        if self.required && default_missing {
+            return Err(self.required_message());
+        }
+
+        Ok(Value::Object(translations))
     }
 
     pub fn link_text(mut self, text: &'static str) -> Self {
@@ -494,6 +590,8 @@ impl<M: Model, U> Field<M, U> {
             computed: false,
             resolve: None,
             link_text: None,
+            locales: Vec::new(),
+            translate: None,
             filterable: false,
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
@@ -693,12 +791,22 @@ impl<M: Model, U> Field<M, U> {
         fallback: &str,
         replacements: &[(&str, String)],
     ) -> String {
+        self.message_for(self.label, rule, fallback, replacements)
+    }
+
+    fn message_for(
+        &self,
+        label: &str,
+        rule: &str,
+        fallback: &str,
+        replacements: &[(&str, String)],
+    ) -> String {
         let template = self
             .messages
             .iter()
             .find(|(key, _)| *key == rule)
             .map_or(fallback, |(_, text)| text);
-        let mut message = template.replace(":attribute", &self.label.to_lowercase());
+        let mut message = template.replace(":attribute", &label.to_lowercase());
         for (name, value) in replacements {
             message = message.replace(name, value);
         }
@@ -718,17 +826,22 @@ impl<M: Model, U> Field<M, U> {
         )
     }
 
-    pub fn bounds_message(&self, value: &Value) -> Option<String> {
-        if self.component == "text" {
-            let length = value.as_str()?.chars().count() as i64;
+    fn length_message(&self, label: &str, text: &str) -> Option<String> {
+        let length = text.chars().count() as i64;
 
-            return self.max.filter(|max| length > *max).map(|max| {
-                self.message(
-                    "max",
-                    "The :attribute field must not be longer than :max characters.",
-                    &[(":max", max.to_string())],
-                )
-            });
+        self.max.filter(|max| length > *max).map(|max| {
+            self.message_for(
+                label,
+                "max",
+                "The :attribute field must not be longer than :max characters.",
+                &[(":max", max.to_string())],
+            )
+        })
+    }
+
+    pub fn bounds_message(&self, value: &Value) -> Option<String> {
+        if self.component == "text" || self.component == "markdown" {
+            return self.length_message(self.label, value.as_str()?);
         }
         let number = value.as_i64()?;
         if let Some(min) = self.min.filter(|min| number < *min) {
@@ -928,6 +1041,9 @@ impl<M: Model, U> Field<M, U> {
         if self.component == "url" {
             object.insert("link_text".into(), json!(self.link_text));
         }
+        if self.translate.is_some() {
+            object.insert("locales".into(), json!(self.locales));
+        }
         if let Some(suffix) = self.suffix {
             object.insert("suffix".into(), json!(suffix));
         }
@@ -1113,6 +1229,8 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             computed: false,
             resolve: None,
             link_text: None,
+            locales: Vec::new(),
+            translate: None,
         }
     }
 }
