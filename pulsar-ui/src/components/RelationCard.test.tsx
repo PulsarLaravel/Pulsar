@@ -97,3 +97,17 @@ test('relation fields are not listed among the record values', () => {
     expect(values).not.toBeNull();
     expect(within(values as HTMLElement).queryByText('Cars')).not.toBeInTheDocument();
 });
+
+test('a morph_many relation renders as a card without a create link', () => {
+    const props = detail();
+    props.fields = [
+        ...props.fields.filter((field) => field.attribute !== 'cars'),
+        { ...carsField, attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', resource: 'unavailabilities' },
+    ];
+    props.relations = { unavailabilities: carsRelation({ create_href: null }) };
+    renderPage('Panel/ResourceDetail', ResourceDetail, props);
+
+    const card = screen.getByRole('region', { name: 'Unavailabilities' });
+    expect(within(card).getAllByRole('row')).toHaveLength(3);
+    expect(within(card).queryByRole('link', { name: /^Create/ })).not.toBeInTheDocument();
+});
