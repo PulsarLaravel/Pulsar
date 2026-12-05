@@ -50,6 +50,8 @@ func configurePanel(options *panel.Options) {
 | `Share` | Adds props to every panel page. See [Login and shared props](login.md#adding-your-own-props). |
 | `Path` | The URL prefix. `ADMIN_PATH` in `.env` sets it, for example `ADMIN_PATH=/backoffice`. |
 | `Dashboards` | The dashboards, the first one on the home page. See [Dashboards and metrics](dashboards.md). |
+| `Teams` | Lists the teams the signed-in user may switch between. See [Roles, permissions and teams](permissions.md#teams). |
+| `ActionGate` | Decides whether the current user may run an action, on top of its `Can`. The permission integration sets it. |
 
 ## Remove your app's own login
 

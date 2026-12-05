@@ -25,6 +25,7 @@ for the task:
 | Sign-in, guest redirects, throttling, logout, shared props and the `Share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
+| Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -59,6 +60,9 @@ the installed version.
 - For numbers on the home page, add a `panel.Dashboard` to `Options.Dashboards`. Prefer `TrendMetric` and
   `PartitionMetric`, which count for you; write a `ValueMetric` or `ProgressMetric` function only for what they
   can't express, and build it on the query it's given so the scope applies.
+- When the app uses the permission integration, check `permission.Allow(ctx, user, "view cars")` in policies
+  rather than a role name, and keep tenant limits in `Scope`, read from `panel.TeamID(ctx)`. Declare new roles in
+  the `permission.Config`, never by inserting rows.
 - Never bypass the panel's checks from custom code. Use the resource's `Read` and `Update`, which run the same policies.
 - Match the sibling code in this app before adding a new pattern.
 

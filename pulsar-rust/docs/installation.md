@@ -36,6 +36,11 @@ pub fn configure() -> ApplicationBuilder {
 - `gate` decides who may enter the panel. Guests go to the login page; signed-in users who fail the gate get a `403`.
 - `user` describes the signed-in user for the page props. It should return `id`, `name` and `email`.
 - `dashboard` adds a dashboard; the first one is the home page. See [Dashboards and metrics](dashboards.md).
+- `teams` lists the teams the signed-in user may switch between. See [Roles, permissions and teams](permissions.md#teams).
+- `action_gate` decides whether the current user may run an action, on top of its `can`. The permission integration
+  sets it.
+- `permissions::<C>()`, behind the `spatie-permission` feature, adds roles and permissions. See
+  [Roles, permissions and teams](permissions.md).
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.
 

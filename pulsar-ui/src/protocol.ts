@@ -106,7 +106,7 @@ export interface SharedProps {
     auth: Auth;
     navigation: NavigationItem[];
     errors?: ValidationErrors;
-    team?: null | TeamContext;
+    team: null | TeamContext;
     [k: string]: unknown;
 }
 export interface PanelInfo {

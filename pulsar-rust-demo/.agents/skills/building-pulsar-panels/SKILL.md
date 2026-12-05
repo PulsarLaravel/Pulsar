@@ -25,6 +25,7 @@ task:
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
+| Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
@@ -56,6 +57,9 @@ the installed version.
 - For numbers on the home page, register a `panel::Dashboard` with `.dashboard(...)`. Prefer `Metric::trend` and
   `Metric::partition`, which count for you; write a `Metric::value` or `Metric::progress` function only for what
   they can't express, and build it on the query it's given so the scope applies.
+- When the app uses the permission integration, check `panel::permission::access::<C>(user, "view cars")` in
+  abilities rather than a role name, and keep tenant limits in `scope`, read from `panel::team_id()`. Declare new
+  roles in the `Permissions` config, never by inserting rows.
 - Never bypass the panel's checks from custom code. Use `panel::read` and `panel::update`, which run the same policies.
 - The `gate` decides who may enter the panel. Don't add a second admin check in a handler to override it.
 - The `share` hook adds props. It can't replace Pulsar's `panel`, `auth` or `navigation` props, so don't try.

@@ -10,6 +10,7 @@
             "email": "admin@fleet.test"
         }
     },
+    "team": null,
     "navigation": [
         {
             "key": "cars",

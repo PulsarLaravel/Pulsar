@@ -616,5 +616,92 @@
       "rust"
     ],
     "schema": "resource-index"
+  },
+  {
+    "name": "roles-index",
+    "method": "GET",
+    "path": "/admin/resources/roles",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "role-detail",
+    "method": "GET",
+    "path": "/admin/resources/roles/2",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "role-form",
+    "method": "GET",
+    "path": "/admin/resources/roles/new",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-form"
+  },
+  {
+    "name": "permissions-index",
+    "method": "GET",
+    "path": "/admin/resources/permissions",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "users-index-coordinator",
+    "method": "GET",
+    "path": "/admin/resources/users",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "team-switch-invalid",
+    "method": "POST",
+    "path": "/admin/team",
+    "as": "coordinator@acme.test",
+    "inertia": true,
+    "json": {
+      "team": "0"
+    },
+    "follow": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "viewer-cars-index",
+    "method": "GET",
+    "path": "/admin/resources/cars",
+    "as": "robert@acme.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
   }
 ]

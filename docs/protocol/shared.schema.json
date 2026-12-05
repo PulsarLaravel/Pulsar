@@ -6,7 +6,8 @@
     "required": [
         "panel",
         "auth",
-        "navigation"
+        "navigation",
+        "team"
     ],
     "additionalProperties": true,
     "properties": {

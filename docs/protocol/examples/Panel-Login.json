@@ -6,6 +6,7 @@
     "auth": {
         "user": null
     },
+    "team": null,
     "navigation": [],
     "errors": {}
 }
