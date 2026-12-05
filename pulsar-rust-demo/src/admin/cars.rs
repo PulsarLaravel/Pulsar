@@ -6,8 +6,8 @@ use laravel::db::Builder;
 use panel::{Field, Resource, SelectOption};
 use serde_json::json;
 
-use super::LocationsResource;
 use super::locations::company_location_ids;
+use super::{LocationsResource, UnavailabilitiesResource};
 use crate::models::{Car, User};
 use crate::policies::CarPolicy;
 
@@ -60,6 +60,7 @@ impl Resource for CarsResource {
                 ("maintenance", "warning"),
             ]),
             Field::datetime("Updated", Car::updated_at),
+            Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
         ]
     }
 

@@ -10,11 +10,16 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::field::{Field, View, searchable_condition};
-use crate::relations::{RelationParams, RelationQuery, Via, has_many_error, related_value};
+use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
 use laravel::inertia::{self, Props};
-use laravel::model::Column;
 
-type RelatedValues = std::collections::HashMap<&'static str, std::collections::HashMap<u64, Value>>;
+type RelatedValues = std::collections::HashMap<String, std::collections::HashMap<u64, Value>>;
+
+pub(crate) struct Link {
+    pub hide: &'static str,
+    pub conditions: Vec<laravel::db::Condition>,
+    pub creatable: bool,
+}
 
 pub const PAGE_SIZE: u64 = 25;
 
@@ -73,6 +78,8 @@ pub trait ErasedResource<U>: Send + Sync {
     fn label(&self) -> &'static str;
 
     fn validate(&self) -> Result<(), String>;
+
+    fn check_relations(&self, keys: &[&'static str]) -> Result<(), String>;
 
     fn navigable<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<bool>>;
 
@@ -140,17 +147,27 @@ where
                 R::KEY
             ));
         }
+
+        Ok(())
+    }
+
+    fn check_relations(&self, keys: &[&'static str]) -> Result<(), String> {
         for field in R::fields() {
-            let Some(children) = field.children() else {
+            if let Some(error) = field
+                .children()
+                .and_then(|children| (children.check)(R::KEY, field.attribute))
+            {
+                return Err(error);
+            }
+            let Some(morph) = field.morph() else {
                 continue;
             };
-            if !(children.points_back)(R::KEY) {
-                return Err(has_many_error(
-                    R::KEY,
-                    field.attribute,
-                    children.key,
-                    children.foreign_key,
-                ));
+            if let Some(target) = morph
+                .targets
+                .iter()
+                .find(|target| !keys.contains(&target.relation.key))
+            {
+                return Err(morph_type_error(R::KEY, target.value, target.relation.key));
             }
         }
 
@@ -299,20 +316,17 @@ async fn index_rows<R: Resource>(
 
 pub(crate) async fn relation_index<R: Resource>(
     user: R::User,
-    back: Column<R::Model, u64>,
     query: RelationQuery,
-) -> laravel::Result<Value>
-where
-    Column<R::Model, u64>: Copy,
-{
-    let foreign_key = back.name();
+    link: Link,
+) -> laravel::Result<Value> {
     let fields: Vec<_> = R::fields()
         .into_iter()
-        .filter(|field| field.attribute != foreign_key)
+        .filter(|field| field.attribute != link.hide)
         .collect();
-    let mut scoped = R::scope(&user, R::query())
-        .await?
-        .filter(back.eq(query.parent_id));
+    let mut scoped = R::scope(&user, R::query()).await?;
+    for condition in link.conditions {
+        scoped = scoped.filter(condition);
+    }
     if let Some(condition) = searchable_condition(&fields, &query.search) {
         scoped = scoped.filter(condition);
     }
@@ -326,7 +340,7 @@ where
         .await?;
     let rows = index_rows::<R>(&user, &fields, &records).await?;
     let resource = describe_resource::<R>(&user).await?;
-    let create_href = match resource["can_create"].as_bool() {
+    let create_href = match resource["can_create"].as_bool().filter(|_| link.creatable) {
         Some(true) => json!(format!(
             "{}/resources/{}/new?via={}&via_id={}",
             crate::panel_path(),
@@ -483,8 +497,18 @@ fn values_of<M: Model, U>(
 ) -> Map<String, Value> {
     fields
         .iter()
-        .filter(|field| field.shows_on(view) && field.is_column())
+        .filter(|field| field.shows_on(view) && (field.is_column() || field.morph().is_some()))
         .map(|field| {
+            if let Some(morph) = field.morph() {
+                let key = format!("{}:{}", field.attribute, (morph.type_of)(record));
+                let value = related
+                    .get(&key)
+                    .and_then(|values| values.get(&(morph.id_of)(record)))
+                    .cloned()
+                    .unwrap_or(Value::Null);
+
+                return (field.attribute.to_owned(), value);
+            }
             let value = field.value(record);
             let resolved = related
                 .get(field.attribute)
@@ -504,6 +528,36 @@ async fn related_values<M: Model, U>(
 ) -> laravel::Result<RelatedValues> {
     let mut resolved = RelatedValues::new();
     for field in fields.iter().filter(|field| field.shows_on(view)) {
+        if let Some(morph) = field.morph() {
+            let mut by_type: std::collections::HashMap<String, Vec<u64>> =
+                std::collections::HashMap::new();
+            for record in records {
+                by_type
+                    .entry((morph.type_of)(record))
+                    .or_default()
+                    .push((morph.id_of)(record));
+            }
+            for (value, ids) in by_type {
+                let Some(target) = morph.target(&value) else {
+                    return Err(laravel::Error::msg(format!(
+                        "panel: a record has morph type {value:?}, which field {:?} doesn't declare",
+                        field.attribute
+                    )));
+                };
+                let related = (target.relation.related)(user, ids.clone()).await?;
+                let values = ids
+                    .into_iter()
+                    .map(|id| {
+                        let mut related = related_value(id, &related, target.relation.href(id));
+                        related["type"] = json!(value);
+
+                        (id, related)
+                    })
+                    .collect();
+                resolved.insert(format!("{}:{}", field.attribute, value), values);
+            }
+            continue;
+        }
         let Some(relation) = field.relation() else {
             continue;
         };
@@ -516,7 +570,7 @@ async fn related_values<M: Model, U>(
             .into_iter()
             .map(|id| (id, related_value(id, &related, relation.href(id))))
             .collect();
-        resolved.insert(field.attribute, values);
+        resolved.insert(field.attribute.to_owned(), values);
     }
 
     Ok(resolved)

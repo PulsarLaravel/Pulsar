@@ -2,8 +2,8 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use super::LocationsResource;
 use super::locations::company_location_ids;
+use super::{LocationsResource, UnavailabilitiesResource};
 use crate::models::{Driver, User};
 use crate::policies::DriverPolicy;
 
@@ -36,6 +36,7 @@ impl Resource for DriversResource {
                 .max_decimal("5"),
             Field::badge("Status", Driver::status).map([("active", "success"), ("inactive", "neutral")]),
             Field::datetime("Updated", Driver::updated_at),
+            Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
         ]
     }
 

@@ -79,6 +79,8 @@ stop the app with an error that names the problem.
 | `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. Use it for fixed lists; for another resource's records, use `belongs_to`. |
 | `Field::belongs_to::<R>(label, column)` | belongs_to | The column holds the id of a record of resource `R`. See [Relationships](#relationships). |
 | `Field::has_many::<R>(label, back)` | has_many | Lists the records of resource `R` whose `back` column holds this record's id. Detail page only. |
+| `Field::morph_to(label, type_column, id_column).type_of::<R>(value)` | morph_to | One type and id column pair pointing at several resources. Lists and detail pages only. |
+| `Field::morph_many::<R>(label, name)` | morph_many | Like `has_many`, for the other side of a `morph_to`. Detail page only, with no "Create" button. |
 | `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
 | `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. |
 | `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
@@ -114,6 +116,28 @@ A `has_many` needs a matching `belongs_to` on the other side: here, `Field::belo
 
 ```text
 panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"
+```
+
+A polymorphic relation stores the other record's type next to its id. An unavailability applies to a car or a
+driver:
+
+```rust
+Field::morph_to("Applies to", Unavailability::unavailable_type, Unavailability::unavailable_id)
+    .type_of::<CarsResource>("car")
+    .type_of::<DriversResource>("driver")
+```
+
+`car` and `driver` are the names the model's `#[morph]` enum stores. Each record shows its car's or driver's title,
+with the same scope and link rules as `belongs_to`. A stored type that isn't listed is a server error, since it
+means the data is wrong. `morph_to` can't be edited yet, so it never appears on forms.
+
+`CarsResource` then lists its unavailabilities with
+`Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable")`. The panel refuses to boot when a
+`type_of` resource isn't registered, or when the `morph_to` named `unavailable` doesn't list `CarsResource`:
+
+```text
+panel: morph type "car" on "unavailabilities" maps to unknown resource "cars"
+panel: field "unavailabilities" on "cars" needs a MorphTo "unavailable" on "unavailabilities" that lists "cars"
 ```
 
 ## The list page

@@ -209,6 +209,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             }
             keys.push(resource.key());
         }
+        for resource in &self.resources {
+            resource
+                .check_relations(&keys)
+                .map_err(laravel::Error::msg)?;
+        }
 
         Ok(())
     }

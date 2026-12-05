@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::relations::{Children, Relation};
+use crate::relations::{Children, MorphColumns, MorphTarget, Relation};
 use crate::resource::Resource;
 
 pub struct SelectOption {
@@ -53,6 +53,7 @@ pub struct Field<M, U> {
     max_decimal: Option<Decimal>,
     relation: Option<Relation<U>>,
     children: Option<Children<U>>,
+    morph: Option<MorphColumns<M, U>>,
     read: Reader<M>,
     write: Writer,
     messages: Vec<(&'static str, &'static str)>,
@@ -176,6 +177,7 @@ impl<M: Model, U> Field<M, U> {
             max_decimal: None,
             relation: None,
             children: None,
+            morph: None,
             read: Arc::new(move |model: &M| {
                 serde_json::to_value(column.get(model)).unwrap_or(Value::Null)
             }),
@@ -439,8 +441,12 @@ impl<M: Model, U> Field<M, U> {
         self.children.as_ref()
     }
 
+    pub(crate) fn morph(&self) -> Option<&MorphColumns<M, U>> {
+        self.morph.as_ref()
+    }
+
     pub(crate) fn is_column(&self) -> bool {
-        self.children.is_none()
+        self.children.is_none() && self.morph.is_none()
     }
 
     pub fn value(&self, model: &M) -> Value {
@@ -484,6 +490,14 @@ impl<M: Model, U> Field<M, U> {
         }
         if let Some(children) = &self.children {
             object.insert("resource".into(), json!(children.key));
+        }
+        if let Some(morph) = &self.morph {
+            let types: Vec<Value> = morph
+                .targets
+                .iter()
+                .map(|target| json!({ "value": target.value, "resource": target.relation.key, "label": target.label }))
+                .collect();
+            object.insert("types".into(), Value::Array(types));
         }
         if !self.variants.is_empty() {
             let variants: serde_json::Map<String, Value> = self
@@ -541,10 +555,68 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
         Column<R::Model, u64>: Copy + Send + Sync + 'static,
         u64: ComparableTo<<R::Model as Model>::Key>,
     {
+        Self::listing(label, "has_many", R::KEY, Children::of::<R>(back))
+    }
+
+    pub fn morph_many<R: Resource<User = U>>(label: &'static str, name: &'static str) -> Self {
+        Self::listing(label, "morph_many", R::KEY, Children::morph::<R>(name))
+    }
+
+    pub fn morph_to<T>(
+        label: &'static str,
+        type_column: Column<M, T>,
+        id_column: Column<M, u64>,
+    ) -> Self
+    where
+        T: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static,
+        Column<M, T>: Copy + Send + Sync + 'static,
+        Column<M, u64>: Copy + Send + Sync + 'static,
+    {
+        let type_name = type_column.name();
+        let mut field = Self::bind(label, "morph_to", id_column);
+        field.attribute = type_name.strip_suffix("_type").unwrap_or(type_name);
+        field.hide_form = true;
+        field.morph = Some(MorphColumns {
+            type_column: type_name,
+            id_column: id_column.name(),
+            targets: Vec::new(),
+            type_of: Arc::new(move |model: &M| {
+                serde_json::to_value(type_column.get(model))
+                    .ok()
+                    .and_then(|value| value.as_str().map(str::to_owned))
+                    .unwrap_or_default()
+            }),
+            id_of: Arc::new(move |model: &M| *id_column.get(model)),
+        });
+
+        field
+    }
+
+    pub fn type_of<R: Resource<User = U>>(mut self, value: &'static str) -> Self
+    where
+        u64: ComparableTo<<R::Model as Model>::Key>,
+    {
+        if let Some(morph) = &mut self.morph {
+            morph.targets.push(MorphTarget {
+                value,
+                label: R::NAME,
+                relation: Relation::to::<R>(),
+            });
+        }
+
+        self
+    }
+
+    fn listing(
+        label: &'static str,
+        component: &'static str,
+        key: &'static str,
+        children: Children<U>,
+    ) -> Self {
         Self {
-            attribute: R::KEY,
+            attribute: key,
             label,
-            component: "has_many",
+            component,
             required: false,
             min: None,
             max: None,
@@ -561,7 +633,8 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             min_decimal: None,
             max_decimal: None,
             relation: None,
-            children: Some(Children::of::<R>(back)),
+            children: Some(children),
+            morph: None,
             read: Arc::new(|_: &M| Value::Null),
             write: Arc::new(|_: Values, _: Value| Err(WrongType)),
             messages: Vec::new(),

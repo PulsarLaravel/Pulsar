@@ -1,7 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::admin::{CarsResource, CompaniesResource, DriversResource, LocationsResource};
+use crate::admin::{CarsResource, CompaniesResource, DriversResource, LocationsResource, UnavailabilitiesResource};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
@@ -21,6 +21,7 @@ pub fn configure() -> ApplicationBuilder {
                     .resource::<CompaniesResource>()
                     .resource::<DriversResource>()
                     .resource::<LocationsResource>()
+                    .resource::<UnavailabilitiesResource>()
                     .gate(|user: &User| user.is_admin)
                     .user(|user: &User| serde_json::json!({ "id": user.id, "name": user.name, "email": user.email }))
                     .share(|_request| {

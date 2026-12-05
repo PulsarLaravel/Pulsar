@@ -6,7 +6,7 @@ use laravel::model::{Column, ComparableTo, Model};
 use serde_json::{Value, json};
 
 use crate::field::SelectOption;
-use crate::resource::{BoxFuture, Resource, relation_index};
+use crate::resource::{BoxFuture, Link, Resource, relation_index};
 
 #[derive(Default)]
 pub(crate) struct Related {
@@ -65,12 +65,40 @@ pub struct Via {
     pub(crate) id: u64,
 }
 
+type BootCheck = Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>;
+
 pub(crate) struct Children<U> {
     pub key: &'static str,
-    pub foreign_key: &'static str,
-    pub points_back: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    pub check: BootCheck,
     pub listed: ListedCheck<U>,
     pub index: RelationIndex<U>,
+}
+
+pub(crate) struct MorphTarget<U> {
+    pub value: &'static str,
+    pub label: &'static str,
+    pub relation: Relation<U>,
+}
+
+pub(crate) struct MorphColumns<M, U> {
+    pub type_column: &'static str,
+    pub id_column: &'static str,
+    pub targets: Vec<MorphTarget<U>>,
+    pub type_of: Arc<dyn Fn(&M) -> String + Send + Sync>,
+    pub id_of: Arc<dyn Fn(&M) -> u64 + Send + Sync>,
+}
+
+impl<M, U> MorphColumns<M, U> {
+    pub fn target(&self, value: &str) -> Option<&MorphTarget<U>> {
+        self.targets.iter().find(|target| target.value == value)
+    }
+
+    pub fn value_for(&self, parent: &str) -> Option<&'static str> {
+        self.targets
+            .iter()
+            .find(|target| target.relation.key == parent)
+            .map(|target| target.value)
+    }
 }
 
 impl<U: Authenticatable> Children<U> {
@@ -83,21 +111,102 @@ impl<U: Authenticatable> Children<U> {
 
         Self {
             key: R::KEY,
-            foreign_key,
-            points_back: Arc::new(move |parent| {
-                R::fields().iter().any(|field| {
+            check: Arc::new(move |parent, attribute| {
+                let points_back = R::fields().iter().any(|field| {
                     field.attribute == foreign_key
                         && field
                             .relation()
                             .is_some_and(|relation| relation.key == parent)
-                })
+                });
+                if points_back {
+                    return None;
+                }
+
+                Some(has_many_error(parent, attribute, R::KEY, foreign_key))
             }),
             listed: Arc::new(|user| {
                 Box::pin(async move { Ok(R::view_any(user).await?.allowed()) })
             }),
-            index: Arc::new(move |user, query| Box::pin(relation_index::<R>(user, back, query))),
+            index: Arc::new(move |user, query| {
+                let link = Link {
+                    hide: foreign_key,
+                    conditions: vec![laravel::db::col(foreign_key).eq(query.parent_id)],
+                    creatable: true,
+                };
+
+                Box::pin(relation_index::<R>(user, query, link))
+            }),
         }
     }
+
+    pub fn morph<R: Resource<User = U>>(name: &'static str) -> Self {
+        Self {
+            key: R::KEY,
+            check: Arc::new(move |parent, attribute| {
+                let lists = R::fields().iter().any(|field| {
+                    field.attribute == name
+                        && field
+                            .morph()
+                            .is_some_and(|morph| morph.value_for(parent).is_some())
+                });
+                if lists {
+                    return None;
+                }
+
+                Some(morph_many_error(parent, attribute, R::KEY, name))
+            }),
+            listed: Arc::new(|user| {
+                Box::pin(async move { Ok(R::view_any(user).await?.allowed()) })
+            }),
+            index: Arc::new(move |user, query| {
+                Box::pin(async move {
+                    let link = morph_link::<R>(name, &query)?;
+
+                    relation_index::<R>(user, query, link).await
+                })
+            }),
+        }
+    }
+}
+
+fn morph_link<R: Resource>(name: &'static str, query: &RelationQuery) -> laravel::Result<Link> {
+    let fields = R::fields();
+    let columns = fields
+        .iter()
+        .filter(|field| field.attribute == name)
+        .find_map(|field| field.morph())
+        .and_then(|morph| {
+            morph
+                .value_for(query.via)
+                .map(|value| (morph.type_column, morph.id_column, value))
+        });
+    let Some((type_column, id_column, value)) = columns else {
+        return Err(laravel::Error::msg(morph_many_error(
+            query.via,
+            name,
+            R::KEY,
+            name,
+        )));
+    };
+
+    Ok(Link {
+        hide: name,
+        conditions: vec![
+            laravel::db::col(type_column).eq(value),
+            laravel::db::col(id_column).eq(query.parent_id),
+        ],
+        creatable: false,
+    })
+}
+
+pub(crate) fn morph_many_error(parent: &str, attribute: &str, target: &str, name: &str) -> String {
+    format!(
+        "panel: field {attribute:?} on {parent:?} needs a MorphTo {name:?} on {target:?} that lists {parent:?}"
+    )
+}
+
+pub(crate) fn morph_type_error(owner: &str, value: &str, target: &str) -> String {
+    format!("panel: morph type {value:?} on {owner:?} maps to unknown resource {target:?}")
 }
 
 pub(crate) fn has_many_error(
@@ -209,6 +318,27 @@ mod tests {
         assert_eq!(
             has_many_error("locations", "cars", "cars", "location_id"),
             r#"panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations""#
+        );
+    }
+
+    #[test]
+    fn morph_many_without_a_matching_morph_to_names_both_sides() {
+        assert_eq!(
+            morph_many_error(
+                "cars",
+                "unavailabilities",
+                "unavailabilities",
+                "unavailable"
+            ),
+            r#"panel: field "unavailabilities" on "cars" needs a MorphTo "unavailable" on "unavailabilities" that lists "cars""#
+        );
+    }
+
+    #[test]
+    fn morph_type_of_an_unregistered_resource_names_it() {
+        assert_eq!(
+            morph_type_error("unavailabilities", "car", "carz"),
+            r#"panel: morph type "car" on "unavailabilities" maps to unknown resource "carz""#
         );
     }
 
