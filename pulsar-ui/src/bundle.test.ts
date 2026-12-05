@@ -12,7 +12,7 @@ test('both packages ship the same bundle', () => {
 
 const example = (component: string) => resolve(process.cwd(), '../docs/protocol/examples', `${component.replace('/', '-')}.json`);
 
-test.each(['Panel/Login', 'Panel/Dashboard', 'Panel/ResourceIndex', 'Panel/ResourceDetail', 'Panel/ResourceForm'])(
+test.each(['Panel/Login', 'Panel/Dashboard', 'Panel/ResourceIndex', 'Panel/ResourceDetail', 'Panel/ResourceForm', 'Panel/Lens'])(
     'the shipped bundle mounts %s from its example in a browser',
     (component) => {
         const mounted = execFileSync('node', ['scripts/mount-bundle.mjs', shipped('pulsar-go'), component, example(component)], {

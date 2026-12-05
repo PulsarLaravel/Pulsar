@@ -124,3 +124,12 @@ test('page links and searches keep the active filters', async () => {
     expect(visits).toHaveBeenCalledWith('/admin/resources/cars?search=Benz&filter_fuel_type=gas', expect.anything());
 });
 
+test('the index links to the resource lenses', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    expect(screen.getByRole('link', { name: 'High mileage' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars/lenses/high-mileage',
+    );
+});
+
