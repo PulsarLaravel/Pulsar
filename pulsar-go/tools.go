@@ -58,6 +58,9 @@ func (p *Panel) toolRegistry() []tool {
 	for _, definition := range p.options.Resources {
 		tools = append(tools, definition.tools(p.singularOf)...)
 	}
+	for _, definition := range p.options.Tools {
+		tools = append(tools, definition.entry())
+	}
 
 	return tools
 }

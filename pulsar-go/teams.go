@@ -105,6 +105,9 @@ func (p *Panel) baseContext(parent context.Context) context.Context {
 	if p.options.RenderMarkdown != nil {
 		ctx = context.WithValue(ctx, markdownKey{}, p.options.RenderMarkdown)
 	}
+	if p.options.ToolGate != nil {
+		ctx = context.WithValue(ctx, toolGateKey{}, p.options.ToolGate)
+	}
 
 	return ctx
 }

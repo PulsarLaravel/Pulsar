@@ -40,6 +40,7 @@ type Config struct {
 	SuperAdmin  string
 	SystemTeam  string
 	Guard       string
+	Tools       []panel.ToolDefinition
 }
 
 func (config Config) withDefaults() Config {
@@ -89,7 +90,7 @@ type catalog struct {
 	labels    map[string]string
 }
 
-func newCatalog(config Config, definitions []panel.ResourceDefinition) catalog {
+func newCatalog(config Config, definitions []panel.ResourceDefinition, tools []panel.ToolDefinition) catalog {
 	all := append(slices.Clone(definitions), rolesDefinition, permissionsDefinition)
 	built := catalog{config: config, groups: map[string]string{}, labels: map[string]string{}}
 	for _, definition := range all {
@@ -106,6 +107,12 @@ func newCatalog(config Config, definitions []panel.ResourceDefinition) catalog {
 			built.groups[name] = definition.ResourceLabel()
 			built.labels[name] = action.Label
 		}
+	}
+	for _, definition := range tools {
+		name := "use " + definition.ToolName()
+		built.generated = append(built.generated, name)
+		built.groups[name] = "Tools"
+		built.labels[name] = definition.ToolName()
 	}
 
 	return built
@@ -154,7 +161,7 @@ func (built catalog) grants(role Role) []string {
 
 func Install[U any](options *panel.Options, config Config) error {
 	config = config.withDefaults()
-	built := newCatalog(config, options.Resources)
+	built := newCatalog(config, options.Resources, options.Tools)
 	if err := built.validate(); err != nil {
 		return err
 	}
@@ -162,6 +169,9 @@ func Install[U any](options *panel.Options, config Config) error {
 	options.Resources = append(options.Resources, roles[U](built), permissions[U](built))
 	options.ActionGate = func(ctx context.Context, resource, action string) (bool, error) {
 		return Can(ctx, auth.User[U](ctx), fmt.Sprintf("run %s on %s", action, resource))
+	}
+	options.ToolGate = func(ctx context.Context, name string) (bool, error) {
+		return Can(ctx, auth.User[U](ctx), "use "+name)
 	}
 
 	gate := options.Gate
@@ -190,7 +200,7 @@ func Install[U any](options *panel.Options, config Config) error {
 
 func Sync(ctx context.Context, config Config, definitions ...panel.ResourceDefinition) error {
 	config = config.withDefaults()
-	built := newCatalog(config, definitions)
+	built := newCatalog(config, definitions, config.Tools)
 	if err := built.validate(); err != nil {
 		return err
 	}

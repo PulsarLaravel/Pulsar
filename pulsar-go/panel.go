@@ -39,6 +39,8 @@ type Options struct {
 	UploadDisk     string
 	Spreadsheets   *Spreadsheets
 	MCP            *MCPConfig
+	Tools          []ToolDefinition
+	ToolGate       func(ctx context.Context, name string) (bool, error)
 }
 
 type Panel struct {
@@ -70,6 +72,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		return err
 	}
 	if err := ValidateDashboards(p.options.Dashboards); err != nil {
+		return err
+	}
+	if err := validateTools(p.options.Resources, p.options.Tools); err != nil {
 		return err
 	}
 	p.registry = make(map[string]ResourceDefinition, len(p.options.Resources))

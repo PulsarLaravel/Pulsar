@@ -18,9 +18,10 @@ var Permissions = permission.Config{
 		{Name: "super-admin"},
 		{Name: "fleet-manager", Permissions: append(
 			permission.Names(Cars, Companies, Drivers, Locations, Reservations, Unavailabilities),
-			"view roles", "view permissions", "view users", "update users", "view activity",
+			"view roles", "view permissions", "view users", "update users", "view activity", "use find_available_cars",
 		)},
 	},
+	Tools: Tools(),
 }
 
 var Activity = activity.Config[models.User]{

@@ -102,6 +102,8 @@ func ConfigurePanel(options *panel.Options) {
 	options.Teams = admin.Teams
 	options.Resources = admin.Resources()
 	options.Dashboards = []panel.Dashboard{admin.Fleet}
+	options.Tools = admin.Tools()
+	options.MCP = panel.MCP[models.User]()
 }
 
 func Integrate(options *panel.Options) {
