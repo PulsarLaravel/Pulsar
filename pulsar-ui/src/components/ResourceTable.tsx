@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Eye, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -167,11 +167,12 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                             <TableCell className="w-px text-right">
                                 <div className="flex justify-end gap-1">
                                     {row.can.view && (
-                                        <Button asChild variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground">
-                                            <Link href={`${base}/${row.id}`} aria-label="View" title="View">
-                                                <Eye aria-hidden="true" className="size-4" />
-                                            </Link>
-                                        </Button>
+                                        <Link
+                                            href={`${base}/${row.id}`}
+                                            className="sr-only rounded-sm px-2 py-1 text-[13px] focus:not-sr-only focus:ring-2 focus:ring-ring"
+                                        >
+                                            View
+                                        </Link>
                                     )}
                                     {row.can.update && (
                                         <Button asChild variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground">

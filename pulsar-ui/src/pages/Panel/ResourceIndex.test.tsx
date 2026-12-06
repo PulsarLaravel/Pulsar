@@ -193,3 +193,11 @@ test('the table frames its rows and its footer together', () => {
     const footer = screen.getByRole('navigation', { name: 'Pagination' });
     expect(table.closest('[data-slot="resource-table"]')).toContainElement(footer);
 });
+
+test('rows have no visible view button, only a link that keyboard focus reveals', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    const view = within(screen.getByRole('row', { name: /FLT-0001/ })).getByRole('link', { name: 'View' });
+    expect(view).toHaveClass('sr-only', 'focus:not-sr-only');
+    expect(view.querySelector('svg')).toBeNull();
+});
