@@ -329,5 +329,15 @@
         }
     ],
     "export_url": null,
-    "import_url": null
+    "import_url": null,
+    "breadcrumbs": [
+        {
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        },
+        {
+            "label": "High mileage",
+            "href": null
+        }
+    ]
 }

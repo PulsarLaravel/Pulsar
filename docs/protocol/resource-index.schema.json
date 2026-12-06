@@ -18,7 +18,8 @@
                 "lenses",
                 "actions",
                 "export_url",
-                "import_url"
+                "import_url",
+                "breadcrumbs"
             ],
             "properties": {
                 "resource": {
@@ -67,6 +68,9 @@
                         "null"
                     ],
                     "description": "Where to POST a CSV or XLSX file as multipart field file. Null without the integration or when create is refused."
+                },
+                "breadcrumbs": {
+                    "$ref": "field.schema.json#/$defs/breadcrumbs"
                 }
             }
         }

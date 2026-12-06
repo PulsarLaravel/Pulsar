@@ -128,5 +128,19 @@
     "action": {
         "method": "put",
         "url": "/admin/resources/roles/3"
-    }
+    },
+    "breadcrumbs": [
+        {
+            "label": "Roles",
+            "href": "/admin/resources/roles"
+        },
+        {
+            "label": "fleet-manager",
+            "href": "/admin/resources/roles/1"
+        },
+        {
+            "label": "Edit",
+            "href": null
+        }
+    ]
 }

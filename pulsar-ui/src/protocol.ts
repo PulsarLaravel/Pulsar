@@ -5,12 +5,12 @@ export type DashboardProps = SharedProps & {
     metrics: Metric[];
 };
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "metric".
  */
 export type Metric = ValueMetric | TrendMetric | PartitionMetric | ProgressMetric;
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "ranges".
  */
 export type MetricRanges = MetricRange[];
@@ -31,25 +31,95 @@ export type ResourceIndexProps = SharedProps & {
      * Where to POST a CSV or XLSX file as multipart field file. Null without the integration or when create is refused.
      */
     import_url: string | null;
+    breadcrumbs: Breadcrumbs;
+};
+export type FieldDescriptor = {
+    attribute: string;
+    label: string;
+    component:
+        | 'text'
+        | 'number'
+        | 'select'
+        | 'datetime'
+        | 'date'
+        | 'belongs_to'
+        | 'has_many'
+        | 'morph_to'
+        | 'morph_many'
+        | 'badge'
+        | 'color'
+        | 'decimal'
+        | 'checklist'
+        | 'markdown'
+        | 'tags'
+        | 'image'
+        | 'images'
+        | 'file'
+        | 'url';
+    required: boolean;
+    min?: number | string;
+    max?: number | string;
+    suffix?: string;
+    grouped?: boolean;
+    options?: FieldOption[];
+    resource?: string;
+    locked?: boolean;
+    /**
+     * For belongs_to fields: the field links the record to its parent, which breadcrumbs follow.
+     */
+    parent?: boolean;
+    types?: MorphTypeOption[];
+    map?: {
+        [k: string]: 'success' | 'info' | 'warning' | 'danger' | 'neutral';
+    };
+    places?: number;
+    rendered?: boolean;
+    accept?: string[];
+    max_size?: number;
+    max_files?: number;
+    upload_url?: string;
+    visibility: {
+        index: boolean;
+        detail: boolean;
+        form: boolean;
+    };
+    /**
+     * For url fields: text to show instead of the address.
+     */
+    link_text?: string | null;
+    /**
+     * For translatable fields: the languages, the default first. The detail and form values are then a map of language to text.
+     *
+     * @minItems 1
+     */
+    locales?: [string, ...string[]];
+    /**
+     * For relation cards (has_many, morph_many): the card starts collapsed and loads when opened.
+     */
+    collapsed?: boolean;
+    /**
+     * For relation cards: cards sharing a tab name render as one tabbed card.
+     */
+    tab?: string | null;
 };
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "timestamp".
  */
 export type Timestamp = string;
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "value".
  */
 export type FieldValue =
     string | number | boolean | null | RelatedValue | MorphValue | (string | number)[] | MediaItem[] | Translations;
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "actionKeys".
  */
 export type RunnableActions = string[];
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "filter".
  */
 export type Filter =
@@ -76,10 +146,17 @@ export type Filter =
           };
       };
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "actions".
  */
 export type ResourceActions = ResourceAction[];
+/**
+ * @minItems 1
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "breadcrumbs".
+ */
+export type Breadcrumbs = [Breadcrumb, ...Breadcrumb[]];
 export type FieldDescriptors = FieldDescriptor[];
 export type ResourceDetailProps = SharedProps & {
     resource: ResourceMeta;
@@ -87,6 +164,7 @@ export type ResourceDetailProps = SharedProps & {
     record: ResourceRecord;
     relations?: RelationIndexes;
     actions: ResourceActions;
+    breadcrumbs: Breadcrumbs;
 };
 export type ResourceFormProps = SharedProps & {
     resource: ResourceMeta;
@@ -94,12 +172,14 @@ export type ResourceFormProps = SharedProps & {
     fields: FieldDescriptors;
     values: FieldValues;
     action: FormAction;
+    breadcrumbs: Breadcrumbs;
 };
 export type LensProps = ResourceIndexProps & {
     lens: {
         key: string;
         label: string;
     };
+    breadcrumbs: Breadcrumbs;
 };
 export type TokensProps = SharedProps & {
     tokens: ApiToken[];
@@ -199,7 +279,7 @@ export interface DashboardLink {
     href: string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "valueMetric".
  */
 export interface ValueMetric {
@@ -212,7 +292,7 @@ export interface ValueMetric {
     ranges: MetricRanges;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "range".
  */
 export interface MetricRange {
@@ -220,7 +300,7 @@ export interface MetricRange {
     label: string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "trendMetric".
  */
 export interface TrendMetric {
@@ -237,7 +317,7 @@ export interface TrendPoint {
     value: number;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "partitionMetric".
  */
 export interface PartitionMetric {
@@ -252,7 +332,7 @@ export interface PartitionSlice {
     count: number;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "progressMetric".
  */
 export interface ProgressMetric {
@@ -267,7 +347,7 @@ export interface ProgressBar {
     target: number;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resource".
  */
 export interface ResourceMeta {
@@ -276,65 +356,8 @@ export interface ResourceMeta {
     singular_label: string;
     can_create: boolean;
 }
-export interface FieldDescriptor {
-    attribute: string;
-    label: string;
-    component:
-        | 'text'
-        | 'number'
-        | 'select'
-        | 'datetime'
-        | 'date'
-        | 'belongs_to'
-        | 'has_many'
-        | 'morph_to'
-        | 'morph_many'
-        | 'badge'
-        | 'color'
-        | 'decimal'
-        | 'checklist'
-        | 'markdown'
-        | 'tags'
-        | 'image'
-        | 'images'
-        | 'file'
-        | 'url';
-    required: boolean;
-    min?: number | string;
-    max?: number | string;
-    suffix?: string;
-    grouped?: boolean;
-    options?: FieldOption[];
-    resource?: string;
-    locked?: boolean;
-    types?: MorphTypeOption[];
-    map?: {
-        [k: string]: 'success' | 'info' | 'warning' | 'danger' | 'neutral';
-    };
-    places?: number;
-    rendered?: boolean;
-    accept?: string[];
-    max_size?: number;
-    max_files?: number;
-    upload_url?: string;
-    visibility: {
-        index: boolean;
-        detail: boolean;
-        form: boolean;
-    };
-    /**
-     * For url fields: text to show instead of the address.
-     */
-    link_text?: string | null;
-    /**
-     * For translatable fields: the languages, the default first. The detail and form values are then a map of language to text.
-     *
-     * @minItems 1
-     */
-    locales?: [string, ...string[]];
-}
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "option".
  */
 export interface FieldOption {
@@ -343,7 +366,7 @@ export interface FieldOption {
     group?: string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "morphType".
  */
 export interface MorphTypeOption {
@@ -352,14 +375,14 @@ export interface MorphTypeOption {
     label: string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "values".
  */
 export interface FieldValues {
     [k: string]: FieldValue;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "relatedValue".
  *
  * This interface was referenced by `Protocol`'s JSON-Schema
@@ -371,7 +394,7 @@ export interface RelatedValue {
     href: null | string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "morphValue".
  *
  * This interface was referenced by `Protocol`'s JSON-Schema
@@ -384,7 +407,7 @@ export interface MorphValue {
     href: null | string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "row".
  */
 export interface ResourceRow {
@@ -398,7 +421,7 @@ export interface ResourceRow {
     };
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "pagination".
  */
 export interface Pagination {
@@ -408,7 +431,7 @@ export interface Pagination {
     last_page: number;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "relationIndex".
  */
 export interface RelationIndex {
@@ -420,7 +443,7 @@ export interface RelationIndex {
     create_href: null | string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "lensLink".
  */
 export interface LensLink {
@@ -429,7 +452,7 @@ export interface LensLink {
     href: string;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "action".
  */
 export interface ResourceAction {
@@ -441,7 +464,7 @@ export interface ResourceAction {
     fields: FieldDescriptors;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "mediaItem".
  */
 export interface MediaItem {
@@ -453,11 +476,19 @@ export interface MediaItem {
     thumbnail_url: string | null;
 }
 /**
- * This interface was referenced by `FieldDescriptor`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "translations".
  */
 export interface Translations {
     [k: string]: string;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "breadcrumb".
+ */
+export interface Breadcrumb {
+    label: string;
+    href: string | null;
 }
 export interface ResourceRecord {
     id: number;

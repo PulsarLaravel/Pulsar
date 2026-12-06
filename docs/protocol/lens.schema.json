@@ -9,7 +9,8 @@
         {
             "type": "object",
             "required": [
-                "lens"
+                "lens",
+                "breadcrumbs"
             ],
             "properties": {
                 "lens": {
@@ -28,6 +29,9 @@
                             "type": "string"
                         }
                     }
+                },
+                "breadcrumbs": {
+                    "$ref": "field.schema.json#/$defs/breadcrumbs"
                 }
             }
         }

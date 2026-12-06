@@ -77,6 +77,10 @@
         "locked": {
             "type": "boolean"
         },
+        "parent": {
+            "type": "boolean",
+            "description": "For belongs_to fields: the field links the record to its parent, which breadcrumbs follow."
+        },
         "types": {
             "type": "array",
             "items": {
@@ -154,6 +158,17 @@
             },
             "minItems": 1,
             "description": "For translatable fields: the languages, the default first. The detail and form values are then a map of language to text."
+        },
+        "collapsed": {
+            "type": "boolean",
+            "description": "For relation cards (has_many, morph_many): the card starts collapsed and loads when opened."
+        },
+        "tab": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "For relation cards: cards sharing a tab name render as one tabbed card."
         }
     },
     "$defs": {
@@ -968,6 +983,70 @@
             "additionalProperties": {
                 "type": "string"
             }
+        },
+        "breadcrumb": {
+            "title": "Breadcrumb",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "label",
+                "href"
+            ],
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "href": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^/"
+                }
+            }
+        },
+        "breadcrumbs": {
+            "title": "Breadcrumbs",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/breadcrumb"
+            }
         }
-    }
+    },
+    "allOf": [
+        {
+            "if": {
+                "required": [
+                    "component"
+                ],
+                "properties": {
+                    "component": {
+                        "enum": [
+                            "has_many",
+                            "morph_many"
+                        ]
+                    }
+                }
+            },
+            "then": {
+                "required": [
+                    "collapsed",
+                    "tab"
+                ],
+                "properties": {
+                    "collapsed": {
+                        "type": "boolean"
+                    },
+                    "tab": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                }
+            }
+        }
+    ]
 }

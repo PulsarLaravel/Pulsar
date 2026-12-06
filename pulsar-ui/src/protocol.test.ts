@@ -134,7 +134,7 @@ describe('protocol', () => {
         const visibility = { index: false, detail: true, form: false };
         detail.fields.push(
             { attribute: 'location_id', label: 'Location', component: 'belongs_to', required: true, resource: 'locations', locked: true, visibility },
-            { attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', required: false, resource: 'unavailabilities', visibility },
+            { attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', required: false, resource: 'unavailabilities', collapsed: false, tab: null, visibility },
             {
                 attribute: 'unavailable',
                 label: 'Applies to',
@@ -154,6 +154,23 @@ describe('protocol', () => {
     test('a badge variant outside the five is rejected', () => {
         const detail = example('Panel-ResourceDetail');
         detail.fields[0] = { ...detail.fields[0], component: 'badge', map: { out: 'purple' } };
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
+    });
+
+    test('a relation card says whether it starts collapsed and which tab it joins', () => {
+        const detail = example('Panel-ResourceDetail');
+        const visibility = { index: false, detail: true, form: false };
+        detail.fields.push({ attribute: 'reservations', label: 'Reservations', component: 'has_many', required: false, resource: 'reservations', visibility });
+        const ajv = validator();
+
+        expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);
+    });
+
+    test('a breadcrumb links within the app', () => {
+        const detail = example('Panel-ResourceDetail');
+        detail.breadcrumbs[0] = { label: 'Elsewhere', href: 'https://evil.test' };
         const ajv = validator();
 
         expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);

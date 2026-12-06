@@ -12,7 +12,8 @@
                 "resource",
                 "fields",
                 "record",
-                "actions"
+                "actions",
+                "breadcrumbs"
             ],
             "properties": {
                 "resource": {
@@ -72,6 +73,9 @@
                 },
                 "actions": {
                     "$ref": "field.schema.json#/$defs/actions"
+                },
+                "breadcrumbs": {
+                    "$ref": "field.schema.json#/$defs/breadcrumbs"
                 }
             }
         }

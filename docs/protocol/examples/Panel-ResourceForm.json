@@ -203,5 +203,19 @@
     "action": {
         "method": "put",
         "url": "/admin/resources/cars/1"
-    }
+    },
+    "breadcrumbs": [
+        {
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        },
+        {
+            "label": "2026 Mercedes-Benz S-Class · FLT-0001",
+            "href": "/admin/resources/cars/1"
+        },
+        {
+            "label": "Edit",
+            "href": null
+        }
+    ]
 }

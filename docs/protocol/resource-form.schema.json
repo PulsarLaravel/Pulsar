@@ -13,7 +13,8 @@
                 "mode",
                 "fields",
                 "values",
-                "action"
+                "action",
+                "breadcrumbs"
             ],
             "properties": {
                 "resource": {
@@ -51,6 +52,9 @@
                             "pattern": "^/"
                         }
                     }
+                },
+                "breadcrumbs": {
+                    "$ref": "field.schema.json#/$defs/breadcrumbs"
                 }
             }
         }

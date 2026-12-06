@@ -325,5 +325,11 @@
         }
     ],
     "export_url": "/admin/resources/cars/export",
-    "import_url": "/admin/resources/cars/import"
+    "import_url": "/admin/resources/cars/import",
+    "breadcrumbs": [
+        {
+            "label": "Cars",
+            "href": null
+        }
+    ]
 }

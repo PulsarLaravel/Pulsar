@@ -202,7 +202,7 @@
     ],
     "record": {
         "id": 1,
-        "title": "2026 Mercedes-Benz S-Class \u00b7 FLT-0001",
+        "title": "2026 Mercedes-Benz S-Class · FLT-0001",
         "values": {
             "year": 2026,
             "make": "Mercedes-Benz",
@@ -285,6 +285,16 @@
                     }
                 }
             ]
+        }
+    ],
+    "breadcrumbs": [
+        {
+            "label": "Cars",
+            "href": "/admin/resources/cars"
+        },
+        {
+            "label": "2026 Mercedes-Benz S-Class · FLT-0001",
+            "href": null
         }
     ]
 }
