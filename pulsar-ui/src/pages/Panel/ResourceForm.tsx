@@ -21,7 +21,7 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                 method={action.method}
                 transform={(submitted) => typedValues(fields, submitted)}
                 noValidate
-                className="panel-form max-w-4xl rounded-lg border"
+                className="panel-form rounded-lg border"
             >
                 {({ processing }) => (
                     <>

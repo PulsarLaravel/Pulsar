@@ -105,7 +105,7 @@
 
 @layer components {
     .panel-form .field-row {
-        @apply border-b px-4 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-6;
+        @apply border-b px-4 py-2.5 sm:grid-cols-[11rem_minmax(0,48rem)] sm:gap-x-6;
     }
 
     .panel-form .field-label {
