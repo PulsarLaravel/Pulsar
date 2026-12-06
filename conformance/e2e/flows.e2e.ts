@@ -144,3 +144,44 @@ test("a token from the tokens page calls tools over MCP", async ({ page, request
   expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toContain("reservations_assign_driver");
   expect(JSON.stringify(got.result.content)).toContain("FLT-0001");
 });
+
+test("a record's breadcrumbs, tabs and collapsed cards", async ({ page }) => {
+  await page.goto("/admin/resources/vehicles/1");
+
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(trail.getByRole("link", { name: "Acme O'Hare Garage" })).toBeVisible();
+  await expect(trail.getByText("2026 Mercedes-Benz S-Class · FLT-0001")).toHaveAttribute("aria-current", "page");
+
+  const bookings = page.getByRole("region", { name: "Bookings" });
+  await expect(bookings.getByRole("tab", { name: /Reservations \d+/ })).toHaveAttribute("aria-selected", "true");
+  await bookings.getByRole("tab", { name: "Unavailabilities" }).click();
+  await expect(bookings.getByRole("tab", { name: /Unavailabilities \d+/ })).toBeVisible();
+
+  const activity = page.getByRole("region", { name: "Activity" });
+  await expect(activity.getByRole("button", { name: "Activity" })).toHaveAttribute("aria-expanded", "false");
+  await activity.getByRole("button", { name: "Activity" }).click();
+  await expect(activity.getByRole("table")).toBeVisible();
+
+  await trail.getByRole("link", { name: "Acme O'Hare Garage" }).click();
+  await expect(page).toHaveURL(/\/admin\/resources\/locations\/1$/);
+});
+
+test("creating from a card stays on the parent page", async ({ page }) => {
+  await page.goto("/admin/resources/companies/1");
+
+  const locations = page.getByRole("region", { name: "Locations" });
+  await locations.getByRole("link", { name: "Create location" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create location" });
+  await dialog.getByRole("button", { name: "Create Location" }).click();
+  await expect(dialog.getByText("The name field is required.")).toBeVisible();
+
+  await dialog.getByLabel("Name").fill("Midway Garage");
+  await dialog.getByLabel("Address").fill("5700 S Cicero Ave");
+  await dialog.getByLabel("City").fill("Chicago");
+  await dialog.getByLabel("Timezone").fill("America/Chicago");
+  await dialog.getByRole("button", { name: "Create Location" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/admin\/resources\/companies\/1$/);
+  await expect(locations.getByText("Midway Garage")).toBeVisible();
+});

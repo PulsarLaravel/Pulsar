@@ -1,0 +1,48 @@
+import { screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import PanelLayout from '@/layouts/PanelLayout';
+import ResourceDetail from '@/pages/Panel/ResourceDetail';
+import type { ResourceDetailProps, SharedProps } from '@/protocol';
+import { example, renderPage } from '@/test/renderPage';
+
+afterEach(() => vi.restoreAllMocks());
+
+function detailWithTrail(): ResourceDetailProps {
+    return {
+        ...example<ResourceDetailProps>('Panel/ResourceDetail'),
+        breadcrumbs: [
+            { label: 'Companies', href: '/admin/resources/companies' },
+            { label: 'Acme Holdings', href: '/admin/resources/companies/1' },
+            { label: 'FLT-0001', href: null },
+        ],
+    };
+}
+
+test('linked breadcrumbs render as links', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/admin/resources/companies');
+    expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toHaveAttribute('href', '/admin/resources/companies/1');
+});
+
+test('the last breadcrumb is the current page', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByText('FLT-0001')).toHaveAttribute('aria-current', 'page');
+    expect(within(trail).queryByRole('link', { name: 'FLT-0001' })).not.toBeInTheDocument();
+});
+
+function Plain() {
+    return <PanelLayout title="Tokens">body</PanelLayout>;
+}
+
+test('a page without breadcrumbs shows its title in the trail', () => {
+    const shared = example<ResourceDetailProps>('Panel/ResourceDetail') as unknown as SharedProps;
+    renderPage('Panel/Tokens', Plain, shared);
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByText('Tokens')).toHaveAttribute('aria-current', 'page');
+});

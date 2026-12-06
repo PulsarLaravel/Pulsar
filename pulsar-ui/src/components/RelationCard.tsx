@@ -1,67 +1,79 @@
-import { Link, router } from '@inertiajs/react';
-import { type FormEvent, useId } from 'react';
+import { router } from '@inertiajs/react';
+import type { FormEvent } from 'react';
 
+import { CreateButton } from '@/components/CreateDialog';
+import { RelationLoading, RelationShell } from '@/components/RelationShell';
 import { ResourceTable } from '@/components/ResourceTable';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { RelationIndex } from '@/protocol';
+import type { FieldDescriptor, RelationIndex } from '@/protocol';
 
-type RelationCardProps = {
-    panelPath: string;
-    attribute: string;
-    label: string;
-    relation: RelationIndex;
-};
+export function relationProp(attribute: string) {
+    return `relations.${attribute}`;
+}
 
-export function RelationCard({ panelPath, attribute, label, relation }: RelationCardProps) {
-    const headingId = useId();
+function reloadRelation(attribute: string, search: string, page: number) {
+    router.reload({
+        only: [relationProp(attribute)],
+        data: { [`${attribute}_search`]: search, [`${attribute}_page`]: page },
+    });
+}
 
-    function reload(search: string, page: number) {
-        router.reload({
-            only: [`relations.${attribute}`],
-            data: { [`${attribute}_search`]: search, [`${attribute}_page`]: page },
-        });
-    }
-
+export function RelationToolbar({ attribute, label, relation }: { attribute: string; label: string; relation: RelationIndex }) {
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        reload(String(new FormData(event.currentTarget).get('search') ?? ''), 1);
+        reloadRelation(attribute, String(new FormData(event.currentTarget).get('search') ?? ''), 1);
     }
 
     return (
-        <section aria-labelledby={headingId} className="mt-4 rounded-lg border">
-            <div className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-4 py-1.5">
-                <h2 className="text-[13px] font-medium">
-                    <span id={headingId}>{label}</span>
-                    <span className="ml-2 text-muted-foreground">{relation.pagination.total}</span>
-                </h2>
-                <form onSubmit={submitSearch} className="ml-auto w-56">
-                    <Input type="search" name="search" defaultValue={relation.search} aria-label={`Search ${label}`} placeholder="Search" className="h-7 bg-background text-[13px]" />
-                </form>
-                {relation.create_href && (
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={relation.create_href}>Create {relation.resource.singular_label.toLowerCase()}</Link>
-                    </Button>
-                )}
-            </div>
-            <ResourceTable
-                framed={false}
-                panelPath={panelPath}
-                resource={relation.resource}
-                fields={relation.fields}
-                rows={relation.rows}
-                pagination={relation.pagination}
-                onPage={(page) => reload(relation.search, page)}
-            />
-        </section>
+        <>
+            <form key={attribute} onSubmit={submitSearch} className="w-56">
+                <Input type="search" name="search" defaultValue={relation.search} aria-label={`Search ${label}`} placeholder="Search" className="h-7 bg-background text-[13px]" />
+            </form>
+            {relation.create_href && <CreateButton href={relation.create_href} singular={relation.resource.singular_label.toLowerCase()} />}
+        </>
     );
 }
 
-export function RelationSkeleton({ label }: { label: string }) {
+export function RelationTable({ panelPath, attribute, relation }: { panelPath: string; attribute: string; relation: RelationIndex }) {
     return (
-        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-4 animate-pulse rounded-lg border">
-            <div className="h-10 border-b bg-muted/40" />
-            <div className="h-28" />
-        </div>
+        <ResourceTable
+            framed={false}
+            panelPath={panelPath}
+            resource={relation.resource}
+            fields={relation.fields}
+            rows={relation.rows}
+            pagination={relation.pagination}
+            onPage={(page) => reloadRelation(attribute, relation.search, page)}
+        />
+    );
+}
+
+type RelationCardProps = {
+    panelPath: string;
+    resourceKey: string;
+    field: FieldDescriptor;
+    relation: RelationIndex | undefined;
+    loaded: boolean;
+};
+
+export function RelationCard({ panelPath, resourceKey, field, relation, loaded }: RelationCardProps) {
+    const collapsed = field.collapsed === true;
+    const lazyProp = loaded || !collapsed
+        ? null
+        : relationProp(field.attribute);
+
+    return (
+        <RelationShell
+            storageKey={`pulsar:relations:${resourceKey}:${field.attribute}`}
+            label={field.label}
+            startOpen={!collapsed}
+            count={relation?.pagination.total}
+            lazyProp={lazyProp}
+            toolbar={relation && <RelationToolbar attribute={field.attribute} label={field.label} relation={relation} />}
+        >
+            {relation
+                ? <RelationTable panelPath={panelPath} attribute={field.attribute} relation={relation} />
+                : <RelationLoading label={field.label} />}
+        </RelationShell>
     );
 }

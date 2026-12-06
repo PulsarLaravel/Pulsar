@@ -12,7 +12,7 @@ export default function ResourceIndex(props: ResourceIndexProps) {
     const base = `${panel.path}/resources/${resource.key}`;
 
     return (
-        <PanelLayout title={resource.label}>
+        <PanelLayout title={resource.label} breadcrumbs={props.breadcrumbs}>
             <ResourceList
                 {...props}
                 listBase={base}

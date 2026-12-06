@@ -1,4 +1,5 @@
-import { Deferred, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import { useRef } from 'react';
 
 import {
     AlertDialog,
@@ -12,20 +13,49 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { ActionButton, actionUrl } from '@/components/ActionDialog';
-import { RelationCard, RelationSkeleton } from '@/components/RelationCard';
+import { RelationCard } from '@/components/RelationCard';
+import { RelationTabs } from '@/components/RelationTabs';
 import { Button } from '@/components/ui/button';
 import { componentsFor } from '@/fields';
 import PanelLayout from '@/layouts/PanelLayout';
-import type { ResourceDetailProps } from '@/protocol';
+import type { FieldDescriptor, RelationIndex, ResourceDetailProps } from '@/protocol';
 
 const relationComponents = ['has_many', 'morph_many'];
 
-export default function ResourceDetail({ panel, resource, fields, actions, record, relations }: ResourceDetailProps) {
+type RelationGroup = { tab: string | null; fields: [FieldDescriptor, ...FieldDescriptor[]] };
+
+function groupRelations(fields: FieldDescriptor[]) {
+    const groups: RelationGroup[] = [];
+    for (const field of fields) {
+        const tab = field.tab ?? null;
+        const joined = tab === null
+            ? undefined
+            : groups.find((group) => group.tab === tab);
+        if (joined) {
+            joined.fields.push(field);
+            continue;
+        }
+        groups.push({ tab, fields: [field] });
+    }
+
+    return groups;
+}
+
+function useKeptRelations(relations: Record<string, RelationIndex> | undefined) {
+    const kept = useRef<Record<string, RelationIndex>>({});
+    kept.current = { ...kept.current, ...relations };
+
+    return kept.current;
+}
+
+export default function ResourceDetail({ panel, resource, fields, actions, record, relations, breadcrumbs }: ResourceDetailProps) {
     const values = fields.filter((field) => !relationComponents.includes(field.component));
     const relationFields = fields.filter((field) => relationComponents.includes(field.component));
     const url = `${panel.path}/resources/${resource.key}/${record.id}`;
     const singular = resource.singular_label.toLowerCase();
     const runnable = actions.filter((action) => record.can.actions.includes(action.key));
+    const kept = useKeptRelations(relations);
+    const loaded = Object.keys(relations ?? {});
 
     const toolbar = (
         <>
@@ -60,7 +90,7 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
     );
 
     return (
-        <PanelLayout title={record.title} actions={toolbar}>
+        <PanelLayout title={record.title} breadcrumbs={breadcrumbs} actions={toolbar}>
             <section aria-label={`${resource.singular_label} details`} className="rounded-lg border">
                 <h2 className="border-b bg-muted/40 px-4 py-2 text-[13px] font-medium">Details</h2>
                 <dl className="divide-y">
@@ -78,18 +108,34 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
                     })}
                 </dl>
             </section>
-            {relationFields.map((field) => (
-                <Deferred key={field.attribute} data={`relations.${field.attribute}`} fallback={<RelationSkeleton label={field.label} />}>
-                    {relations?.[field.attribute] && (
+            {groupRelations(relationFields).map((group) => {
+                if (group.tab === null) {
+                    const [field] = group.fields;
+
+                    return (
                         <RelationCard
+                            key={field.attribute}
                             panelPath={panel.path}
-                            attribute={field.attribute}
-                            label={field.label}
-                            relation={relations[field.attribute]}
+                            resourceKey={resource.key}
+                            field={field}
+                            relation={kept[field.attribute]}
+                            loaded={loaded.includes(field.attribute)}
                         />
-                    )}
-                </Deferred>
-            ))}
+                    );
+                }
+
+                return (
+                    <RelationTabs
+                        key={group.tab}
+                        panelPath={panel.path}
+                        resourceKey={resource.key}
+                        name={group.tab}
+                        fields={group.fields}
+                        relations={kept}
+                        loaded={loaded}
+                    />
+                );
+            })}
         </PanelLayout>
     );
 }

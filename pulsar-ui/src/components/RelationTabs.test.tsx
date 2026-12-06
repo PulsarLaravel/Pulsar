@@ -1,0 +1,93 @@
+import { router } from '@inertiajs/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import ResourceDetail from '@/pages/Panel/ResourceDetail';
+import type { FieldDescriptor, RelationIndex, ResourceDetailProps, ResourceIndexProps } from '@/protocol';
+import { example, renderPage } from '@/test/renderPage';
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+});
+
+const reservations: FieldDescriptor = {
+    attribute: 'reservations',
+    label: 'Reservations',
+    component: 'has_many',
+    required: false,
+    resource: 'reservations',
+    visibility: { index: false, detail: true, form: false },
+    collapsed: false,
+    tab: 'Bookings',
+};
+
+const unavailabilities: FieldDescriptor = {
+    ...reservations,
+    attribute: 'unavailabilities',
+    label: 'Unavailabilities',
+    component: 'morph_many',
+    resource: 'unavailabilities',
+};
+
+function relation(total: number): RelationIndex {
+    const index = example<ResourceIndexProps>('Panel/ResourceIndex');
+
+    return {
+        resource: index.resource,
+        fields: index.fields,
+        rows: index.rows,
+        pagination: { page: 1, per_page: 10, total, last_page: 1 },
+        search: '',
+        create_href: null,
+    };
+}
+
+function detail(relations: Record<string, RelationIndex> = {}): ResourceDetailProps {
+    const props = example<ResourceDetailProps>('Panel/ResourceDetail');
+
+    return { ...props, fields: [...props.fields, reservations, unavailabilities], relations };
+}
+
+test('cards sharing a tab render as one card with a tab each', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail({ reservations: relation(7) }));
+
+    const card = screen.getByRole('region', { name: 'Bookings' });
+    const tabs = within(card).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Reservations 7', 'Unavailabilities']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('region', { name: 'Reservations' })).not.toBeInTheDocument();
+});
+
+test('choosing a tab without data reloads only that relation and remembers it', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail({ reservations: relation(7) }));
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Unavailabilities' }));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relations.unavailabilities'] }));
+    expect(screen.getByRole('tab', { name: 'Unavailabilities' })).toHaveAttribute('aria-selected', 'true');
+    expect(window.localStorage.getItem('pulsar:tabs:cars:Bookings')).toBe('unavailabilities');
+});
+
+test('a remembered tab is chosen and loaded on the first visit', () => {
+    window.localStorage.setItem('pulsar:tabs:cars:Bookings', 'unavailabilities');
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail());
+
+    expect(screen.getByRole('tab', { name: 'Unavailabilities' })).toHaveAttribute('aria-selected', 'true');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relations.unavailabilities'] }));
+});
+
+test('the tab group collapses as one card', async () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail({ reservations: relation(7) }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bookings' }));
+
+    expect(window.localStorage.getItem('pulsar:relations:cars:Bookings')).toBe('closed');
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+});

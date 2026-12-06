@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { type AssistantContext, AssistantPanel } from '@/components/AssistantPanel';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { filterParams } from '@/components/FilterMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SidebarNav } from '@/components/SidebarNav';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Toaster } from '@/components/ui/sonner';
-import type { Filter, SharedProps, TeamContext } from '@/protocol';
+import type { Breadcrumb, Filter, SharedProps, TeamContext } from '@/protocol';
 
 function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
     if (team.options.length < 2) {
@@ -99,7 +100,14 @@ function UserMenu({ name, email, tokensUrl, logout }: { name?: string; email?: s
 
 const sidebarKey = 'panel.sidebar';
 
-export default function PanelLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+type PanelLayoutProps = {
+    title: string;
+    breadcrumbs?: Breadcrumb[];
+    actions?: ReactNode;
+    children: ReactNode;
+};
+
+export default function PanelLayout({ title, breadcrumbs, actions, children }: PanelLayoutProps) {
     const page = usePage<SharedProps>();
     const { panel, auth, navigation, team } = page.props;
     const flashed = page.flash?.toast;
@@ -168,7 +176,9 @@ export default function PanelLayout({ title, actions, children }: { title: strin
                                 <span aria-hidden="true" className="text-border">/</span>
                             </>
                         )}
-                        <span aria-current="page" className="truncate text-muted-foreground">{title}</span>
+                        {breadcrumbs
+                            ? <Breadcrumbs items={breadcrumbs} />
+                            : <span aria-current="page" className="truncate text-muted-foreground">{title}</span>}
                     </nav>
                     <div className="ml-auto flex items-center gap-2">
                         <div className="w-72">
