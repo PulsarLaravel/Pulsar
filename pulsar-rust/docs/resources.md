@@ -121,7 +121,8 @@ filled in and locked. The button is hidden when `CarsResource::create` refuses, 
 `CarsResource::view_any` refuses.
 
 A `has_many` needs a matching `belongs_to` on the other side: here, `Field::belongs_to::<LocationsResource>` on
-`Car::location_id`. Without it the panel refuses to boot:
+`Car::location_id`. The `back` column may be nullable, such as an `Option<u64>` `driver_id`. Without the matching
+`belongs_to` the panel refuses to boot:
 
 ```text
 panel: field "cars" on "locations" needs a BelongsTo on "cars"."location_id" pointing back at "locations"
@@ -148,6 +149,47 @@ means the data is wrong. `morph_to` can't be edited yet, so it never appears on 
 panel: morph type "car" on "unavailabilities" maps to unknown resource "cars"
 panel: field "unavailabilities" on "cars" needs a MorphTo "unavailable" on "unavailabilities" that lists "cars"
 ```
+
+### Breadcrumbs
+
+Mark the `belongs_to` that links a record to where it lives with `.parent()`, and resource pages show a trail from
+it:
+
+```rust
+Field::belongs_to::<LocationsResource>("Location", Vehicle::location_id).required().parent()
+```
+
+With a vehicle's parent set to its location, and the location's to its company, a vehicle's page reads
+`Companies / Acme Holdings / Acme O'Hare Garage / 2026 Mercedes-Benz S-Class · FLT-0001`. Its edit page adds `Edit`.
+A create page opened from a parent's card follows the parent's trail and ends with `New vehicle`.
+
+Each ancestor loads through its resource's `scope` and `view` policy. The trail stops at the first one the user
+can't view, or whose link is empty, so it never shows a title the user couldn't open. It walks at most five
+ancestors. `.parent()` on any other kind of field panics. A resource has at most one parent field, and parents can't
+loop: the panel refuses to boot otherwise.
+
+```text
+panel: "cars" has two parent fields, "location_id" and "depot_id"
+panel: the parent fields of "cars" loop back to it
+```
+
+### Collapsing and tabs
+
+Every relation card can be collapsed, and the browser remembers it. To start a card collapsed, call `.collapsed()`.
+A collapsed card doesn't load until it's opened, which keeps busy pages fast:
+
+```rust
+panel::activity::field::<FleetActivity, Vehicle>().collapsed()
+```
+
+Cards that share a tab name show as one card with tabs, in field order. Only the open tab loads:
+
+```rust
+Field::has_many::<ReservationsResource>("Reservations", Reservation::vehicle_id).tab("Bookings"),
+Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable").tab("Bookings"),
+```
+
+A tab group starts collapsed when its first card is `.collapsed()`.
 
 ## The list page
 
@@ -283,7 +325,12 @@ The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/
 - A field that isn't on the form, such as `status`, is refused.
 
 A failed save returns `422` with the first message per field. A successful save redirects to the record with a
-`toast` flash. Delete refuses with the policy's message as a `403`.
+`toast` flash. A relation card's "Create" button opens the form in a dialog and posts with
+`?return=/admin/resources/locations/1`, so the save goes back to the parent page instead. `return` is used only
+when it's a path inside the panel; anything else is ignored.
+
+A create sends only the form's columns, so a `NOT NULL` column the form doesn't cover needs a value from the
+resource's `defaults` hook, such as `values.set("opening_hours", "{}")`. Delete refuses with the policy's message as a `403`.
 
 ## Your own rules
 

@@ -5,8 +5,8 @@ use laravel::time::{Dates, ToSpan};
 use panel::{Field, Filter, Lens, Resource};
 
 use super::locations::company_location_ids;
-use super::{LocationsResource, UnavailabilitiesResource};
-use crate::models::{Driver, Unavailability, User};
+use super::{LocationsResource, ReservationsResource, UnavailabilitiesResource};
+use crate::models::{Driver, Reservation, Unavailability, User};
 use crate::policies::DriverPolicy;
 
 pub struct DriversResource;
@@ -26,7 +26,8 @@ impl Resource for DriversResource {
             Field::text("Name", Driver::name).required().max(80).searchable(),
             Field::belongs_to::<LocationsResource>("Location", Driver::location_id)
                 .required()
-                .filterable(),
+                .filterable()
+                .parent(),
             Field::text("Phone", Driver::phone).max(30).hide_from_index(),
             Field::text("Email", Driver::email).max(120).searchable(),
             Field::text("License number", Driver::license_number)
@@ -46,6 +47,7 @@ impl Resource for DriversResource {
                 .map([("active", "success"), ("inactive", "neutral")])
                 .filterable(),
             Field::datetime("Updated", Driver::updated_at),
+            Field::has_many::<ReservationsResource>("Reservations", Reservation::driver_id),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
             panel::tags::field::<DriversResource>("Languages", "languages", "languages"),
             panel::activity::field::<super::FleetActivity, Driver>(),

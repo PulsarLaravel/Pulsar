@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use super::LocationsResource;
+use super::{LocationsResource, UsersResource};
 use crate::models::{Company, Location, User};
 use crate::policies::{CompanyPolicy, team_company};
 
@@ -33,6 +33,7 @@ impl Resource for CompaniesResource {
                 .max_size(2 * 1024 * 1024),
             Field::datetime("Updated", Company::updated_at),
             Field::has_many::<LocationsResource>("Locations", Location::company_id),
+            Field::has_many::<UsersResource>("Users", User::company_id).collapsed(),
             panel::activity::field::<super::FleetActivity, Company>(),
         ]
     }

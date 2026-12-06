@@ -6,10 +6,11 @@ use serde::Deserialize;
 
 use std::collections::HashMap;
 
+use crate::breadcrumbs;
 use crate::live::{self, Live};
 use crate::relations::{RelationParams, Via, page_number};
 use crate::resource::Registry;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 #[derive(Deserialize)]
 pub struct ResourceParams {
@@ -38,6 +39,12 @@ pub struct LensParams {
 pub struct CreateQuery {
     via: Option<String>,
     via_id: Option<String>,
+}
+
+#[laravel::query]
+pub struct StoreQuery {
+    #[serde(rename = "return")]
+    back: Option<String>,
 }
 
 #[laravel::query]
@@ -73,11 +80,11 @@ pub async fn index<U: Authenticatable>(
     let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
     let search = query.search.unwrap_or_default();
 
-    let mut props = live::props_of(
-        resource
-            .index(&user, &search, page, &query_params(&request))
-            .await?,
-    );
+    let mut value = resource
+        .index(&user, &search, page, &query_params(&request))
+        .await?;
+    value["breadcrumbs"] = json!([breadcrumbs::current(resource.label())]);
+    let mut props = live::props_of(value);
     if live.on() && resource.live() {
         live::mark(
             &mut props,
@@ -104,13 +111,21 @@ pub async fn lens<U: Authenticatable>(
     let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
     let search = query.search.unwrap_or_default();
 
-    let Some(props) = resource
+    let Some(mut value) = resource
         .lens(&user, &params.lens, &search, page, &query_params(&request))
         .await?
     else {
         laravel::abort!(404);
     };
-    let mut props = live::props_of(props);
+    let label = value["lens"]["label"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    value["breadcrumbs"] = json!([
+        breadcrumbs::index_crumb(resource.as_ref(), &user).await?,
+        breadcrumbs::current(&label),
+    ]);
+    let mut props = live::props_of(value);
     if live.on() && resource.live() {
         live::mark(
             &mut props,
@@ -137,9 +152,13 @@ pub async fn show<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let mut props = resource
+    let (mut props, title) = resource
         .show(&user, id, RelationParams::new(query_params(&request)))
         .await?;
+    props.insert(
+        "breadcrumbs",
+        breadcrumbs::detail(&resources, resource.clone(), &user, id, &title).await?,
+    );
     if live.on() && resource.live() {
         live::mark(&mut props, &live::channel_of(resource.key()), &["record"]);
     }
@@ -177,7 +196,9 @@ pub async fn create_form<U: Authenticatable>(
         .zip(query.via_id.and_then(|id| id.parse::<u64>().ok()))
         .map(|(key, id)| Via { key, id });
 
-    let props = resource.form(&user, None, via).await?;
+    let mut props = resource.form(&user, None, via.clone()).await?;
+    props["breadcrumbs"] =
+        json!(breadcrumbs::create(&resources, resource, &user, via.as_ref()).await?);
 
     Ok(inertia::render("Panel/ResourceForm", props))
 }
@@ -195,7 +216,8 @@ pub async fn edit_form<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let props = resource.form(&user, Some(id), None).await?;
+    let mut props = resource.form(&user, Some(id), None).await?;
+    props["breadcrumbs"] = json!(breadcrumbs::edit(&resources, resource, &user, id).await?);
 
     Ok(inertia::render("Panel/ResourceForm", props))
 }
@@ -204,6 +226,7 @@ pub async fn store<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<ResourceParams>,
+    Query(query): Query<StoreQuery>,
     Json(values): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
     let user = signed_in(&auth).await?;
@@ -213,6 +236,9 @@ pub async fn store<U: Authenticatable>(
 
     let id = resource.store(&user, values).await?;
     inertia::flash("toast", "Created.")?;
+    if let Some(target) = query.back.as_deref().and_then(breadcrumbs::return_path) {
+        return Ok(Redirect::to(target.to_owned()));
+    }
 
     Ok(Redirect::to(format!(
         "{}/resources/{}/{id}",

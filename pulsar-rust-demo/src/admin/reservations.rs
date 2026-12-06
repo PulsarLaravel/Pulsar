@@ -30,7 +30,7 @@ impl Resource for ReservationsResource {
 
     fn fields() -> Vec<Field<Reservation, User>> {
         vec![
-            Field::belongs_to::<VehiclesResource>("Vehicle", Reservation::vehicle_id),
+            Field::belongs_to::<VehiclesResource>("Vehicle", Reservation::vehicle_id).parent(),
             Field::belongs_to::<UsersResource>("Executive", Reservation::user_id),
             Field::belongs_to::<DriversResource>("Driver", Reservation::driver_id),
             Field::datetime("Starts", Reservation::starts_at),

@@ -60,6 +60,7 @@ pub(crate) fn page_number(text: &str) -> Option<u64> {
     text.parse::<u64>().ok().filter(|page| *page >= 1)
 }
 
+#[derive(Clone)]
 pub struct Via {
     pub(crate) key: String,
     pub(crate) id: u64,
@@ -102,9 +103,9 @@ impl<M, U> MorphColumns<M, U> {
 }
 
 impl<U: Authenticatable> Children<U> {
-    pub fn of<R: Resource<User = U>>(back: Column<R::Model, u64>) -> Self
+    pub fn of<R: Resource<User = U>, K>(back: Column<R::Model, K>) -> Self
     where
-        Column<R::Model, u64>: Copy + Send + Sync + 'static,
+        Column<R::Model, K>: Copy + Send + Sync + 'static,
         u64: ComparableTo<<R::Model as Model>::Key>,
     {
         let foreign_key = back.name();

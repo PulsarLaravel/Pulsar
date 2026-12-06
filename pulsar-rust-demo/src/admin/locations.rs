@@ -1,5 +1,5 @@
 use laravel::auth::Access;
-use laravel::db::Builder;
+use laravel::db::{Builder, Values};
 use panel::{Field, Resource};
 
 use super::{CompaniesResource, DriversResource, VehiclesResource};
@@ -21,7 +21,9 @@ impl Resource for LocationsResource {
     fn fields() -> Vec<Field<Location, User>> {
         vec![
             Field::text("Name", Location::name).required().max(120).searchable(),
-            Field::belongs_to::<CompaniesResource>("Company", Location::company_id).required(),
+            Field::belongs_to::<CompaniesResource>("Company", Location::company_id)
+                .required()
+                .parent(),
             Field::text("Address", Location::address)
                 .required()
                 .max(200)
@@ -64,6 +66,10 @@ impl Resource for LocationsResource {
         };
 
         Ok(query.filter(Location::company_id.eq(company_id)))
+    }
+
+    async fn defaults(_user: &User, values: Values) -> laravel::Result<Values> {
+        Ok(values.set("opening_hours", "{}"))
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {

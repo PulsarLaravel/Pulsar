@@ -155,7 +155,12 @@ pub trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         id: u64,
         params: RelationParams,
-    ) -> BoxFuture<'a, laravel::Result<Props>>;
+    ) -> BoxFuture<'a, laravel::Result<(Props, String)>>;
+
+    fn parent_key(&self) -> Option<&'static str>;
+
+    fn parent_id<'a>(&'a self, user: &'a U, id: u64)
+    -> BoxFuture<'a, laravel::Result<Option<u64>>>;
 
     fn form<'a>(
         &'a self,
@@ -326,6 +331,7 @@ where
             ));
         }
 
+        validate_parents::<R>()?;
         validate_translatable::<R>()?;
         validate_filters::<R>()?;
         validate_lenses::<R>()?;
@@ -386,8 +392,33 @@ where
         user: &'a R::User,
         id: u64,
         params: RelationParams,
-    ) -> BoxFuture<'a, laravel::Result<Props>> {
+    ) -> BoxFuture<'a, laravel::Result<(Props, String)>> {
         Box::pin(show_record::<R>(user, id, params))
+    }
+
+    fn parent_key(&self) -> Option<&'static str> {
+        R::fields()
+            .iter()
+            .find(|field| field.is_parent())
+            .and_then(|field| field.relation().map(|relation| relation.key))
+    }
+
+    fn parent_id<'a>(
+        &'a self,
+        user: &'a R::User,
+        id: u64,
+    ) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
+        Box::pin(async move {
+            let fields = R::fields();
+            let Some(field) = fields.iter().find(|field| field.is_parent()) else {
+                return Ok(None);
+            };
+            let Ok(record) = find_scoped::<R>(user, id).await else {
+                return Ok(None);
+            };
+
+            Ok(field.value(&record).as_u64())
+        })
     }
 
     fn export_rows<'a>(
@@ -1117,7 +1148,7 @@ async fn show_record<R: Resource>(
     user: &R::User,
     id: u64,
     params: RelationParams,
-) -> laravel::Result<Props>
+) -> laravel::Result<(Props, String)>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -1130,6 +1161,7 @@ where
 
     let mut relations = Props::new();
     let mut hidden = Vec::new();
+    let mut tabs_seen = Vec::new();
     for field in &fields {
         let Some(children) = field.children() else {
             continue;
@@ -1146,10 +1178,18 @@ where
             page: params.page(field.attribute),
             via: R::KEY,
         };
-        relations.insert(
-            format!("relations.{}", field.attribute),
-            inertia::defer(move || index(owner, query)),
-        );
+        let mut closed = field.is_collapsed();
+        if let Some(tab) = field.tab_name() {
+            closed = closed || tabs_seen.contains(&tab);
+            tabs_seen.push(tab);
+        }
+        let load = move || index(owner, query);
+        let prop = if closed {
+            inertia::optional(load)
+        } else {
+            inertia::defer(load)
+        };
+        relations.insert(format!("relations.{}", field.attribute), prop);
     }
     let shown: Vec<_> = fields
         .into_iter()
@@ -1177,7 +1217,23 @@ where
     );
     props.extend(relations);
 
-    Ok(props)
+    Ok((props, R::title(&record)))
+}
+
+fn validate_parents<R: Resource>() -> Result<(), String> {
+    let parents: Vec<&str> = R::fields()
+        .iter()
+        .filter(|field| field.is_parent())
+        .map(|field| field.attribute)
+        .collect();
+    if let [first, second, ..] = parents.as_slice() {
+        return Err(format!(
+            "panel: {:?} has two parent fields, {first:?} and {second:?}",
+            R::KEY
+        ));
+    }
+
+    Ok(())
 }
 
 const ACTION_COMPONENTS: [&str; 4] = ["text", "number", "select", "date"];

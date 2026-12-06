@@ -2,6 +2,7 @@ mod action;
 #[cfg(feature = "spatie-activitylog")]
 pub mod activity;
 pub mod ai;
+mod breadcrumbs;
 mod dashboard;
 mod field;
 mod filter;
@@ -588,6 +589,14 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             resource
                 .check_relations(&keys)
                 .map_err(laravel::Error::msg)?;
+        }
+        let parents: Vec<_> = self
+            .resources
+            .iter()
+            .map(|resource| (resource.key(), resource.parent_key()))
+            .collect();
+        if let Some(error) = breadcrumbs::parent_loop_error(&parents) {
+            return Err(laravel::Error::msg(error));
         }
         let resource_tools: Vec<String> = self
             .resources

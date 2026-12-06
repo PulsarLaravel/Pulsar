@@ -123,6 +123,9 @@ pub struct Field<M, U> {
     locales: Vec<&'static str>,
     translate: Option<Translate>,
     rules: Vec<Rule>,
+    parent: bool,
+    collapsed: bool,
+    tab: Option<&'static str>,
 }
 
 pub trait TimestampValue: Serialize + DeserializeOwned + IntoExpr + Send + Sync + 'static {
@@ -609,6 +612,9 @@ impl<M: Model, U> Field<M, U> {
             locales: Vec::new(),
             translate: None,
             rules: Vec::new(),
+            parent: false,
+            collapsed: false,
+            tab: None,
             filterable: false,
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
@@ -620,6 +626,30 @@ impl<M: Model, U> Field<M, U> {
 
     pub fn required(mut self) -> Self {
         self.required = true;
+
+        self
+    }
+
+    pub fn parent(mut self) -> Self {
+        assert!(
+            self.component == "belongs_to",
+            "panel: parent() needs a BelongsTo field, and {:?} is {}",
+            self.attribute,
+            self.component
+        );
+        self.parent = true;
+
+        self
+    }
+
+    pub fn collapsed(mut self) -> Self {
+        self.collapsed = true;
+
+        self
+    }
+
+    pub fn tab(mut self, name: &'static str) -> Self {
+        self.tab = Some(name);
 
         self
     }
@@ -1005,6 +1035,22 @@ impl<M: Model, U> Field<M, U> {
         self.children.as_ref()
     }
 
+    pub(crate) fn is_relation_card(&self) -> bool {
+        matches!(self.component, "has_many" | "morph_many")
+    }
+
+    pub(crate) fn is_parent(&self) -> bool {
+        self.parent
+    }
+
+    pub(crate) fn is_collapsed(&self) -> bool {
+        self.collapsed
+    }
+
+    pub(crate) fn tab_name(&self) -> Option<&'static str> {
+        self.tab
+    }
+
     pub(crate) fn morph(&self) -> Option<&MorphColumns<M, U>> {
         self.morph.as_ref()
     }
@@ -1072,6 +1118,13 @@ impl<M: Model, U> Field<M, U> {
         }
         if let Some(children) = &self.children {
             object.insert("resource".into(), json!(children.key));
+        }
+        if self.parent {
+            object.insert("parent".into(), json!(true));
+        }
+        if self.is_relation_card() {
+            object.insert("collapsed".into(), json!(self.collapsed));
+            object.insert("tab".into(), json!(self.tab));
         }
         if let Some(morph) = &self.morph {
             let types: Vec<Value> = morph
@@ -1142,12 +1195,14 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
         field
     }
 
-    pub fn has_many<R: Resource<User = U>>(label: &'static str, back: Column<R::Model, u64>) -> Self
+    pub fn has_many<R: Resource<User = U>>(
+        label: &'static str,
+        back: Column<R::Model, impl ForeignKey>,
+    ) -> Self
     where
-        Column<R::Model, u64>: Copy + Send + Sync + 'static,
         u64: ComparableTo<<R::Model as Model>::Key>,
     {
-        Self::listing(label, "has_many", R::KEY, Children::of::<R>(back))
+        Self::listing(label, "has_many", R::KEY, Children::of::<R, _>(back))
     }
 
     pub fn morph_many<R: Resource<User = U>>(label: &'static str, name: &'static str) -> Self {
@@ -1249,6 +1304,9 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             locales: Vec::new(),
             translate: None,
             rules: Vec::new(),
+            parent: false,
+            collapsed: false,
+            tab: None,
         }
     }
 }

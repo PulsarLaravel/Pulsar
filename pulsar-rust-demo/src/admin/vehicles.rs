@@ -13,7 +13,7 @@ use panel::{Action, ActionInput, Field, Filter, Lens, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
-use super::{LocationsResource, UnavailabilitiesResource};
+use super::{LocationsResource, ReservationsResource, UnavailabilitiesResource};
 use crate::models::{Reservation, Unavailability, User, Vehicle};
 use crate::policies::VehiclePolicy;
 
@@ -51,7 +51,8 @@ impl Resource for VehiclesResource {
                 ]),
             Field::belongs_to::<LocationsResource>("Location", Vehicle::location_id)
                 .required()
-                .filterable(),
+                .filterable()
+                .parent(),
             Field::color("Color", Vehicle::color).hide_from_index(),
             Field::number("Mileage", Vehicle::mileage)
                 .required()
@@ -74,8 +75,9 @@ impl Resource for VehiclesResource {
             panel::media::images("Photos", "photos").accept(["image/jpeg", "image/png"]),
             panel::media::file("Registration", "registration").accept(["application/pdf"]),
             Field::datetime("Updated", Vehicle::updated_at),
-            Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
-            panel::activity::field::<super::FleetActivity, Vehicle>(),
+            Field::has_many::<ReservationsResource>("Reservations", Reservation::vehicle_id).tab("Bookings"),
+            Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable").tab("Bookings"),
+            panel::activity::field::<super::FleetActivity, Vehicle>().collapsed(),
         ]
     }
 

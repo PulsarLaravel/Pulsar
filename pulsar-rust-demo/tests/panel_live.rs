@@ -34,7 +34,7 @@ impl Resource for ParkedVehicles {
     fn fields() -> Vec<Field<Vehicle, User>> {
         VehiclesResource::fields()
             .into_iter()
-            .filter(|field| !["unavailabilities", "activity"].contains(&field.attribute))
+            .filter(|field| !["reservations", "unavailabilities", "activity"].contains(&field.attribute))
             .collect()
     }
 
