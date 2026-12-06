@@ -1,7 +1,8 @@
 tmp_dir = "storage/framework/air"
 
 [build]
-include_ext = ["go"]
+include_ext = ["go", "js", "css", "html"]
+include_dir = ["../pulsar-go"]
 include_file = ["go.mod", "go.sum", ".env"]
 exclude_dir = ["bootstrap/ssr", "node_modules", "public", "resources", "storage"]
 delay = 300
