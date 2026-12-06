@@ -1592,5 +1592,121 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "vehicle-detail-trail",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "location-edit-trail",
+    "method": "GET",
+    "path": "/admin/resources/locations/1/edit",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-form"
+  },
+  {
+    "name": "vehicle-create-via-location",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/new?via=locations&via_id=1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-form"
+  },
+  {
+    "name": "user-detail-null-parent",
+    "method": "GET",
+    "path": "/admin/resources/users/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-detail"
+  },
+  {
+    "name": "vehicle-tab-unavailabilities",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.unavailabilities"
+    ]
+  },
+  {
+    "name": "vehicle-collapsed-activity",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.activity"
+    ]
+  },
+  {
+    "name": "store-with-return",
+    "method": "POST",
+    "path": "/admin/resources/locations?return=%2Fadmin%2Fresources%2Fcompanies%2F1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "referer": "/admin/resources/companies/1",
+    "json": {
+      "company_id": 1,
+      "name": "Midway Garage",
+      "address": "5700 S Cicero Ave",
+      "city": "Chicago",
+      "timezone": "America/Chicago",
+      "phone": "+1 312 555 0199"
+    }
+  },
+  {
+    "name": "store-with-foreign-return",
+    "method": "POST",
+    "path": "/admin/resources/locations?return=%2F%2Fevil.test",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "referer": "/admin/resources/companies/1",
+    "json": {
+      "company_id": 1,
+      "name": "Midway Garage",
+      "address": "5700 S Cicero Ave",
+      "city": "Chicago",
+      "timezone": "America/Chicago",
+      "phone": "+1 312 555 0199"
+    }
   }
 ]

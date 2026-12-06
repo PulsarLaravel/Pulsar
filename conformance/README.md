@@ -6,8 +6,10 @@ contract in `docs/protocol/`.
 - `scenarios.json` lists the requests. A scenario names the languages it runs in, so a scenario in one language
   only tests that language.
 - Each backend's test (`TestConformance` in `pulsar-go-demo`, `conformance` in `pulsar-rust-demo`) runs its
-  scenarios on the seeded fleet and writes `{status, location, component, props}` to
-  `captures/<language>/<name>.json`. `props` always includes `errors` and `flash`.
+  scenarios on the seeded fleet and writes `{status, location, component, props, live_props, deferred_props}` to
+  `captures/<language>/<name>.json`. `props` always includes `errors` and `flash`. `deferred_props` lists each
+  deferred group's props in sorted order, so a relation that is optional, such as a collapsed card, is missing
+  from it.
 - A scenario with `partial` (for example `["relations.vehicles"]`) is sent as an Inertia partial reload of
   `Panel/ResourceDetail` asking for only those props, the way a detail page loads its deferred relations.
 - A scenario with `before` (a list of `{as, method, path, json}`) makes those requests first, each as its own signed-in

@@ -130,6 +130,7 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
             "component": Value::Null,
             "props": { "json": normalize_timestamps(answer) },
             "live_props": Value::Null,
+            "deferred_props": Value::Null,
         }));
     }
     if let Ok(answer) = serde_json::from_str::<Value>(&response.text())
@@ -141,18 +142,22 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
             "component": Value::Null,
             "props": { "rpc": normalize_timestamps(answer) },
             "live_props": Value::Null,
+            "deferred_props": Value::Null,
         }));
     }
 
     let is_json = response
         .header("content-type")
         .is_some_and(|content_type| content_type.contains("application/json"));
+    let mut deferred = Value::Null;
     if scenario.inertia || is_json {
         page = read_page(&response.text());
+        deferred = read_deferred_props(&response.text());
     }
     if let (true, Some(target)) = (scenario.follow, &location) {
         let followed = visit(app, target, &response, scenario.as_user.as_deref()).await;
         page = read_page(&followed.text());
+        deferred = read_deferred_props(&followed.text());
     }
 
     Ok(json!({
@@ -161,6 +166,7 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
         "component": page.0,
         "props": page.1,
         "live_props": page.2,
+        "deferred_props": deferred,
     }))
 }
 
@@ -283,6 +289,31 @@ fn is_contract_timestamp(text: &str) -> bool {
             19 => character == 'Z',
             _ => character.is_ascii_digit(),
         })
+}
+
+fn read_deferred_props(body: &str) -> Value {
+    let Ok(payload) = serde_json::from_str::<Value>(body) else {
+        return Value::Null;
+    };
+    let Some(groups) = payload.get("deferredProps").and_then(Value::as_object) else {
+        return Value::Null;
+    };
+    let sorted: Map<String, Value> = groups
+        .iter()
+        .map(|(group, props)| {
+            let mut names: Vec<String> = props
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect();
+            names.sort();
+            (group.clone(), json!(names))
+        })
+        .collect();
+
+    Value::Object(sorted)
 }
 
 fn read_page(body: &str) -> (Option<String>, Value, Value) {

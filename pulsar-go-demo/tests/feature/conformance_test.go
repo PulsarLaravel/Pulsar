@@ -49,11 +49,12 @@ type conformanceStep struct {
 }
 
 type conformanceCapture struct {
-	Status    int            `json:"status"`
-	Location  *string        `json:"location"`
-	Component *string        `json:"component"`
-	Props     map[string]any `json:"props"`
-	LiveProps any            `json:"live_props"`
+	Status        int            `json:"status"`
+	Location      *string        `json:"location"`
+	Component     *string        `json:"component"`
+	Props         map[string]any `json:"props"`
+	LiveProps     any            `json:"live_props"`
+	DeferredProps any            `json:"deferred_props"`
 }
 
 func TestConformance(t *testing.T) {
@@ -137,6 +138,7 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 	}
 	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia || scenario.Follow {
 		capture.Component, capture.Props, capture.LiveProps = readConformancePage(response.Body)
+		capture.DeferredProps = readDeferredProps(response.Body)
 	}
 
 	return capture
@@ -212,6 +214,20 @@ func readRPCAnswer(body string) (any, bool) {
 	}
 
 	return normalizeTimestamps(payload), true
+}
+
+func readDeferredProps(body string) any {
+	var payload struct {
+		DeferredProps map[string][]string `json:"deferredProps"`
+	}
+	if err := json.Unmarshal([]byte(body), &payload); err != nil || payload.DeferredProps == nil {
+		return nil
+	}
+	for _, props := range payload.DeferredProps {
+		slices.Sort(props)
+	}
+
+	return payload.DeferredProps
 }
 
 func readConformancePage(body string) (*string, map[string]any, any) {
