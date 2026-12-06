@@ -137,6 +137,17 @@ export interface PanelInfo {
      * The assistant's base URL, or null without an AI provider.
      */
     ai_url: string | null;
+    /**
+     * How the browser connects to Reverb for live props, or null when live props are off.
+     */
+    live: null | PanelLive;
+}
+export interface PanelLive {
+    key: string;
+    host: string;
+    port: number;
+    scheme: 'http' | 'https';
+    auth_endpoint: string;
 }
 export interface Auth {
     user: null | PanelUser;

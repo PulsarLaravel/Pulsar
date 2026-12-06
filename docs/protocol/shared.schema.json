@@ -19,7 +19,8 @@
                 "name",
                 "path",
                 "tokens_url",
-                "ai_url"
+                "ai_url",
+                "live"
             ],
             "properties": {
                 "name": {
@@ -42,6 +43,48 @@
                         "null"
                     ],
                     "description": "The assistant's base URL, or null without an AI provider."
+                },
+                "live": {
+                    "description": "How the browser connects to Reverb for live props, or null when live props are off.",
+                    "oneOf": [
+                        {
+                            "type": "null"
+                        },
+                        {
+                            "title": "PanelLive",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "host",
+                                "port",
+                                "scheme",
+                                "auth_endpoint"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "host": {
+                                    "type": "string"
+                                },
+                                "port": {
+                                    "type": "integer"
+                                },
+                                "scheme": {
+                                    "type": "string",
+                                    "enum": [
+                                        "http",
+                                        "https"
+                                    ]
+                                },
+                                "auth_endpoint": {
+                                    "type": "string",
+                                    "pattern": "^/"
+                                }
+                            }
+                        }
+                    ]
                 }
             }
         },
