@@ -88,7 +88,7 @@ test('the tab group collapses as one card', async () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Bookings' }));
 
-    expect(window.localStorage.getItem('pulsar:relations:cars:Bookings')).toBe('closed');
+    expect(window.localStorage.getItem('pulsar:tab-groups:cars:Bookings')).toBe('closed');
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
 });
 
@@ -104,4 +104,24 @@ test('the chosen tab stays chosen when the page sends fresh field descriptors', 
     const [reservationsTab] = within(screen.getByRole('region', { name: 'Bookings' })).getAllByRole('tab');
     expect(reservationsTab).toHaveAttribute('aria-selected', 'true');
     expect(reload).not.toHaveBeenCalled();
+});
+
+test('the first tab loads when the card opens, like any other tab', () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail());
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relations.reservations'] }));
+});
+
+test('a tab group and a card of the same name keep their own open state', () => {
+    window.localStorage.setItem('pulsar:relations:cars:Bookings', 'closed');
+    const oldBookings: FieldDescriptor = { ...reservations, attribute: 'Bookings', label: 'Old bookings', tab: null };
+    const props = detail({ reservations: relation(7) });
+
+    renderPage('Panel/ResourceDetail', ResourceDetail, { ...props, fields: [...props.fields, oldBookings] });
+
+    expect(within(screen.getByRole('region', { name: 'Bookings' })).getByRole('tabpanel')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old bookings' })).toHaveAttribute('aria-expanded', 'false');
 });

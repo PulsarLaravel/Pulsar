@@ -244,6 +244,18 @@ fn parent_on_another_field_panics() {
     let _ = Field::<Vehicle, User>::text("Make", Vehicle::make).parent();
 }
 
+#[test]
+#[should_panic(expected = r#"panel: collapsed() needs a HasMany or MorphMany field, and "make" is text"#)]
+fn collapsed_on_another_field_panics() {
+    let _ = Field::<Vehicle, User>::text("Make", Vehicle::make).collapsed();
+}
+
+#[test]
+#[should_panic(expected = r#"panel: tab() needs a HasMany or MorphMany field, and "make" is text"#)]
+fn tab_on_another_field_panics() {
+    let _ = Field::<Vehicle, User>::text("Make", Vehicle::make).tab("Bookings");
+}
+
 fn live_app() -> Application {
     app::testing::configure()
         .with_envs([

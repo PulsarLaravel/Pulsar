@@ -21,8 +21,7 @@ export function RelationTabs({ panelPath, resourceKey, name, fields, relations, 
     const [chosen, setChosen] = useState(() => storedValue(activeKey));
     const active = fields.find((field) => field.attribute === chosen) ?? first;
     const relation = relations[active.attribute];
-    const deferred = active.attribute === first.attribute && first.collapsed !== true;
-    const lazyProp = loaded.includes(active.attribute) || deferred
+    const lazyProp = loaded.includes(active.attribute)
         ? null
         : relationProp(active.attribute);
     const tabId = (field: FieldDescriptor) => `${tabsId}-${field.attribute}`;
@@ -63,7 +62,7 @@ export function RelationTabs({ panelPath, resourceKey, name, fields, relations, 
 
     return (
         <RelationShell
-            storageKey={`pulsar:relations:${resourceKey}:${name}`}
+            storageKey={`pulsar:tab-groups:${resourceKey}:${name}`}
             label={name}
             startOpen={first.collapsed !== true}
             lazyProp={lazyProp}

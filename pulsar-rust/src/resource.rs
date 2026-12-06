@@ -413,7 +413,12 @@ where
         id: u64,
     ) -> BoxFuture<'a, laravel::Result<Option<RecordCrumb>>> {
         Box::pin(async move {
-            let Ok(record) = find_scoped::<R>(user, id).await else {
+            let Some(record) = R::scope(user, R::query())
+                .await?
+                .filter(<R::Model as Model>::META.key.eq(id))
+                .first()
+                .await?
+            else {
                 return Ok(None);
             };
             if !R::view(user, &record).await?.allowed() {
@@ -1153,10 +1158,13 @@ fn crumb_of<R: Resource>(record: &R::Model) -> RecordCrumb {
         .find(|field| field.is_parent())
         .and_then(|field| field.value(record).as_u64());
 
-    RecordCrumb {
-        title: R::title(record),
-        parent,
-    }
+    let title = R::title(record);
+    let title = match title.is_empty() {
+        true => format!("{} #{}", R::NAME, R::record_id(record)),
+        false => title,
+    };
+
+    RecordCrumb { title, parent }
 }
 
 async fn show_record<R: Resource>(
@@ -1176,7 +1184,6 @@ where
 
     let mut relations = Props::new();
     let mut hidden = Vec::new();
-    let mut tabs_seen = Vec::new();
     for field in &fields {
         let Some(children) = field.children() else {
             continue;
@@ -1193,11 +1200,7 @@ where
             page: params.page(field.attribute),
             via: R::KEY,
         };
-        let mut closed = field.is_collapsed();
-        if let Some(tab) = field.tab_name() {
-            closed = closed || tabs_seen.contains(&tab);
-            tabs_seen.push(tab);
-        }
+        let closed = field.is_collapsed() || field.tab_name().is_some();
         let load = move || index(owner, query);
         let prop = if closed {
             inertia::optional(load)

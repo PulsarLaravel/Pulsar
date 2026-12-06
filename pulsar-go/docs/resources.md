@@ -298,7 +298,9 @@ With a vehicle's parent set to its location, and the location's to its company, 
 A create page opened from a parent's card follows the parent's trail and ends with `New vehicle`.
 
 Each ancestor loads through its resource's `Scope` and `View` policy. The trail stops at the first one the user
-can't view, or whose link is empty, so it never shows a title the user couldn't open. It walks at most five
+can't view, or whose link is empty, so it never shows a title the user couldn't open. Each ancestor costs one
+query. An error loading one fails the page rather than shortening the trail. A record whose title is empty shows as
+its singular name and id, such as `Company #1`. It walks at most five
 ancestors. A resource has at most one parent field, and parents can't loop: the app refuses to start otherwise.
 
 ```text
@@ -322,7 +324,9 @@ panel.HasMany("Reservations", "reservations", "reservations", "vehicle_id").Tab(
 panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable").Tab("Bookings"),
 ```
 
-A tab group starts collapsed when its first card is `Collapsed()`.
+Each tab loads when it's opened, and the browser remembers the open tab. A tab group starts collapsed when its first
+card is `Collapsed()`. `Collapsed()` and `Tab()` apply only to HasMany and MorphMany fields; on any other field the app
+refuses to start.
 
 ## Creating, editing and deleting
 

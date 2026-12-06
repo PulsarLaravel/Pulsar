@@ -416,15 +416,24 @@ func (f Field) Parent() Field {
 }
 
 func (f Field) Collapsed() Field {
+	f.requireRelationCard("Collapsed()")
 	f.collapsed = true
 
 	return f
 }
 
 func (f Field) Tab(name string) Field {
+	f.requireRelationCard("Tab()")
 	f.tab = name
 
 	return f
+}
+
+func (f Field) requireRelationCard(builder string) {
+	if f.hasMany() || f.morphMany() {
+		return
+	}
+	panic(fmt.Sprintf("panel: %s needs a HasMany or MorphMany field, and %q is %s", builder, f.attribute, f.component))
 }
 
 func (f Field) HideFromDetail() Field {

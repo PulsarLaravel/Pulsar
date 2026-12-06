@@ -2,10 +2,13 @@ package panel
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 )
 
 const breadcrumbDepth = 5
@@ -36,6 +39,9 @@ type recordCrumb struct {
 
 func (res Resource[M, U]) crumbOf(record M) recordCrumb {
 	crumb := recordCrumb{title: res.title(record)}
+	if crumb.title == "" {
+		crumb.title = fmt.Sprintf("%s #%v", res.singularLabel(), res.idOf(record))
+	}
 	field, found := res.parentField()
 	if !found {
 		return crumb
@@ -47,8 +53,12 @@ func (res Resource[M, U]) crumbOf(record M) recordCrumb {
 
 func (res Resource[M, U]) loadCrumb(ctx context.Context, id int64) (recordCrumb, bool, error) {
 	record, err := res.find(ctx, auth.User[U](ctx), id)
-	if err != nil {
+	var missing *db.NotFoundError
+	if errors.As(err, &missing) {
 		return recordCrumb{}, false, nil
+	}
+	if err != nil {
+		return recordCrumb{}, false, err
 	}
 	visible, err := res.allows(ctx, res.Policy.View, &record)
 	if err != nil || !visible {

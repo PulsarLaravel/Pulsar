@@ -41,11 +41,14 @@ function groupRelations(fields: FieldDescriptor[]) {
     return groups;
 }
 
-function useKeptRelations(relations: Record<string, RelationIndex> | undefined) {
-    const kept = useRef<Record<string, RelationIndex>>({});
-    kept.current = { ...kept.current, ...relations };
+function useKeptRelations(owner: string, relations: Record<string, RelationIndex> | undefined) {
+    const kept = useRef<{ owner: string; relations: Record<string, RelationIndex> }>({ owner, relations: {} });
+    const previous = kept.current.owner === owner
+        ? kept.current.relations
+        : {};
+    kept.current = { owner, relations: { ...previous, ...relations } };
 
-    return kept.current;
+    return kept.current.relations;
 }
 
 export default function ResourceDetail({ panel, resource, fields, actions, record, relations, breadcrumbs }: ResourceDetailProps) {
@@ -54,7 +57,7 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
     const url = `${panel.path}/resources/${resource.key}/${record.id}`;
     const singular = resource.singular_label.toLowerCase();
     const runnable = actions.filter((action) => record.can.actions.includes(action.key));
-    const kept = useKeptRelations(relations);
+    const kept = useKeptRelations(`${resource.key}:${record.id}`, relations);
     const loaded = Object.keys(relations ?? {});
 
     const toolbar = (
@@ -126,7 +129,7 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
 
                 return (
                     <RelationTabs
-                        key={group.tab}
+                        key={`tab:${group.tab}`}
                         panelPath={panel.path}
                         resourceKey={resource.key}
                         name={group.tab}

@@ -147,3 +147,28 @@ test('the dialog and the rows stay while the page reloads its relations', async 
     expect(screen.getByRole('dialog', { name: 'Create car' })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Cars', hidden: true })).getByRole('table', { hidden: true })).toBeInTheDocument();
 });
+
+test('rows kept for one record are dropped when the page shows another', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    const props = detail();
+    renderPage('Panel/ResourceDetail', ResourceDetail, props);
+
+    await act(async () => {
+        router.replace({ props: (current) => ({ ...current, record: { ...props.record, id: 2 }, relations: {} }), preserveState: true });
+    });
+
+    expect(within(screen.getByRole('region', { name: 'Cars' })).queryByRole('table')).not.toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+});
+
+test('saving returns to the card page and search the user was on', async () => {
+    stubFetch();
+    const { visits } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(), {}, '/admin/resources/locations/1?cars_page=2&cars_search=bmw');
+    const dialog = await openDialog();
+    await within(dialog).findByLabelText('VIN');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create Car' }));
+
+    const back = encodeURIComponent('/admin/resources/locations/1?cars_page=2&cars_search=bmw');
+    expect(visits).toHaveBeenCalledWith(`/admin/resources/cars?return=${back}`, expect.objectContaining({ method: 'post' }));
+});

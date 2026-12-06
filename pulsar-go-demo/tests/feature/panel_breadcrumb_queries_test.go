@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"sync/atomic"
 	"testing"
 
@@ -77,4 +79,33 @@ func TestEditBreadcrumbsLoadEachAncestorOnce(t *testing.T) {
 	breadcrumbsAt(t, signedIn, "/admin/resources/vehicles/1/edit")
 
 	assertScopeCounts(t, counts, 1, 2, 1)
+}
+
+func TestAnAncestorThatFailsToLoadFailsThePage(t *testing.T) {
+	companies := admin.Companies
+	companies.Scope = func(context.Context, *models.User, *model.Builder[models.Company]) (*model.Builder[models.Company], error) {
+		return nil, errors.New("the companies table is unreachable")
+	}
+	client := clientWithPanel(t, func(options *panel.Options) {
+		replace(options, companies)
+	})
+
+	withInertia(actingAsFleetUser(t, client, "admin@fleet.test")).Get("/admin/resources/vehicles/1").AssertStatus(http.StatusInternalServerError)
+}
+
+func TestAnUntitledAncestorIsNamedByItsKind(t *testing.T) {
+	companies := admin.Companies
+	companies.Title = func(models.Company) string { return "" }
+	client := clientWithPanel(t, func(options *panel.Options) {
+		replace(options, companies)
+	})
+
+	trail, _ := breadcrumbsAt(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles/1")
+
+	assertTrail(t, trail,
+		linked("Companies", "/admin/resources/companies"),
+		linked("Company #1", "/admin/resources/companies/1"),
+		linked("Acme O'Hare Garage", "/admin/resources/locations/1"),
+		current(vehicleOneTitle),
+	)
 }

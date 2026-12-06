@@ -643,15 +643,26 @@ impl<M: Model, U> Field<M, U> {
     }
 
     pub fn collapsed(mut self) -> Self {
+        self.require_relation_card("collapsed()");
         self.collapsed = true;
 
         self
     }
 
     pub fn tab(mut self, name: &'static str) -> Self {
+        self.require_relation_card("tab()");
         self.tab = Some(name);
 
         self
+    }
+
+    fn require_relation_card(&self, builder: &str) {
+        assert!(
+            self.is_relation_card(),
+            "panel: {builder} needs a HasMany or MorphMany field, and {:?} is {}",
+            self.attribute,
+            self.component
+        );
     }
 
     pub fn min(mut self, min: i64) -> Self {

@@ -9,7 +9,7 @@ use app::admin::{
     CompaniesResource, DriversResource, FindAvailableVehicles, FleetActivity, FleetPermissions, LocationsResource,
     ReservationsResource, UnavailabilitiesResource, UsersResource, VehiclesResource, fleet, teams,
 };
-use app::models::{Location, User};
+use app::models::{Company, Location, User};
 use app::seeders;
 
 static LOCATION_LOADS: AtomicUsize = AtomicUsize::new(0);
@@ -72,14 +72,71 @@ impl Resource for CountedLocations {
     }
 }
 
-fn app_counting_locations() -> Application {
+struct UntitledCompanies<const FAILING: bool>;
+
+impl<const FAILING: bool> Resource for UntitledCompanies<FAILING> {
+    type Model = Company;
+    type User = User;
+
+    const KEY: &'static str = CompaniesResource::KEY;
+    const LABEL: &'static str = CompaniesResource::LABEL;
+    const GROUP: Option<&'static str> = CompaniesResource::GROUP;
+    const ICON: Option<&'static str> = CompaniesResource::ICON;
+    const NAME: &'static str = CompaniesResource::NAME;
+
+    fn fields() -> Vec<Field<Company, User>> {
+        CompaniesResource::fields()
+    }
+
+    fn query() -> Builder<Company> {
+        CompaniesResource::query()
+    }
+
+    fn record_id(company: &Company) -> u64 {
+        CompaniesResource::record_id(company)
+    }
+
+    fn title(_company: &Company) -> String {
+        String::new()
+    }
+
+    async fn scope(user: &User, query: Builder<Company>) -> laravel::Result<Builder<Company>> {
+        if FAILING {
+            return Err(laravel::Error::msg("the companies table is unreachable"));
+        }
+
+        CompaniesResource::scope(user, query).await
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        CompaniesResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<Access> {
+        CompaniesResource::create(user).await
+    }
+
+    async fn view(user: &User, company: &Company) -> laravel::Result<Access> {
+        CompaniesResource::view(user, company).await
+    }
+
+    async fn update(user: &User, company: &Company) -> laravel::Result<Access> {
+        CompaniesResource::update(user, company).await
+    }
+
+    async fn delete(user: &User, company: &Company) -> laravel::Result<Access> {
+        CompaniesResource::delete(user, company).await
+    }
+}
+
+fn app_with<L: Resource<User = User, Model = Location>, C: Resource<User = User, Model = Company>>() -> Application {
     let provider = panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
         .resource::<VehiclesResource>()
-        .resource::<CompaniesResource>()
+        .resource::<C>()
         .resource::<DriversResource>()
-        .resource::<CountedLocations>()
+        .resource::<L>()
         .resource::<ReservationsResource>()
         .resource::<UnavailabilitiesResource>()
         .resource::<UsersResource<FleetPermissions>>()
@@ -92,6 +149,18 @@ fn app_counting_locations() -> Application {
         .dashboard(fleet());
 
     app::testing::configure_with(provider).create()
+}
+
+fn app_counting_locations() -> Application {
+    app_with::<CountedLocations, CompaniesResource>()
+}
+
+fn app_untitled_companies() -> Application {
+    app_with::<LocationsResource, UntitledCompanies<false>>()
+}
+
+fn app_failing_companies() -> Application {
+    app_with::<LocationsResource, UntitledCompanies<true>>()
 }
 
 async fn location_loads_on(app: &Application, path: &str) -> laravel::Result<usize> {
@@ -122,5 +191,47 @@ async fn breadcrumbs_load_each_ancestor_once(app: Application) -> laravel::Resul
     ];
 
     assert_eq!(loads, [1, 1, 1]);
+    Ok(())
+}
+
+#[laravel::test(app = app_failing_companies)]
+async fn an_ancestor_that_fails_to_load_fails_the_page(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = User::query()
+        .filter(User::email.eq("admin@fleet.test"))
+        .first_or_fail()
+        .await?;
+
+    let response = app
+        .get("/admin/resources/vehicles/1")
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .await;
+
+    assert_eq!(response.status(), 500);
+    Ok(())
+}
+
+#[laravel::test(app = app_untitled_companies)]
+async fn an_untitled_ancestor_is_named_by_its_kind(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = User::query()
+        .filter(User::email.eq("admin@fleet.test"))
+        .first_or_fail()
+        .await?;
+
+    let response = app
+        .get("/admin/resources/vehicles/1")
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .await;
+    let page: serde_json::Value = serde_json::from_str(&response.text()).expect("a page object");
+
+    assert_eq!(
+        page["props"]["breadcrumbs"][1],
+        serde_json::json!({ "label": "Company #1", "href": "/admin/resources/companies/1" })
+    );
     Ok(())
 }

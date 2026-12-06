@@ -107,13 +107,19 @@ async fn collapsed_relation_is_optional(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn tab_group_defers_only_first_tab(app: Application) -> laravel::Result<()> {
+async fn tab_group_loads_only_the_tab_asked_for(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
 
     let page = vehicle_page(&app).await?;
 
-    assert_eq!(deferred_list(&page), ["relations.reservations"]);
-    assert!(relation(&app, "unavailabilities").await?["rows"].is_array());
+    assert_eq!(deferred_list(&page), Vec::<String>::new());
+    for attribute in ["reservations", "unavailabilities"] {
+        assert!(
+            page["props"]["relations"].get(attribute).is_none(),
+            "{attribute} loaded on the first visit"
+        );
+        assert!(relation(&app, attribute).await?["rows"].is_array());
+    }
     Ok(())
 }
 
@@ -271,7 +277,24 @@ async fn new_location(app: &Application, query: &str) -> laravel::Result<laravel
 }
 
 fn encoded(target: &str) -> String {
-    target.replace('/', "%2F").replace(':', "%3A")
+    target
+        .replace('%', "%25")
+        .replace('/', "%2F")
+        .replace(':', "%3A")
+        .replace('?', "%3F")
+        .replace('&', "%26")
+        .replace('=', "%3D")
+}
+
+#[laravel::test]
+async fn store_return_keeps_the_card_page_and_search(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let back = "/admin/resources/companies/1?locations_page=2&locations_search=hare";
+
+    let response = new_location(&app, &format!("?return={}", encoded(back))).await?;
+
+    assert_eq!(response.header("location"), Some(back), "status {}", response.status());
+    Ok(())
 }
 
 #[laravel::test]

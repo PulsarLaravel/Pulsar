@@ -246,3 +246,23 @@ func TestRelationCardDescriptorsSayCollapsedAndTab(t *testing.T) {
 		t.Fatalf("grouped descriptor = %v", grouped)
 	}
 }
+
+func TestCollapsedOnAnotherFieldPanics(t *testing.T) {
+	defer func() {
+		if recover() != `panel: Collapsed() needs a HasMany or MorphMany field, and "name" is text` {
+			t.Fatal("Collapsed() on a text field must panic")
+		}
+	}()
+
+	Text("Name", "name").Collapsed()
+}
+
+func TestTabOnAnotherFieldPanics(t *testing.T) {
+	defer func() {
+		if recover() != `panel: Tab() needs a HasMany or MorphMany field, and "name" is text` {
+			t.Fatal("Tab() on a text field must panic")
+		}
+	}()
+
+	Text("Name", "name").Tab("Bookings")
+}

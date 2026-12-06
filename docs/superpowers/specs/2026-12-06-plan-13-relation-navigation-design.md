@@ -121,8 +121,8 @@ the bare title, after the team switcher. Separators are `/`, linked items use `L
 
 **Which props load when**
 - A relation that is neither collapsed nor in a tab group is deferred, as today.
-- In a tab group that isn't collapsed, the first tab's relation is deferred.
-- Collapsed relations, and every other tab's relation, are Inertia **optional** props:
+- Collapsed relations, and every tab's relation, are Inertia **optional** props (changed after the final review:
+  a deferred first tab also loaded when the browser had remembered another tab):
   - Go `inertia.Optional`;
   - Rust `inertia::optional`.
 - The page lists them nowhere, and the client fetches each with a partial reload (`only: ['relations.<attribute>']`)

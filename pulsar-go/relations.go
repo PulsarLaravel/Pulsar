@@ -335,7 +335,6 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params relationParams) (map[string]any, map[string]bool, error) {
 	props := map[string]any{}
 	hidden := map[string]bool{}
-	tabsSeen := map[string]bool{}
 	for _, field := range res.Fields {
 		if !field.hasMany() && !field.morphMany() {
 			continue
@@ -361,12 +360,7 @@ func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params re
 		load := func(ctx context.Context) (map[string]any, error) {
 			return target.relationIndex(ctx, link, id, search, page)
 		}
-		closed := field.collapsed
-		if field.tab != "" {
-			closed = closed || tabsSeen[field.tab]
-			tabsSeen[field.tab] = true
-		}
-		if closed {
+		if field.collapsed || field.tab != "" {
 			props["relations."+field.attribute] = inertia.Optional(load)
 			continue
 		}

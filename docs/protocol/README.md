@@ -124,9 +124,11 @@ Error responses:
 - `Panel/ResourceDetail`: `resource`, `fields` (those visible on detail), and
   `record: {id, title, values, can: {update, delete}}`. `title` is the resource's title for the record
   (default `"{singular} #{id}"`).
-  - `relations`, a deferred prop: one relation index per `has_many` or `morph_many` field, keyed by its
-    attribute: `{resource, fields, rows, pagination, search, create_href}`. `per_page` is 10. The fields leave out
-    the one pointing back at the parent. Search and paging are partial reloads with `<attribute>_search` and
+  - `relations`: one relation index per `has_many` or `morph_many` field, keyed by its attribute. A card that is
+    neither collapsed nor in a tab is a deferred prop. A collapsed card and every tabbed card are optional props the
+    client asks for with a partial reload when the card or tab opens. Each index is
+    `{resource, fields, rows, pagination, search, create_href}`. `per_page` is 10. The fields leave out the one
+    pointing back at the parent. Search and paging are partial reloads with `<attribute>_search` and
     `<attribute>_page`. `create_href` is `null` when the user may not create the related resource.
 - `Panel/ResourceForm`: `resource`, `mode`, `fields` (those visible on the form), `values`, and
   `action: {method, url}`.

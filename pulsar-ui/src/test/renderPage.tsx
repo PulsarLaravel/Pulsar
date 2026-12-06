@@ -16,9 +16,10 @@ export function renderPage<Props extends object>(
     Page: ComponentType<Props>,
     props: Props,
     flash: Record<string, unknown> = {},
+    url = '/admin',
 ) {
     const visits = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never);
-    const page = { component, props, url: '/admin', version: 'test', flash, clearHistory: false, encryptHistory: false };
+    const page = { component, props, url, version: 'test', flash, clearHistory: false, encryptHistory: false };
     const rendered = render(
         <App
             initialPage={page as never}

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 	"panel.local/panel"
@@ -71,15 +72,20 @@ func TestCollapsedRelationIsOptional(t *testing.T) {
 	}
 }
 
-func TestTabGroupDefersOnlyFirstTab(t *testing.T) {
+func TestTabGroupLoadsOnlyTheTabAskedFor(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	page := vehiclePage(t, client)
 
-	if deferred := deferredList(page); !slices.Equal(deferred, []string{"relations.reservations"}) {
-		t.Fatalf("deferred = %v, want only relations.reservations", deferred)
+	if deferred := deferredList(page); len(deferred) != 0 {
+		t.Fatalf("deferred = %v, want none", deferred)
 	}
-	if payload := relationOf(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles/1", "unavailabilities"); payload["rows"] == nil {
-		t.Fatalf("partial unavailabilities = %v, want rows", payload)
+	for _, attribute := range []string{"reservations", "unavailabilities"} {
+		if _, loaded := loadedRelations(page)[attribute]; loaded {
+			t.Fatalf("the %s tab loaded on the first visit", attribute)
+		}
+		if payload := relationOf(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles/1", attribute); payload["rows"] == nil {
+			t.Fatalf("partial %s = %v, want rows", attribute, payload)
+		}
 	}
 }
 
@@ -144,6 +150,18 @@ func newLocation(client *laraveltest.Client, query string) *webtest.Response {
 		})
 }
 
+func TestStoreReturnKeepsTheCardPageAndSearch(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	signedIn := actingAsFleetUser(t, client, "admin@fleet.test")
+	back := "/admin/resources/companies/1?locations_page=2&locations_search=hare"
+
+	response := newLocation(signedIn, "?return="+url.QueryEscape(back))
+
+	if location := response.Header.Get("Location"); location != back {
+		t.Fatalf("redirect = %d %q, want %q", response.Status, location, back)
+	}
+}
+
 func TestStoreRedirectsToReturn(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	signedIn := actingAsFleetUser(t, client, "admin@fleet.test")
@@ -184,5 +202,20 @@ func TestStoreValidationFailureKeepsTheErrorsOnTheParentPage(t *testing.T) {
 	}
 	if errorsOf(t, response.Body)["name"] == nil {
 		t.Fatalf("errors = %s, want the name error", response.Body)
+	}
+}
+
+func TestAPanelCreatedLocationStoresEmptyOpeningHours(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	newLocation(actingAsFleetUser(t, client, "admin@fleet.test"), "")
+
+	rows, err := db.Table("locations").WhereEq("name", "Midway Garage").Get[struct {
+		OpeningHours string `db:"opening_hours"`
+	}](client.Context())
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("locations named Midway Garage = %v, %v", rows, err)
+	}
+	if rows[0].OpeningHours != "{}" {
+		t.Fatalf("opening_hours = %q, want {} as the Rust panel stores", rows[0].OpeningHours)
 	}
 }

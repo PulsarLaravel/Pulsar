@@ -29,7 +29,6 @@ function CreateDialog({ href, title, open, onOpenChange }: CreateDialogProps) {
     const page = usePage();
     const [form, setForm] = useState<ResourceFormProps | null>(null);
     const [failed, setFailed] = useState(false);
-    const back = page.url.split('?')[0];
 
     useEffect(() => {
         if (!open) {
@@ -70,7 +69,7 @@ function CreateDialog({ href, title, open, onOpenChange }: CreateDialogProps) {
                 <ResourceFormBody
                     fields={form.fields}
                     values={form.values}
-                    action={{ ...form.action, url: withReturn(form.action.url, back) }}
+                    action={{ ...form.action, url: withReturn(form.action.url, page.url) }}
                     submitLabel={`Create ${form.resource.singular_label}`}
                     onSuccess={() => onOpenChange(false)}
                     cancel={(
