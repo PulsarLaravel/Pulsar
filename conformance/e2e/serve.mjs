@@ -44,7 +44,7 @@ if (!migrationTarget().includes("pending")) {
   throw new Error(`the scratch database ${scratch} isn't empty; refusing to migrate a database that may be the dev one`);
 }
 run(demo.binary, ["migrate:fresh", "--force"]);
-run(demo.binary, ["db:seed"]);
+run(demo.binary, ["db:seed", "fleet"]);
 
 const server = spawn(demo.binary, ["serve", "--host", "127.0.0.1", "--port", String(port)], { cwd: demo.cwd, env, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"]) {

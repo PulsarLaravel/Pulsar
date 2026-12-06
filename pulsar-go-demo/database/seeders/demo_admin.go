@@ -21,6 +21,10 @@ func seedDemoAdmin(ctx context.Context) error {
 }
 
 func createDemoAdmin(ctx context.Context) error {
+	exists, err := model.Query[models.User]().WhereEq("email", "admin@example.com").Exists(ctx)
+	if err != nil || exists {
+		return err
+	}
 	password, err := hash.Make(ctx, "password")
 	if err != nil {
 		return err

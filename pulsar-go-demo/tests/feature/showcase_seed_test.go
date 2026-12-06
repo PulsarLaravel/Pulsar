@@ -44,3 +44,17 @@ func TestShowcaseSeedsABigFleetThatFollowsTheRules(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainSeedBuildsTheShowcaseWithOneDemoAdmin(t *testing.T) {
+	client := tests.New(t).Seed()
+	ctx := client.Context()
+
+	companies, err := model.Query[models.Company]().Count(ctx)
+	if err != nil || companies != 15 {
+		t.Fatalf("companies = %d, %v, want the showcase's 15", companies, err)
+	}
+	admins, err := model.Query[models.User]().WhereEq("email", "admin@example.com").Count(ctx)
+	if err != nil || admins != 1 {
+		t.Fatalf("admin@example.com = %d, %v, want one demo admin", admins, err)
+	}
+}
