@@ -40,7 +40,7 @@ func TestIndexListsFilters(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles")
 
 	if keys := filterKeys(page); !slices.Equal(keys, []string{"location_id", "fuel_type", "status", "available", "feature"}) {
 		t.Fatalf("filter keys = %v", keys)
@@ -77,10 +77,10 @@ func TestFilterByStatus(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?filter_status=maintenance")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?filter_status=maintenance")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{4}) {
-		t.Fatalf("rows = %v, want only car 4", ids)
+		t.Fatalf("rows = %v, want only vehicle 4", ids)
 	}
 	if value := filtersOf(t, page)["status"]["value"]; value != "maintenance" {
 		t.Fatalf("status value = %#v", value)
@@ -91,10 +91,10 @@ func TestFilterByLocation(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars?filter_location_id=3")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles?filter_location_id=3")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{5, 4}) {
-		t.Fatalf("rows = %v, want cars 5 and 4", ids)
+		t.Fatalf("rows = %v, want vehicles 5 and 4", ids)
 	}
 	if value := filtersOf(t, page)["location_id"]["value"]; value != float64(3) {
 		t.Fatalf("location value = %#v", value)
@@ -105,10 +105,10 @@ func TestFilterByLocationOutsideScopeIsIgnored(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars?filter_location_id=4")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles?filter_location_id=4")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{5, 4, 3, 2, 1}) {
-		t.Fatalf("rows = %v, want every Acme car", ids)
+		t.Fatalf("rows = %v, want every Acme vehicle", ids)
 	}
 	if value := filtersOf(t, page)["location_id"]["value"]; value != nil {
 		t.Fatalf("location value = %#v, want nil", value)
@@ -119,10 +119,10 @@ func TestBogusFilterValuesAreIgnored(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars?filter_status=bogus&filter_available_from=12/01/2026&filter_available_to=2026-13-40&filter_nope=1&filter_location_id=abc")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles?filter_status=bogus&filter_available_from=12/01/2026&filter_available_to=2026-13-40&filter_nope=1&filter_location_id=abc")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{5, 4, 3, 2, 1}) {
-		t.Fatalf("rows = %v, want every Acme car", ids)
+		t.Fatalf("rows = %v, want every Acme vehicle", ids)
 	}
 	for key, filter := range filtersOf(t, page) {
 		if filter["value"] != nil {
@@ -131,23 +131,23 @@ func TestBogusFilterValuesAreIgnored(t *testing.T) {
 	}
 }
 
-func TestAvailableBetweenExcludesBusyCars(t *testing.T) {
+func TestAvailableBetweenExcludesBusyVehicles(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 	as := client.ActingAs(&coordinator)
 
-	busy := visitPanelPage(t, as, "/admin/resources/cars?filter_available_from=2026-12-07&filter_available_to=2026-12-08")
+	busy := visitPanelPage(t, as, "/admin/resources/vehicles?filter_available_from=2026-12-07&filter_available_to=2026-12-08")
 	if ids := rowIDs(busy.Props); !slices.Equal(ids, []float64{5, 3}) {
-		t.Fatalf("rows = %v, want cars 5 and 3", ids)
+		t.Fatalf("rows = %v, want vehicles 5 and 3", ids)
 	}
 	want := map[string]any{"from": "2026-12-07", "to": "2026-12-08"}
 	if value := filtersOf(t, busy)["available"]["value"]; !reflect.DeepEqual(value, want) {
 		t.Fatalf("available value = %#v", value)
 	}
 
-	later := visitPanelPage(t, as, "/admin/resources/cars?filter_available_from=2026-12-20")
+	later := visitPanelPage(t, as, "/admin/resources/vehicles?filter_available_from=2026-12-20")
 	if ids := rowIDs(later.Props); !slices.Contains(ids, 4) {
-		t.Fatalf("rows = %v, want car 4 free after the 20th", ids)
+		t.Fatalf("rows = %v, want vehicle 4 free after the 20th", ids)
 	}
 	if value := filtersOf(t, later)["available"]["value"]; !reflect.DeepEqual(value, map[string]any{"from": "2026-12-20", "to": nil}) {
 		t.Fatalf("available value = %#v", value)
@@ -205,7 +205,7 @@ func TestFiltersCombineWithSearch(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?filter_status=available&search=BMW")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?filter_status=available&search=BMW")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{8}) {
 		t.Fatalf("rows = %v, want only the available BMW", ids)
@@ -216,10 +216,10 @@ func TestFilterTotalsCountOnlyMatches(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?filter_fuel_type=gas&page=1")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?filter_fuel_type=gas&page=1")
 
 	if ids := rowIDs(page.Props); !slices.Equal(ids, []float64{11, 10, 6, 5, 2, 1}) {
-		t.Fatalf("rows = %v, want the gas cars", ids)
+		t.Fatalf("rows = %v, want the gas vehicles", ids)
 	}
 	if total := page.Props["pagination"].(map[string]any)["total"]; total != float64(6) {
 		t.Fatalf("total = %v, want 6", total)

@@ -22,9 +22,9 @@ type Location struct {
 	CreatedAt          time.Time                  `json:"created_at"`
 	UpdatedAt          time.Time                  `json:"updated_at"`
 
-	Company *Company `json:"company,omitzero" model:"belongs_to"`
-	Cars    []Car    `json:"cars,omitzero" model:"has_many"`
-	Drivers []Driver `json:"drivers,omitzero" model:"has_many"`
+	Company  *Company  `json:"company,omitzero" model:"belongs_to"`
+	Vehicles []Vehicle `json:"vehicles,omitzero" model:"has_many"`
+	Drivers  []Driver  `json:"drivers,omitzero" model:"has_many"`
 }
 
 func (*Location) TranslatableAttributes() []string {

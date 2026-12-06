@@ -122,9 +122,9 @@
     ]
   },
   {
-    "name": "cars-index",
+    "name": "vehicles-index",
     "method": "GET",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -134,9 +134,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "cars-search",
+    "name": "vehicles-search",
     "method": "GET",
-    "path": "/admin/resources/cars?search=FLT-0001",
+    "path": "/admin/resources/vehicles?search=FLT-0001",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -146,9 +146,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "car-detail",
+    "name": "vehicle-detail",
     "method": "GET",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -158,9 +158,9 @@
     "schema": "resource-detail"
   },
   {
-    "name": "car-create-form",
+    "name": "vehicle-create-form",
     "method": "GET",
-    "path": "/admin/resources/cars/new",
+    "path": "/admin/resources/vehicles/new",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -170,9 +170,9 @@
     "schema": "resource-form"
   },
   {
-    "name": "car-store-invalid",
+    "name": "vehicle-store-invalid",
     "method": "POST",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -184,9 +184,9 @@
     ]
   },
   {
-    "name": "car-edit-form",
+    "name": "vehicle-edit-form",
     "method": "GET",
-    "path": "/admin/resources/cars/1/edit",
+    "path": "/admin/resources/vehicles/1/edit",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -196,9 +196,9 @@
     "schema": "resource-form"
   },
   {
-    "name": "car-store-valid",
+    "name": "vehicle-store-valid",
     "method": "POST",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -220,9 +220,9 @@
     ]
   },
   {
-    "name": "car-store-duplicate-vin",
+    "name": "vehicle-store-duplicate-vin",
     "method": "POST",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -243,9 +243,9 @@
     ]
   },
   {
-    "name": "car-update-valid",
+    "name": "vehicle-update-valid",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -260,9 +260,9 @@
     ]
   },
   {
-    "name": "car-delete-refused",
+    "name": "vehicle-delete-refused",
     "method": "DELETE",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": false,
     "headers": {
@@ -345,7 +345,7 @@
     ]
   },
   {
-    "name": "location-detail-cars",
+    "name": "location-detail-vehicles",
     "method": "GET",
     "path": "/admin/resources/locations/1",
     "as": "admin@fleet.test",
@@ -355,13 +355,13 @@
       "rust"
     ],
     "partial": [
-      "relations.cars"
+      "relations.vehicles"
     ]
   },
   {
-    "name": "location-detail-cars-page-2",
+    "name": "location-detail-vehicles-page-2",
     "method": "GET",
-    "path": "/admin/resources/locations/1?cars_page=2",
+    "path": "/admin/resources/locations/1?vehicles_page=2",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -369,13 +369,13 @@
       "rust"
     ],
     "partial": [
-      "relations.cars"
+      "relations.vehicles"
     ]
   },
   {
-    "name": "car-index-belongs-to-badge-color",
+    "name": "vehicle-index-belongs-to-badge-color",
     "method": "GET",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -409,9 +409,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "car-detail-unavailabilities",
+    "name": "vehicle-detail-unavailabilities",
     "method": "GET",
-    "path": "/admin/resources/cars/4",
+    "path": "/admin/resources/vehicles/4",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -423,9 +423,9 @@
     ]
   },
   {
-    "name": "car-create-from-location",
+    "name": "vehicle-create-from-location",
     "method": "GET",
-    "path": "/admin/resources/cars/new?via=locations&via_id=1",
+    "path": "/admin/resources/vehicles/new?via=locations&via_id=1",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -435,9 +435,9 @@
     "schema": "resource-form"
   },
   {
-    "name": "cars-filter-status",
+    "name": "vehicles-filter-status",
     "method": "GET",
-    "path": "/admin/resources/cars?filter_status=maintenance",
+    "path": "/admin/resources/vehicles?filter_status=maintenance",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -447,9 +447,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "cars-filter-location-out-of-scope",
+    "name": "vehicles-filter-location-out-of-scope",
     "method": "GET",
-    "path": "/admin/resources/cars?filter_location_id=4",
+    "path": "/admin/resources/vehicles?filter_location_id=4",
     "as": "coordinator@acme.test",
     "inertia": true,
     "languages": [
@@ -459,9 +459,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "cars-filter-available",
+    "name": "vehicles-filter-available",
     "method": "GET",
-    "path": "/admin/resources/cars?filter_available_from=2026-12-07&filter_available_to=2026-12-08",
+    "path": "/admin/resources/vehicles?filter_available_from=2026-12-07&filter_available_to=2026-12-08",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -471,9 +471,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "cars-filter-bogus",
+    "name": "vehicles-filter-bogus",
     "method": "GET",
-    "path": "/admin/resources/cars?filter_status=bogus&filter_available_from=12/01/2026&filter_nope=1&filter_location_id=abc",
+    "path": "/admin/resources/vehicles?filter_status=bogus&filter_available_from=12/01/2026&filter_nope=1&filter_location_id=abc",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -495,9 +495,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "cars-lens-high-mileage",
+    "name": "vehicles-lens-high-mileage",
     "method": "GET",
-    "path": "/admin/resources/cars/lenses/high-mileage?filter_fuel_type=gas",
+    "path": "/admin/resources/vehicles/lenses/high-mileage?filter_fuel_type=gas",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -519,9 +519,9 @@
     "schema": "lens"
   },
   {
-    "name": "cars-lens-unknown",
+    "name": "vehicles-lens-unknown",
     "method": "GET",
-    "path": "/admin/resources/cars/lenses/nope",
+    "path": "/admin/resources/vehicles/lenses/nope",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -688,9 +688,9 @@
     ]
   },
   {
-    "name": "cars-take-out-of-rotation",
+    "name": "vehicles-take-out-of-rotation",
     "method": "POST",
-    "path": "/admin/resources/cars/actions/take-out-of-rotation",
+    "path": "/admin/resources/vehicles/actions/take-out-of-rotation",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -702,7 +702,7 @@
       "until": "2027-01-06",
       "reason": "maintenance"
     },
-    "referer": "/admin/resources/cars",
+    "referer": "/admin/resources/vehicles",
     "follow": true,
     "languages": [
       "go",
@@ -798,9 +798,9 @@
     ]
   },
   {
-    "name": "viewer-cars-index",
+    "name": "viewer-vehicles-index",
     "method": "GET",
-    "path": "/admin/resources/cars",
+    "path": "/admin/resources/vehicles",
     "as": "robert@acme.test",
     "inertia": true,
     "languages": [
@@ -819,7 +819,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/1",
+        "path": "/admin/resources/vehicles/1",
         "json": {
           "mileage": 99001,
           "color": "#222222"
@@ -828,7 +828,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/6",
+        "path": "/admin/resources/vehicles/6",
         "json": {
           "mileage": 99002
         }
@@ -860,7 +860,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/1",
+        "path": "/admin/resources/vehicles/1",
         "json": {
           "mileage": 99001,
           "color": "#222222"
@@ -869,7 +869,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/6",
+        "path": "/admin/resources/vehicles/6",
         "json": {
           "mileage": 99002
         }
@@ -901,7 +901,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/1",
+        "path": "/admin/resources/vehicles/1",
         "json": {
           "mileage": 99001,
           "color": "#222222"
@@ -910,7 +910,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/6",
+        "path": "/admin/resources/vehicles/6",
         "json": {
           "mileage": 99002
         }
@@ -933,16 +933,16 @@
     "schema": "resource-detail"
   },
   {
-    "name": "car-detail-activity",
+    "name": "vehicle-detail-activity",
     "method": "GET",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "before": [
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/1",
+        "path": "/admin/resources/vehicles/1",
         "json": {
           "mileage": 99001,
           "color": "#222222"
@@ -951,7 +951,7 @@
       {
         "as": "admin@fleet.test",
         "method": "PUT",
-        "path": "/admin/resources/cars/6",
+        "path": "/admin/resources/vehicles/6",
         "json": {
           "mileage": 99002
         }
@@ -976,9 +976,9 @@
     ]
   },
   {
-    "name": "cars-filter-feature",
+    "name": "vehicles-filter-feature",
     "method": "GET",
-    "path": "/admin/resources/cars?filter_feature=1",
+    "path": "/admin/resources/vehicles?filter_feature=1",
     "as": "coordinator@acme.test",
     "inertia": true,
     "languages": [
@@ -988,9 +988,9 @@
     "schema": "resource-index"
   },
   {
-    "name": "car-update-features",
+    "name": "vehicle-update-features",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -1009,9 +1009,9 @@
     ]
   },
   {
-    "name": "car-update-features-too-long",
+    "name": "vehicle-update-features-too-long",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -1019,7 +1019,7 @@
         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       ]
     },
-    "referer": "/admin/resources/cars/1/edit",
+    "referer": "/admin/resources/vehicles/1/edit",
     "follow": true,
     "languages": [
       "go",
@@ -1027,9 +1027,9 @@
     ]
   },
   {
-    "name": "car-update-features-too-many",
+    "name": "vehicle-update-features-too-many",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -1057,7 +1057,7 @@
         "feature 20"
       ]
     },
-    "referer": "/admin/resources/cars/1/edit",
+    "referer": "/admin/resources/vehicles/1/edit",
     "follow": true,
     "languages": [
       "go",
@@ -1091,9 +1091,9 @@
     ]
   },
   {
-    "name": "car-update-bogus-media-token",
+    "name": "vehicle-update-bogus-media-token",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -1106,7 +1106,7 @@
         }
       ]
     },
-    "referer": "/admin/resources/cars/1/edit",
+    "referer": "/admin/resources/vehicles/1/edit",
     "follow": true,
     "languages": [
       "go",
@@ -1114,9 +1114,9 @@
     ]
   },
   {
-    "name": "car-update-remove-registration",
+    "name": "vehicle-update-remove-registration",
     "method": "PUT",
-    "path": "/admin/resources/cars/1",
+    "path": "/admin/resources/vehicles/1",
     "as": "admin@fleet.test",
     "inertia": true,
     "json": {
@@ -1129,9 +1129,9 @@
     ]
   },
   {
-    "name": "car-media-out-of-scope",
+    "name": "vehicle-media-out-of-scope",
     "method": "GET",
-    "path": "/admin/resources/cars/6/media/2",
+    "path": "/admin/resources/vehicles/6/media/2",
     "as": "coordinator@acme.test",
     "inertia": false,
     "languages": [
@@ -1140,9 +1140,9 @@
     ]
   },
   {
-    "name": "car-media-other-record",
+    "name": "vehicle-media-other-record",
     "method": "GET",
-    "path": "/admin/resources/cars/2/media/2",
+    "path": "/admin/resources/vehicles/2/media/2",
     "as": "admin@fleet.test",
     "inertia": false,
     "languages": [
@@ -1151,9 +1151,9 @@
     ]
   },
   {
-    "name": "cars-export-unknown-format",
+    "name": "vehicles-export-unknown-format",
     "method": "GET",
-    "path": "/admin/resources/cars/export/ods",
+    "path": "/admin/resources/vehicles/export/ods",
     "as": "admin@fleet.test",
     "inertia": false,
     "languages": [
@@ -1264,7 +1264,7 @@
     }
   },
   {
-    "name": "mcp-cars-search-coordinator",
+    "name": "mcp-vehicles-search-coordinator",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1281,7 +1281,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "cars_search",
+        "name": "vehicles_search",
         "arguments": {
           "filters": {
             "fuel_type": "gas"
@@ -1291,7 +1291,7 @@
     }
   },
   {
-    "name": "mcp-cars-get",
+    "name": "mcp-vehicles-get",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1308,7 +1308,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "cars_get",
+        "name": "vehicles_get",
         "arguments": {
           "id": 1
         }
@@ -1316,7 +1316,7 @@
     }
   },
   {
-    "name": "mcp-cars-get-out-of-scope",
+    "name": "mcp-vehicles-get-out-of-scope",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1333,7 +1333,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "cars_get",
+        "name": "vehicles_get",
         "arguments": {
           "id": 6
         }
@@ -1395,7 +1395,7 @@
     }
   },
   {
-    "name": "mcp-cars-update",
+    "name": "mcp-vehicles-update",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1412,7 +1412,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "cars_update",
+        "name": "vehicles_update",
         "arguments": {
           "id": 1,
           "mileage": 9100
@@ -1421,7 +1421,7 @@
     }
   },
   {
-    "name": "mcp-cars-create-refused",
+    "name": "mcp-vehicles-create-refused",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1438,7 +1438,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "cars_create",
+        "name": "vehicles_create",
         "arguments": {
           "year": 2024
         }
@@ -1446,7 +1446,7 @@
     }
   },
   {
-    "name": "mcp-find-available-cars",
+    "name": "mcp-find-available-vehicles",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1463,7 +1463,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "find_available_cars",
+        "name": "find_available_vehicles",
         "arguments": {
           "from": "2026-12-07",
           "to": "2026-12-08"
@@ -1472,7 +1472,7 @@
     }
   },
   {
-    "name": "mcp-find-available-cars-invalid",
+    "name": "mcp-find-available-vehicles-invalid",
     "method": "POST",
     "path": "/admin/mcp",
     "inertia": false,
@@ -1489,7 +1489,7 @@
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "find_available_cars",
+        "name": "find_available_vehicles",
         "arguments": {
           "from": "soon"
         }
@@ -1541,7 +1541,7 @@
   {
     "name": "ai-conversation-without-provider",
     "method": "GET",
-    "path": "/admin/ai/conversation?resource=cars",
+    "path": "/admin/ai/conversation?resource=vehicles",
     "as": "admin@fleet.test",
     "inertia": false,
     "languages": [
@@ -1561,7 +1561,7 @@
     ]
   },
   {
-    "name": "search-admin-cars",
+    "name": "search-admin-vehicles",
     "method": "GET",
     "path": "/admin/search?q=FLT-000",
     "as": "admin@fleet.test",

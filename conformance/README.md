@@ -8,7 +8,7 @@ contract in `docs/protocol/`.
 - Each backend's test (`TestConformance` in `pulsar-go-demo`, `conformance` in `pulsar-rust-demo`) runs its
   scenarios on the seeded fleet and writes `{status, location, component, props}` to
   `captures/<language>/<name>.json`. `props` always includes `errors` and `flash`.
-- A scenario with `partial` (for example `["relations.cars"]`) is sent as an Inertia partial reload of
+- A scenario with `partial` (for example `["relations.vehicles"]`) is sent as an Inertia partial reload of
   `Panel/ResourceDetail` asking for only those props, the way a detail page loads its deferred relations.
 - A scenario with `before` (a list of `{as, method, path, json}`) makes those requests first, each as its own signed-in
   browser, so the capture sees what they wrote but none of their session. The activity scenarios use it to have
@@ -38,7 +38,7 @@ with a failing test in that language.
 assertions for each:
 
 - the dashboard's metrics, a lens, check-out and check-in with a damage photo, an assignment refused by the location
-  rule and then made, taking a car out of rotation (the UI's "create" flow: reservations are only created by the fleet
+  rule and then made, taking a vehicle out of rotation (the UI's "create" flow: reservations are only created by the fleet
   rules), the assistant's confirm flow, and MCP calls with a token made on the Tokens page.
 
 How it runs:

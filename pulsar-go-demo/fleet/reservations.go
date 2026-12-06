@@ -15,11 +15,11 @@ import (
 )
 
 type ReservationInput struct {
-	UserID   int64
-	CarID    int64
-	DriverID *int64
-	StartsAt time.Time
-	EndsAt   time.Time
+	UserID    int64
+	VehicleID int64
+	DriverID  *int64
+	StartsAt  time.Time
+	EndsAt    time.Time
 }
 
 func ValidateReservation(ctx context.Context, input ReservationInput) error {
@@ -34,30 +34,30 @@ func ValidateReservation(ctx context.Context, input ReservationInput) error {
 	if err != nil {
 		return err
 	}
-	car, err := findOrInvalid[models.Car](ctx, input.CarID, "car_id", "That car does not exist.", &invalid)
+	vehicle, err := findOrInvalid[models.Vehicle](ctx, input.VehicleID, "vehicle_id", "That vehicle does not exist.", &invalid)
 	if err != nil {
 		return err
 	}
-	if user == nil || car == nil {
+	if user == nil || vehicle == nil {
 		return &web.InputError{Fields: invalid}
 	}
 
-	location, err := model.Find[models.Location](ctx, car.LocationID)
+	location, err := model.Find[models.Location](ctx, vehicle.LocationID)
 	if err != nil {
 		return err
 	}
 
 	if user.CompanyID == nil || *user.CompanyID != location.CompanyID {
-		invalid.Add("car_id", "That car does not exist.")
+		invalid.Add("vehicle_id", "That vehicle does not exist.")
 		return &web.InputError{Fields: invalid}
 	}
 
-	carFree, err := CarAvailable(ctx, car.ID, input.StartsAt, input.EndsAt, 0)
+	vehicleFree, err := VehicleAvailable(ctx, vehicle.ID, input.StartsAt, input.EndsAt, 0)
 	if err != nil {
 		return err
 	}
-	if !carFree {
-		invalid.Add("car_id", "That car is not available for those dates.")
+	if !vehicleFree {
+		invalid.Add("vehicle_id", "That vehicle is not available for those dates.")
 	}
 
 	open, err := openAt(location, input.StartsAt)
@@ -129,8 +129,8 @@ func openAt(location models.Location, moment time.Time) (bool, error) {
 }
 
 func CheckOut(ctx context.Context, reservationID int64, odometer, fuel int64, notes string) error {
-	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, car *models.Car) error {
-		if err := checkReadings(odometer, car.Mileage, "the car's recorded mileage", fuel); err != nil {
+	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, vehicle *models.Vehicle) error {
+		if err := checkReadings(odometer, vehicle.Mileage, "the vehicle's recorded mileage", fuel); err != nil {
 			return err
 		}
 		now := time.Now()
@@ -145,8 +145,8 @@ func CheckOut(ctx context.Context, reservationID int64, odometer, fuel int64, no
 }
 
 func CheckIn(ctx context.Context, reservationID int64, odometer, fuel int64, notes, damage string) error {
-	return transition(ctx, reservationID, "active", func(reservation *models.Reservation, car *models.Car) error {
-		checkedOut := car.Mileage
+	return transition(ctx, reservationID, "active", func(reservation *models.Reservation, vehicle *models.Vehicle) error {
+		checkedOut := vehicle.Mileage
 		if reservation.CheckOutOdometer != nil {
 			checkedOut = *reservation.CheckOutOdometer
 		}
@@ -162,14 +162,14 @@ func CheckIn(ctx context.Context, reservationID int64, odometer, fuel int64, not
 		if damage != "" {
 			reservation.DamageReport = &damage
 		}
-		car.Mileage = odometer
+		vehicle.Mileage = odometer
 
 		return nil
 	})
 }
 
 func Cancel(ctx context.Context, reservationID int64) error {
-	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, _ *models.Car) error {
+	return transition(ctx, reservationID, "pending", func(reservation *models.Reservation, _ *models.Vehicle) error {
 		reservation.Status = "cancelled"
 
 		return nil
@@ -191,7 +191,7 @@ func checkReadings(odometer, minimum int64, minimumLabel string, fuel int64) err
 	return &web.InputError{Fields: invalid}
 }
 
-func transition(ctx context.Context, reservationID int64, from string, apply func(*models.Reservation, *models.Car) error) error {
+func transition(ctx context.Context, reservationID int64, from string, apply func(*models.Reservation, *models.Vehicle) error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		reservation, err := model.Find[models.Reservation](ctx, reservationID)
 		if err != nil {
@@ -203,19 +203,19 @@ func transition(ctx context.Context, reservationID int64, from string, apply fun
 			return &web.InputError{Fields: invalid}
 		}
 
-		car, err := model.Find[models.Car](ctx, reservation.CarID)
+		vehicle, err := model.Find[models.Vehicle](ctx, reservation.VehicleID)
 		if err != nil {
 			return err
 		}
 
-		if err := apply(&reservation, &car); err != nil {
+		if err := apply(&reservation, &vehicle); err != nil {
 			return err
 		}
 
 		if err := model.Save(ctx, &reservation); err != nil {
 			return err
 		}
-		return model.Save(ctx, &car)
+		return model.Save(ctx, &vehicle)
 	})
 }
 
@@ -225,7 +225,7 @@ func AssignDriver(ctx context.Context, reservationID, driverID int64) error {
 		if err != nil {
 			return err
 		}
-		car, err := model.Find[models.Car](ctx, reservation.CarID)
+		vehicle, err := model.Find[models.Vehicle](ctx, reservation.VehicleID)
 		if err != nil {
 			return err
 		}
@@ -237,7 +237,7 @@ func AssignDriver(ctx context.Context, reservationID, driverID int64) error {
 		if driver == nil {
 			return &web.InputError{Fields: invalid}
 		}
-		if driver.LocationID != car.LocationID {
+		if driver.LocationID != vehicle.LocationID {
 			invalid.Add("driver_id", "That driver is based at another location.")
 			return &web.InputError{Fields: invalid}
 		}

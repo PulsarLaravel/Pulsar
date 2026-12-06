@@ -144,7 +144,7 @@ fn tagged_panel() -> panel::PanelServiceProvider<User> {
     panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<app::admin::CarsResource>()
+        .resource::<app::admin::VehiclesResource>()
         .resource::<TaggedCompanies>()
         .resource::<app::admin::DriversResource>()
         .resource::<app::admin::LocationsResource>()
@@ -152,7 +152,7 @@ fn tagged_panel() -> panel::PanelServiceProvider<User> {
         .resource::<app::admin::UnavailabilitiesResource>()
         .resource::<app::admin::UsersResource>()
         .activity::<app::admin::FleetActivity>()
-        .tool::<app::admin::FindAvailableCars>()
+        .tool::<app::admin::FindAvailableVehicles>()
         .permissions::<app::admin::FleetPermissions>()
         .teams(app::admin::teams)
         .gate(|_user: &User| panel::team_id().is_some())
@@ -378,7 +378,7 @@ fn app_without_teams() -> Application {
     app::testing::configure_with(
         panel::PanelServiceProvider::new()
             .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-            .resource::<app::admin::CarsResource>()
+            .resource::<app::admin::VehiclesResource>()
             .gate(|_user: &User| true),
     )
     .create()

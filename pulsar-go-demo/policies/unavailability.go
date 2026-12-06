@@ -30,7 +30,7 @@ func unavailableLocation(ctx context.Context, unavailability *models.Unavailabil
 
 		return driver.LocationID, err
 	}
-	car, err := model.Find[models.Car](ctx, unavailability.UnavailableID)
+	vehicle, err := model.Find[models.Vehicle](ctx, unavailability.UnavailableID)
 
-	return car.LocationID, err
+	return vehicle.LocationID, err
 }

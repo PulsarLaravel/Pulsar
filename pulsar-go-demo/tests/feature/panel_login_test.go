@@ -26,7 +26,7 @@ func signIn(client *laraveltest.Client, email, password string) *webtest.Respons
 }
 
 func TestGuestRedirectedToPanelLogin(t *testing.T) {
-	tests.New(t).Get("/admin?from=cars").AssertRedirect("/admin/login")
+	tests.New(t).Get("/admin?from=vehicles").AssertRedirect("/admin/login")
 }
 
 func TestLoginPageRendersWithSharedProps(t *testing.T) {
@@ -43,8 +43,8 @@ func TestAdminSignsInAndReturnsToIntendedPage(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
-	client.Get("/admin?from=cars").AssertRedirect("/admin/login")
-	signIn(client, admin.Email, "password").AssertRedirect("/admin?from=cars").AssertAuthenticatedAs(&admin)
+	client.Get("/admin?from=vehicles").AssertRedirect("/admin/login")
+	signIn(client, admin.Email, "password").AssertRedirect("/admin?from=vehicles").AssertAuthenticatedAs(&admin)
 }
 
 func TestIntendedURLOutsidePanelIgnored(t *testing.T) {
@@ -127,6 +127,6 @@ func TestIntendedURLOnAnotherHostIgnored(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
-	client.WithSession(map[string]any{"url.intended": "//evil.test/admin/resources/cars"})
+	client.WithSession(map[string]any{"url.intended": "//evil.test/admin/resources/vehicles"})
 	signIn(client, admin.Email, "password").AssertRedirect("/admin")
 }

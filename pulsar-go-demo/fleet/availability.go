@@ -12,8 +12,8 @@ import (
 
 var blockingStatuses = []string{"pending", "active"}
 
-func CarAvailable(ctx context.Context, carID int64, starts, ends time.Time, ignoreReservationID int64) (bool, error) {
-	return available(ctx, "car_id", "car", carID, starts, ends, ignoreReservationID)
+func VehicleAvailable(ctx context.Context, vehicleID int64, starts, ends time.Time, ignoreReservationID int64) (bool, error) {
+	return available(ctx, "vehicle_id", "vehicle", vehicleID, starts, ends, ignoreReservationID)
 }
 
 func DriverAvailable(ctx context.Context, driverID int64, starts, ends time.Time, ignoreReservationID int64) (bool, error) {

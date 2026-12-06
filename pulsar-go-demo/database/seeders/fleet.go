@@ -28,7 +28,7 @@ type fleetSeed struct {
 	OpeningHours     models.OpeningHours     `json:"opening_hours"`
 	Companies        []models.Company        `json:"companies"`
 	Locations        []models.Location       `json:"locations"`
-	Cars             []models.Car            `json:"cars"`
+	Vehicles         []models.Vehicle        `json:"vehicles"`
 	Drivers          []models.Driver         `json:"drivers"`
 	Users            []models.User           `json:"users"`
 	Unavailabilities []models.Unavailability `json:"unavailabilities"`
@@ -57,7 +57,7 @@ func loadFleetSeed() (fleetSeed, error) {
 	return seed, err
 }
 
-var fleetTables = []string{"media", "activity_log", "taggables", "tags", "reservations", "unavailabilities", "users", "drivers", "cars", "locations", "companies"}
+var fleetTables = []string{"media", "activity_log", "taggables", "tags", "reservations", "unavailabilities", "users", "drivers", "vehicles", "locations", "companies"}
 
 func seedFleet(ctx context.Context) error {
 	ctx = activitylog.WithoutLogging(ctx)
@@ -95,7 +95,7 @@ func seedDataset(ctx context.Context, seed fleetSeed, validate bool) error {
 	if err := createAll(ctx, seed.Locations); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Cars); err != nil {
+	if err := createAll(ctx, seed.Vehicles); err != nil {
 		return err
 	}
 	if err := createAll(ctx, seed.Drivers); err != nil {
@@ -153,11 +153,11 @@ func clearFleet(ctx context.Context) error {
 func seedReservation(ctx context.Context, reservation models.Reservation, validate bool) error {
 	if validate {
 		err := fleet.ValidateReservation(ctx, fleet.ReservationInput{
-			UserID:   reservation.UserID,
-			CarID:    reservation.CarID,
-			DriverID: reservation.DriverID,
-			StartsAt: reservation.StartsAt,
-			EndsAt:   reservation.EndsAt,
+			UserID:    reservation.UserID,
+			VehicleID: reservation.VehicleID,
+			DriverID:  reservation.DriverID,
+			StartsAt:  reservation.StartsAt,
+			EndsAt:    reservation.EndsAt,
 		})
 		if err != nil {
 			return err

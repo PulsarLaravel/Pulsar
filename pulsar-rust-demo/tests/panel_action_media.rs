@@ -8,8 +8,8 @@ use app::seeders;
 
 const CHECK_IN_UPLOADS: &str = "/admin/uploads/reservations/actions/check-in/damage_photos";
 const CHECK_IN: &str = "/admin/resources/reservations/actions/check-in";
-const FRONT: &[u8] = include_bytes!("../../docs/fleet-media/car-1-front.jpg");
-const REGISTRATION: &[u8] = include_bytes!("../../docs/fleet-media/car-1-registration.pdf");
+const FRONT: &[u8] = include_bytes!("../../docs/fleet-media/vehicle-1-front.jpg");
+const REGISTRATION: &[u8] = include_bytes!("../../docs/fleet-media/vehicle-1-registration.pdf");
 
 async fn user(email: &str) -> laravel::Result<User> {
     User::query().filter(User::email.eq(email)).first_or_fail().await

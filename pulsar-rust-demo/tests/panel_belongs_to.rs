@@ -22,7 +22,7 @@ async fn props(app: &Application, user: &User, path: &str) -> Value {
     page["props"].clone()
 }
 
-fn new_car(vin: &str, plate: &str, location: u64) -> Value {
+fn new_vehicle(vin: &str, plate: &str, location: u64) -> Value {
     json!({
         "year": 2024, "make": "Volvo", "model": "XC90", "vin": vin, "license_plate": plate,
         "location_id": location, "color": "#1e3a8a", "mileage": 120, "fuel_type": "hybrid", "seats": 7,
@@ -30,15 +30,15 @@ fn new_car(vin: &str, plate: &str, location: u64) -> Value {
 }
 
 #[laravel::test]
-async fn car_index_shows_location_title_and_link(app: Application) -> laravel::Result<()> {
+async fn vehicle_index_shows_location_title_and_link(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = props(&app, &admin, "/admin/resources/cars").await;
+    let props = props(&app, &admin, "/admin/resources/vehicles").await;
     let row = props["rows"]
         .as_array()
         .and_then(|rows| rows.iter().find(|row| row["id"] == 1))
-        .expect("car 1 is on the first page");
+        .expect("vehicle 1 is on the first page");
 
     assert_eq!(
         row["values"]["location_id"],
@@ -48,11 +48,11 @@ async fn car_index_shows_location_title_and_link(app: Application) -> laravel::R
 }
 
 #[laravel::test]
-async fn car_form_offers_only_the_coordinators_locations(app: Application) -> laravel::Result<()> {
+async fn vehicle_form_offers_only_the_coordinators_locations(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let props = props(&app, &coordinator, "/admin/resources/cars/new").await;
+    let props = props(&app, &coordinator, "/admin/resources/vehicles/new").await;
     let field = props["fields"]
         .as_array()
         .and_then(|fields| fields.iter().find(|field| field["attribute"] == "location_id"))
@@ -76,14 +76,14 @@ async fn store_refuses_a_location_outside_scope(app: Application) -> laravel::Re
     let coordinator = user("coordinator@acme.test").await?;
     let admin = user("admin@fleet.test").await?;
 
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&coordinator)
-        .json(new_car("VOLVO000000000101", "NEW-0101", GLOBEX_LOCATION))
+        .json(new_vehicle("VOLVO000000000101", "NEW-0101", GLOBEX_LOCATION))
         .await
         .assert_invalid_messages(&[("location_id", "The selected location is invalid.")]);
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000102", "NEW-0102", 999))
+        .json(new_vehicle("VOLVO000000000102", "NEW-0102", 999))
         .await
         .assert_invalid_messages(&[("location_id", "The selected location is invalid.")]);
     Ok(())

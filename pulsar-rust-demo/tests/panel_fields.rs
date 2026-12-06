@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -21,11 +21,11 @@ async fn detail(app: &Application, user: &User, path: &str) -> Value {
 }
 
 #[laravel::test]
-async fn car_detail_shows_title_badge_and_color(app: Application) -> laravel::Result<()> {
+async fn vehicle_detail_shows_title_badge_and_color(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let record = detail(&app, &admin, "/admin/resources/cars/1").await;
+    let record = detail(&app, &admin, "/admin/resources/vehicles/1").await;
 
     assert_eq!(record["title"], "2026 Mercedes-Benz S-Class · FLT-0001");
     assert_eq!(record["values"]["status"], "available");
@@ -65,27 +65,27 @@ async fn driver_rating_is_validated(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn car_color_is_stored_lowercase(app: Application) -> laravel::Result<()> {
+async fn vehicle_color_is_stored_lowercase(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "color": "#1E3A8A" }))
         .await
-        .assert_redirect_to("/admin/resources/cars/1");
+        .assert_redirect_to("/admin/resources/vehicles/1");
 
-    assert_eq!(Car::find_or_fail(1).await?.color, "#1e3a8a");
+    assert_eq!(Vehicle::find_or_fail(1).await?.color, "#1e3a8a");
     Ok(())
 }
 
 #[laravel::test]
-async fn car_color_must_be_hex(app: Application) -> laravel::Result<()> {
+async fn vehicle_color_must_be_hex(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
     for input in ["#FFF", "blue", "#12345g"] {
-        app.put("/admin/resources/cars/1")
+        app.put("/admin/resources/vehicles/1")
             .acting_as(&admin)
             .json(json!({ "color": input }))
             .await

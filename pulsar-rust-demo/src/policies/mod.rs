@@ -1,14 +1,14 @@
-mod car;
 mod company;
 mod driver;
 mod reservation;
 mod unavailability;
+mod vehicle;
 
-pub use car::CarPolicy;
 pub use company::{CompanyPolicy, LocationPolicy};
 pub use driver::DriverPolicy;
 pub use reservation::ReservationPolicy;
 pub use unavailability::UnavailabilityPolicy;
+pub use vehicle::VehiclePolicy;
 
 use laravel::auth::Access;
 

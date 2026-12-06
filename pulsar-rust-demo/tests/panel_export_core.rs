@@ -4,8 +4,8 @@ use laravel::testing::prelude::*;
 use panel::{Field, Resource};
 use serde_json::Value;
 
-use app::admin::CarsResource;
-use app::models::{Car, User};
+use app::admin::VehiclesResource;
+use app::models::{User, Vehicle};
 use app::seeders;
 
 const HEADERS: [&str; 14] = [
@@ -25,70 +25,70 @@ const HEADERS: [&str; 14] = [
     "updated_at",
 ];
 
-struct HiddenFirstCar;
+struct HiddenFirstVehicle;
 
-impl Resource for HiddenFirstCar {
-    type Model = Car;
+impl Resource for HiddenFirstVehicle {
+    type Model = Vehicle;
     type User = User;
 
-    const KEY: &'static str = "cars";
-    const LABEL: &'static str = "Cars";
-    const NAME: &'static str = "Car";
+    const KEY: &'static str = "vehicles";
+    const LABEL: &'static str = "Vehicles";
+    const NAME: &'static str = "Vehicle";
 
-    fn fields() -> Vec<Field<Car, User>> {
-        CarsResource::fields()
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
     }
 
-    fn filters() -> Vec<panel::Filter<Car, User>> {
-        CarsResource::filters()
+    fn filters() -> Vec<panel::Filter<Vehicle, User>> {
+        VehiclesResource::filters()
     }
 
-    fn actions() -> Vec<panel::Action<Car, User>> {
-        CarsResource::actions()
+    fn actions() -> Vec<panel::Action<Vehicle, User>> {
+        VehiclesResource::actions()
     }
 
-    fn lenses() -> Vec<panel::Lens<Car, User>> {
-        CarsResource::lenses()
+    fn lenses() -> Vec<panel::Lens<Vehicle, User>> {
+        VehiclesResource::lenses()
     }
 
-    fn query() -> Builder<Car> {
-        CarsResource::query()
+    fn query() -> Builder<Vehicle> {
+        VehiclesResource::query()
     }
 
-    fn record_id(car: &Car) -> u64 {
-        car.id
+    fn record_id(vehicle: &Vehicle) -> u64 {
+        vehicle.id
     }
 
-    fn title(car: &Car) -> String {
-        CarsResource::title(car)
+    fn title(vehicle: &Vehicle) -> String {
+        VehiclesResource::title(vehicle)
     }
 
-    async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
-        CarsResource::scope(user, query).await
+    async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
+        VehiclesResource::scope(user, query).await
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        CarsResource::view_any(user).await
+        VehiclesResource::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        CarsResource::create(user).await
+        VehiclesResource::create(user).await
     }
 
-    async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::update(user, car).await
+    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::update(user, vehicle).await
     }
 
-    async fn delete(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::delete(user, car).await
+    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::delete(user, vehicle).await
     }
 
-    async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
-        if car.id == 1 {
+    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        if vehicle.id == 1 {
             return Ok(Access::deny("hidden"));
         }
 
-        CarsResource::view(user, car).await
+        VehiclesResource::view(user, vehicle).await
     }
 }
 
@@ -104,11 +104,11 @@ fn app_without_sheets() -> Application {
     app::testing::configure_with(app::panel_with::<app::admin::FleetPermissions>()).create()
 }
 
-fn app_hiding_the_first_car() -> Application {
+fn app_hiding_the_first_vehicle() -> Application {
     let panel = panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<HiddenFirstCar>()
+        .resource::<HiddenFirstVehicle>()
         .resource::<app::admin::CompaniesResource>()
         .resource::<app::admin::DriversResource>()
         .resource::<app::admin::LocationsResource>()
@@ -116,7 +116,7 @@ fn app_hiding_the_first_car() -> Application {
         .resource::<app::admin::UnavailabilitiesResource>()
         .resource::<app::admin::UsersResource>()
         .activity::<app::admin::FleetActivity>()
-        .tool::<app::admin::FindAvailableCars>()
+        .tool::<app::admin::FindAvailableVehicles>()
         .permissions::<app::admin::FleetPermissions>()
         .teams(app::admin::teams)
         .gate(|_user: &User| panel::team_id().is_some())
@@ -179,7 +179,7 @@ fn row_of(sheet: &Value, id: u64) -> Value {
     let position = ids(sheet)
         .iter()
         .position(|each| *each == id)
-        .expect("the car is exported");
+        .expect("the vehicle is exported");
 
     rows(sheet)[position].clone()
 }
@@ -189,12 +189,12 @@ async fn export_writes_the_detail_columns_of_every_record(app: Application) -> l
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let response = app.get("/admin/resources/cars/export/csv").acting_as(&admin).await;
+    let response = app.get("/admin/resources/vehicles/export/csv").acting_as(&admin).await;
 
     assert_eq!(response.status(), 200);
     assert_eq!(
         response.header("content-disposition").unwrap_or_default(),
-        "attachment; filename=\"cars.csv\""
+        "attachment; filename=\"vehicles.csv\""
     );
     assert!(
         response
@@ -205,7 +205,7 @@ async fn export_writes_the_detail_columns_of_every_record(app: Application) -> l
     let sheet: Value = serde_json::from_str(&response.text()).expect("JSON");
     assert_eq!(sheet["format"], "csv");
     assert_eq!(sheet["headers"], serde_json::json!(HEADERS));
-    let total = Car::query().count().await?;
+    let total = Vehicle::query().count().await?;
     assert_eq!(rows(&sheet).len() as u64, total);
     assert!(total >= 10);
     let listed = ids(&sheet);
@@ -213,16 +213,19 @@ async fn export_writes_the_detail_columns_of_every_record(app: Application) -> l
         listed.windows(2).all(|pair| pair[0] > pair[1]),
         "ids {listed:?} are not newest first"
     );
-    let car = Car::query().filter(Car::id.eq(1_u64)).first_or_fail().await?;
+    let vehicle = Vehicle::query().filter(Vehicle::id.eq(1_u64)).first_or_fail().await?;
     let row = row_of(&sheet, 1);
-    assert_eq!(column(&sheet, &row, "year"), serde_json::json!(car.year));
-    assert_eq!(column(&sheet, &row, "make"), serde_json::json!(car.make));
-    assert_eq!(column(&sheet, &row, "vin"), serde_json::json!(car.vin));
-    assert_eq!(column(&sheet, &row, "location_id"), serde_json::json!(car.location_id));
-    assert_eq!(column(&sheet, &row, "mileage"), serde_json::json!(car.mileage));
-    assert_eq!(column(&sheet, &row, "fuel_type"), serde_json::json!(car.fuel_type));
-    assert_eq!(column(&sheet, &row, "status"), serde_json::json!(car.status));
-    let detail = page_at(&app, &admin, "/admin/resources/cars/1").await;
+    assert_eq!(column(&sheet, &row, "year"), serde_json::json!(vehicle.year));
+    assert_eq!(column(&sheet, &row, "make"), serde_json::json!(vehicle.make));
+    assert_eq!(column(&sheet, &row, "vin"), serde_json::json!(vehicle.vin));
+    assert_eq!(
+        column(&sheet, &row, "location_id"),
+        serde_json::json!(vehicle.location_id)
+    );
+    assert_eq!(column(&sheet, &row, "mileage"), serde_json::json!(vehicle.mileage));
+    assert_eq!(column(&sheet, &row, "fuel_type"), serde_json::json!(vehicle.fuel_type));
+    assert_eq!(column(&sheet, &row, "status"), serde_json::json!(vehicle.status));
+    let detail = page_at(&app, &admin, "/admin/resources/vehicles/1").await;
     assert_eq!(
         column(&sheet, &row, "updated_at"),
         detail["props"]["record"]["values"]["updated_at"]
@@ -236,10 +239,10 @@ async fn export_keeps_to_the_search_and_filters(app: Application) -> laravel::Re
     let admin = user("admin@fleet.test").await?;
     let query = "?search=o&filter_fuel_type=ev";
 
-    let sheet = exported(&app, &admin, &format!("/admin/resources/cars/export/xlsx{query}")).await;
+    let sheet = exported(&app, &admin, &format!("/admin/resources/vehicles/export/xlsx{query}")).await;
 
     assert_eq!(sheet["format"], "xlsx");
-    let want = index_total(&app, &admin, &format!("/admin/resources/cars{query}")).await;
+    let want = index_total(&app, &admin, &format!("/admin/resources/vehicles{query}")).await;
     assert!(want > 0);
     assert_eq!(rows(&sheet).len() as u64, want);
     for row in rows(&sheet) {
@@ -254,21 +257,21 @@ async fn export_keeps_to_the_scope(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let sheet = exported(&app, &coordinator, "/admin/resources/cars/export/csv").await;
+    let sheet = exported(&app, &coordinator, "/admin/resources/vehicles/export/csv").await;
 
-    let want = index_total(&app, &coordinator, "/admin/resources/cars").await;
-    let everyone = index_total(&app, &admin, "/admin/resources/cars").await;
+    let want = index_total(&app, &coordinator, "/admin/resources/vehicles").await;
+    let everyone = index_total(&app, &admin, "/admin/resources/vehicles").await;
     assert_eq!(rows(&sheet).len() as u64, want);
     assert!(want < everyone);
     Ok(())
 }
 
-#[laravel::test(app = app_hiding_the_first_car)]
+#[laravel::test(app = app_hiding_the_first_vehicle)]
 async fn export_leaves_out_records_the_view_policy_refuses(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let sheet = exported(&app, &admin, "/admin/resources/cars/export/csv").await;
+    let sheet = exported(&app, &admin, "/admin/resources/vehicles/export/csv").await;
 
     let listed = ids(&sheet);
     assert!(!listed.contains(&1) && listed.contains(&2), "ids = {listed:?}");
@@ -288,25 +291,25 @@ async fn csv_export_defuses_formulas(app: Application) -> laravel::Result<()> {
         (6, "plain", "plain"),
     ];
     for (id, note, _) in notes {
-        Car::query()
-            .filter(Car::id.eq(id))
+        Vehicle::query()
+            .filter(Vehicle::id.eq(id))
             .update_values(Values::new().set("notes", note))
             .await?;
     }
 
-    let csv = exported(&app, &admin, "/admin/resources/cars/export/csv").await;
-    let xlsx = exported(&app, &admin, "/admin/resources/cars/export/xlsx").await;
+    let csv = exported(&app, &admin, "/admin/resources/vehicles/export/csv").await;
+    let xlsx = exported(&app, &admin, "/admin/resources/vehicles/export/xlsx").await;
 
     for (id, note, escaped) in notes {
         assert_eq!(
             column(&csv, &row_of(&csv, id), "notes"),
             escaped,
-            "csv notes of car {id}"
+            "csv notes of vehicle {id}"
         );
         assert_eq!(
             column(&xlsx, &row_of(&xlsx, id), "notes"),
             note,
-            "xlsx notes of car {id}"
+            "xlsx notes of vehicle {id}"
         );
     }
     Ok(())
@@ -317,7 +320,7 @@ async fn export_needs_a_known_format_and_resource(app: Application) -> laravel::
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.get("/admin/resources/cars/export/ods")
+    app.get("/admin/resources/vehicles/export/ods")
         .acting_as(&admin)
         .await
         .assert_status(404);
@@ -333,11 +336,11 @@ async fn export_needs_the_integration(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.get("/admin/resources/cars/export/csv")
+    app.get("/admin/resources/vehicles/export/csv")
         .acting_as(&admin)
         .await
         .assert_status(404);
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
     assert_eq!(page["props"]["export_url"], Value::Null);
     assert_eq!(page["props"]["import_url"], Value::Null);
     Ok(())
@@ -348,10 +351,10 @@ async fn index_props_offer_export_with_the_integration(app: Application) -> lara
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let index = page_at(&app, &admin, "/admin/resources/cars").await;
-    let lens = page_at(&app, &admin, "/admin/resources/cars/lenses/high-mileage").await;
+    let index = page_at(&app, &admin, "/admin/resources/vehicles").await;
+    let lens = page_at(&app, &admin, "/admin/resources/vehicles/lenses/high-mileage").await;
 
-    assert_eq!(index["props"]["export_url"], "/admin/resources/cars/export");
+    assert_eq!(index["props"]["export_url"], "/admin/resources/vehicles/export");
     assert_eq!(lens["props"]["export_url"], Value::Null);
     assert_eq!(lens["props"]["import_url"], Value::Null);
     Ok(())

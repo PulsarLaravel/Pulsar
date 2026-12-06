@@ -3,9 +3,9 @@
   "turns": [
     {
       "send": {
-        "text": "Set car 1 to 5 miles",
+        "text": "Set vehicle 1 to 5 miles",
         "context": {
-          "resource": "cars",
+          "resource": "vehicles",
           "record": 1,
           "search": "",
           "filters": {}
@@ -18,7 +18,7 @@
             {
               "type": "tool_use",
               "id": "toolu_1",
-              "name": "cars_update",
+              "name": "vehicles_update",
               "input": {
                 "id": 1,
                 "mileage": 5
@@ -43,8 +43,8 @@
             "tools": [
               {
                 "id": "toolu_1",
-                "name": "cars_update",
-                "title": "Update a car",
+                "name": "vehicles_update",
+                "title": "Update a vehicle",
                 "arguments": {
                   "id": 1,
                   "mileage": 5
@@ -95,7 +95,7 @@
       ]
     }
   ],
-  "resource": "cars",
+  "resource": "vehicles",
   "transcript": [
     {
       "type": "user"

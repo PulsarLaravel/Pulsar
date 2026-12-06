@@ -3,9 +3,9 @@
   "turns": [
     {
       "send": {
-        "text": "Change car 1",
+        "text": "Change vehicle 1",
         "context": {
-          "resource": "cars",
+          "resource": "vehicles",
           "record": 1,
           "search": "",
           "filters": {}
@@ -18,7 +18,7 @@
             {
               "type": "tool_use",
               "id": "toolu_1",
-              "name": "cars_update",
+              "name": "vehicles_update",
               "input": {}
             }
           ],
@@ -52,8 +52,8 @@
           {
             "type": "tool",
             "id": "toolu_1",
-            "name": "cars_update",
-            "title": "cars_update",
+            "name": "vehicles_update",
+            "title": "vehicles_update",
             "failed": true,
             "blocks": [
               {
@@ -77,14 +77,14 @@
       ]
     }
   ],
-  "resource": "cars",
+  "resource": "vehicles",
   "transcript": [
     {
       "type": "user"
     },
     {
       "type": "tool",
-      "name": "cars_update",
+      "name": "vehicles_update",
       "failed": true
     },
     {

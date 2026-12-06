@@ -2,19 +2,19 @@ use laravel::model::MorphType;
 use laravel::time::Timestamp;
 use spatie_period::{Boundaries, Period, Precision};
 
-use crate::models::{Car, Driver, Reservation, Unavailability};
+use crate::models::{Driver, Reservation, Unavailability, Vehicle};
 
 const BLOCKING_STATUSES: [&str; 2] = ["pending", "active"];
 
-pub async fn car_available(
-    car_id: u64,
+pub async fn vehicle_available(
+    vehicle_id: u64,
     starts: Timestamp,
     ends: Timestamp,
     ignore_reservation_id: u64,
 ) -> laravel::Result<bool> {
     let reservations = Reservation::query()
         .filter(
-            Reservation::car_id.eq(car_id)
+            Reservation::vehicle_id.eq(vehicle_id)
                 & Reservation::status.is_in(BLOCKING_STATUSES)
                 & Reservation::id.ne(ignore_reservation_id)
                 & Reservation::starts_at.lt(ends)
@@ -24,8 +24,8 @@ pub async fn car_available(
         .await?;
     let unavailabilities = Unavailability::query()
         .filter(
-            Unavailability::unavailable_type.eq(MorphType::of::<Car>())
-                & Unavailability::unavailable_id.eq(car_id)
+            Unavailability::unavailable_type.eq(MorphType::of::<Vehicle>())
+                & Unavailability::unavailable_id.eq(vehicle_id)
                 & Unavailability::starts_at.lt(ends)
                 & Unavailability::ends_at.gt(starts),
         )

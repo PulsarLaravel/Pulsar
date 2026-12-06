@@ -19,11 +19,11 @@ import (
 	"app/tests"
 )
 
-func TestCarIndexShowsLocationTitleAndLink(t *testing.T) {
+func TestVehicleIndexShowsLocationTitleAndLink(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 
 	for _, row := range rowsOf(t, page) {
 		if row["id"] != float64(1) {
@@ -36,7 +36,7 @@ func TestCarIndexShowsLocationTitleAndLink(t *testing.T) {
 
 		return
 	}
-	t.Fatal("car 1 is not on the first page")
+	t.Fatal("vehicle 1 is not on the first page")
 }
 
 func TestBelongsToTitlesLoadInOneQuery(t *testing.T) {
@@ -51,19 +51,19 @@ func TestBelongsToTitlesLoadInOneQuery(t *testing.T) {
 	client := tests.NewWith(t, options).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	for index := range 30 {
-		car := models.Car{
+		vehicle := models.Vehicle{
 			LocationID: int64(index%3 + 1), Year: 2024, Make: "Volvo", Model: "XC90",
 			VIN:          fmt.Sprintf("BULK%013d", index),
 			LicensePlate: fmt.Sprintf("BULK-%04d", index),
 			FuelType:     "gas", Color: "#1e3a8a", Mileage: 1, Seats: 5, Status: "available",
 		}
-		if err := model.Create(client.Context(), &car); err != nil {
+		if err := model.Create(client.Context(), &vehicle); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	counting.Store(true)
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 	counting.Store(false)
 
 	if got := len(rowsOf(t, page)); got != 25 {
@@ -74,11 +74,11 @@ func TestBelongsToTitlesLoadInOneQuery(t *testing.T) {
 	}
 }
 
-func TestCarFormOffersOnlyTheCoordinatorsLocations(t *testing.T) {
+func TestVehicleFormOffersOnlyTheCoordinatorsLocations(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars/new")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles/new")
 
 	var labels []string
 	for _, raw := range page.Props["fields"].([]any) {
@@ -104,10 +104,10 @@ func TestStoreRefusesALocationOutsideScope(t *testing.T) {
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	body := client.ActingAs(&coordinator).PostJSON("/admin/resources/cars", newCar("VOLVO000000000101", "NEW-0101", globexLocation)).AssertUnprocessable().Body
+	body := client.ActingAs(&coordinator).PostJSON("/admin/resources/vehicles", newVehicle("VOLVO000000000101", "NEW-0101", globexLocation)).AssertUnprocessable().Body
 	expectInvalid(t, body, "location_id", "The selected location is invalid.")
 
-	body = client.ActingAs(&admin).PostJSON("/admin/resources/cars", newCar("VOLVO000000000102", "NEW-0102", 999)).AssertUnprocessable().Body
+	body = client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", newVehicle("VOLVO000000000102", "NEW-0102", 999)).AssertUnprocessable().Body
 	expectInvalid(t, body, "location_id", "The selected location is invalid.")
 }
 
@@ -160,7 +160,7 @@ func TestRelatedRecordOutsideScopeShowsOnlyItsID(t *testing.T) {
 	client := clientWithLocations(t, locations)
 	superAdmin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/cars/1")
+	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/vehicles/1")
 
 	want := map[string]any{"id": float64(1), "title": nil, "href": nil}
 	if got := page.Props["record"].(map[string]any)["values"].(map[string]any)["location_id"]; !reflect.DeepEqual(got, want) {
@@ -174,7 +174,7 @@ func TestRelatedRecordTheViewerCannotOpenHasNoLink(t *testing.T) {
 	client := clientWithLocations(t, locations)
 	superAdmin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/cars/1")
+	page := visitPanelPage(t, client.ActingAs(&superAdmin), "/admin/resources/vehicles/1")
 
 	want := map[string]any{"id": float64(1), "title": "Acme O'Hare Garage", "href": nil}
 	if got := page.Props["record"].(map[string]any)["values"].(map[string]any)["location_id"]; !reflect.DeepEqual(got, want) {

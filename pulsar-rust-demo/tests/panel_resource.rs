@@ -2,13 +2,13 @@ use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, json};
 
-use app::admin::CarsResource;
-use app::models::{Car, User};
+use app::admin::VehiclesResource;
+use app::models::{User, Vehicle};
 use app::seeders;
 use panel::Resource;
 
-const ACME_CAR: u64 = 1;
-const GLOBEX_CAR: u64 = 6;
+const ACME_VEHICLE: u64 = 1;
+const GLOBEX_VEHICLE: u64 = 6;
 
 async fn user(email: &str) -> laravel::Result<User> {
     User::query().filter(User::email.eq(email)).first_or_fail().await
@@ -24,7 +24,7 @@ async fn generic_read_returns_declared_fields_only(app: Application) -> laravel:
     panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
-    let read = panel::read::<CarsResource>(&super_admin, ACME_CAR).await?;
+    let read = panel::read::<VehiclesResource>(&super_admin, ACME_VEHICLE).await?;
 
     assert_eq!(read["year"], 2026);
     assert_eq!(read["make"], "Mercedes-Benz");
@@ -33,11 +33,11 @@ async fn generic_read_returns_declared_fields_only(app: Application) -> laravel:
     assert_eq!(read["license_plate"], "FLT-0001");
     assert!(
         read.get("unavailabilities").is_none(),
-        "Read returns only the car's own columns"
+        "Read returns only the vehicle's own columns"
     );
     assert_eq!(
         read.as_object().map(|object| object.len()),
-        Some(CarsResource::fields().len() - 5)
+        Some(VehiclesResource::fields().len() - 5)
     );
     Ok(())
 }
@@ -48,14 +48,14 @@ async fn generic_update_writes_declared_fields(app: Application) -> laravel::Res
     panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
-    panel::update::<CarsResource>(
+    panel::update::<VehiclesResource>(
         &super_admin,
-        ACME_CAR,
+        ACME_VEHICLE,
         values(json!({ "license_plate": "NEW-0001", "mileage": 999 })),
     )
     .await?;
 
-    let read = panel::read::<CarsResource>(&super_admin, ACME_CAR).await?;
+    let read = panel::read::<VehiclesResource>(&super_admin, ACME_VEHICLE).await?;
     assert_eq!(read["license_plate"], "NEW-0001");
     assert_eq!(read["mileage"], 999);
     Ok(())
@@ -67,7 +67,7 @@ async fn update_ignores_undeclared_attributes(app: Application) -> laravel::Resu
     panel::set_team("0");
     let super_admin = user("admin@fleet.test").await?;
 
-    let error = panel::update::<CarsResource>(&super_admin, ACME_CAR, values(json!({ "status": "out" })))
+    let error = panel::update::<VehiclesResource>(&super_admin, ACME_VEHICLE, values(json!({ "status": "out" })))
         .await
         .expect_err("an undeclared attribute is rejected");
     let invalid = error.downcast_ref::<InvalidInput>().expect("a validation error");
@@ -77,7 +77,7 @@ async fn update_ignores_undeclared_attributes(app: Application) -> laravel::Resu
         invalid.errors()
     );
 
-    assert_eq!(Car::find_or_fail(ACME_CAR).await?.status, "available");
+    assert_eq!(Vehicle::find_or_fail(ACME_VEHICLE).await?.status, "available");
     Ok(())
 }
 
@@ -89,17 +89,17 @@ async fn explicit_user_no_session(app: Application) -> laravel::Result<()> {
     let coordinator = user("coordinator@acme.test").await?;
 
     panel::set_team("1");
-    let denied = panel::read::<CarsResource>(&coordinator, GLOBEX_CAR)
+    let denied = panel::read::<VehiclesResource>(&coordinator, GLOBEX_VEHICLE)
         .await
-        .expect_err("the Acme coordinator can't read a Globex car");
+        .expect_err("the Acme coordinator can't read a Globex vehicle");
     assert!(
         matches!(denied.status().as_u16(), 403 | 404),
-        "coordinator reading a Globex car got {denied:?}, want a 403 or 404"
+        "coordinator reading a Globex vehicle got {denied:?}, want a 403 or 404"
     );
 
-    panel::read::<CarsResource>(&coordinator, ACME_CAR).await?;
+    panel::read::<VehiclesResource>(&coordinator, ACME_VEHICLE).await?;
     panel::set_team("0");
-    panel::read::<CarsResource>(&super_admin, GLOBEX_CAR).await?;
+    panel::read::<VehiclesResource>(&super_admin, GLOBEX_VEHICLE).await?;
     Ok(())
 }
 
@@ -112,7 +112,7 @@ async fn update_rejects_values_of_the_wrong_type(app: Application) -> laravel::R
     for (attribute, value) in [("mileage", json!("lots")), ("license_plate", serde_json::Value::Null)] {
         let mut attempt = Map::new();
         attempt.insert(attribute.to_owned(), value);
-        let error = panel::update::<CarsResource>(&super_admin, ACME_CAR, attempt)
+        let error = panel::update::<VehiclesResource>(&super_admin, ACME_VEHICLE, attempt)
             .await
             .expect_err("a value of the wrong type is rejected");
         let invalid = error.downcast_ref::<InvalidInput>().expect("a validation error");
@@ -123,7 +123,7 @@ async fn update_rejects_values_of_the_wrong_type(app: Application) -> laravel::R
         );
     }
 
-    let car = Car::find_or_fail(ACME_CAR).await?;
-    assert_eq!((car.mileage, car.license_plate.as_str()), (8250, "FLT-0001"));
+    let vehicle = Vehicle::find_or_fail(ACME_VEHICLE).await?;
+    assert_eq!((vehicle.mileage, vehicle.license_plate.as_str()), (8250, "FLT-0001"));
     Ok(())
 }

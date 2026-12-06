@@ -22,9 +22,9 @@ type exportedSheet struct {
 	Rows    [][]any  `json:"rows"`
 }
 
-func exportedCars(t *testing.T, client *laraveltest.Client, user *models.User, format string) (exportedSheet, []byte) {
+func exportedVehicles(t *testing.T, client *laraveltest.Client, user *models.User, format string) (exportedSheet, []byte) {
 	t.Helper()
-	response := client.ActingAs(user).Get("/admin/resources/cars/export/" + format).AssertOK()
+	response := client.ActingAs(user).Get("/admin/resources/vehicles/export/" + format).AssertOK()
 	content := []byte(response.Body)
 	headers, rows, err := spreadsheet.New().Read(context.Background(), format, content)
 	if err != nil {
@@ -49,9 +49,9 @@ func TestCSVExportMatchesTheSharedFixture(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	sheet, _ := exportedCars(t, client, &admin, "csv")
+	sheet, _ := exportedVehicles(t, client, &admin, "csv")
 
-	path := filepath.Join("..", "..", "..", "conformance", "fixtures", "cars-export.json")
+	path := filepath.Join("..", "..", "..", "conformance", "fixtures", "vehicles-export.json")
 	if os.Getenv("PANEL_WRITE_FIXTURES") == "1" {
 		encoded, err := json.MarshalIndent(sheet, "", "    ")
 		if err != nil {
@@ -78,12 +78,12 @@ func TestExportsImportBackUnchanged(t *testing.T) {
 	for _, format := range []string{"csv", "xlsx"} {
 		client := tests.New(t).Seed("fleet")
 		admin := fleetUser(t, client.Context(), "admin@fleet.test")
-		before, content := exportedCars(t, client, &admin, format)
+		before, content := exportedVehicles(t, client, &admin, format)
 
-		toast := importToast(t, client, &admin, webtest.File{Field: "file", Name: "cars." + format, Content: content})
+		toast := importToast(t, client, &admin, webtest.File{Field: "file", Name: "vehicles." + format, Content: content})
 
-		after, _ := exportedCars(t, client, &admin, format)
-		if toast != "Imported 12 cars." {
+		after, _ := exportedVehicles(t, client, &admin, format)
+		if toast != "Imported 12 vehicles." {
 			t.Fatalf("%s: toast = %q", format, toast)
 		}
 		if !reflect.DeepEqual(before, after) {
@@ -104,8 +104,8 @@ func TestXLSXImportCreatesACar(t *testing.T) {
 
 	toast := importToast(t, client, &admin, webtest.File{Field: "file", Name: "new.xlsx", Content: file.Bytes()})
 
-	car, found := carByVIN(t, client, "LPSVSEDEEML000001")
-	if toast != "Imported 1 car." || !found || car.Year != 2025 || car.Seats != 5 {
-		t.Fatalf("toast %q, car %+v", toast, car)
+	vehicle, found := vehicleByVIN(t, client, "LPSVSEDEEML000001")
+	if toast != "Imported 1 vehicle." || !found || vehicle.Year != 2025 || vehicle.Seats != 5 {
+		t.Fatalf("toast %q, vehicle %+v", toast, vehicle)
 	}
 }

@@ -30,7 +30,7 @@ func DeleteLocation(location *models.Location) auth.Ability[models.User] {
 		if err := ofCompany(location.CompanyID, "delete locations")(ctx, user); err != nil {
 			return err
 		}
-		stocked, err := model.Query[models.Car]().WhereEq("location_id", location.ID).Exists(ctx)
+		stocked, err := model.Query[models.Vehicle]().WhereEq("location_id", location.ID).Exists(ctx)
 		if err != nil {
 			return err
 		}
@@ -39,7 +39,7 @@ func DeleteLocation(location *models.Location) auth.Ability[models.User] {
 			return err
 		}
 		if stocked || staffed {
-			return auth.Deny("This location still has cars or drivers and can't be deleted.")
+			return auth.Deny("This location still has vehicles or drivers and can't be deleted.")
 		}
 
 		return nil

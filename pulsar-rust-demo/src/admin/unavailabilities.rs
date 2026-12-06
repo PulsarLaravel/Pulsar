@@ -5,8 +5,8 @@ use laravel::time::Dates;
 use panel::{Field, Resource};
 
 use super::locations::company_location_ids;
-use super::{CarsResource, DriversResource};
-use crate::models::{Car, Driver, Unavailability, User};
+use super::{DriversResource, VehiclesResource};
+use crate::models::{Driver, Unavailability, User, Vehicle};
 use crate::policies::UnavailabilityPolicy;
 
 pub struct UnavailabilitiesResource;
@@ -28,7 +28,7 @@ impl Resource for UnavailabilitiesResource {
                 Unavailability::unavailable_type,
                 Unavailability::unavailable_id,
             )
-            .type_of::<CarsResource>("car")
+            .type_of::<VehiclesResource>("vehicle")
             .type_of::<DriversResource>("driver"),
             Field::badge("Reason", Unavailability::reason).map([
                 ("maintenance", "warning"),
@@ -65,12 +65,12 @@ impl Resource for UnavailabilitiesResource {
         let Some(locations) = company_location_ids().await? else {
             return Ok(query);
         };
-        let cars: Vec<u64> = Car::query()
-            .filter(Car::location_id.is_in(locations.clone()))
+        let vehicles: Vec<u64> = Vehicle::query()
+            .filter(Vehicle::location_id.is_in(locations.clone()))
             .get()
             .await?
             .iter()
-            .map(|car| car.id)
+            .map(|vehicle| vehicle.id)
             .collect();
         let drivers: Vec<u64> = Driver::query()
             .filter(Driver::location_id.is_in(locations))
@@ -79,8 +79,8 @@ impl Resource for UnavailabilitiesResource {
             .iter()
             .map(|driver| driver.id)
             .collect();
-        let at_company = (Unavailability::unavailable_type.eq(MorphType::of::<Car>())
-            & Unavailability::unavailable_id.is_in(cars))
+        let at_company = (Unavailability::unavailable_type.eq(MorphType::of::<Vehicle>())
+            & Unavailability::unavailable_id.is_in(vehicles))
             | (Unavailability::unavailable_type.eq(MorphType::of::<Driver>())
                 & Unavailability::unavailable_id.is_in(drivers));
 

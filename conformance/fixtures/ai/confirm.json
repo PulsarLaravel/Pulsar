@@ -3,15 +3,15 @@
   "turns": [
     {
       "send": {
-        "text": "Show car 1 and set its mileage to 9100",
+        "text": "Show vehicle 1 and set its mileage to 9100",
         "context": {
-          "resource": "cars",
+          "resource": "vehicles",
           "record": 1,
           "search": "",
           "filters": {}
         }
       },
-      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Cars\nRecord: car #1, 2026 Mercedes-Benz S-Class · FLT-0001\nFeatured tools: cars_search, cars_get, cars_create, cars_update, cars_delete, cars_take_out_of_rotation, find_available_cars\n</context>",
+      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Vehicles\nRecord: vehicle #1, 2026 Mercedes-Benz S-Class · FLT-0001\nFeatured tools: vehicles_search, vehicles_get, vehicles_create, vehicles_update, vehicles_delete, vehicles_take_out_of_rotation, find_available_vehicles\n</context>",
       "provider": [
         {
           "deltas": [
@@ -25,7 +25,7 @@
             {
               "type": "tool_use",
               "id": "toolu_1",
-              "name": "cars_get",
+              "name": "vehicles_get",
               "input": {
                 "id": 1
               }
@@ -33,7 +33,7 @@
             {
               "type": "tool_use",
               "id": "toolu_2",
-              "name": "cars_update",
+              "name": "vehicles_update",
               "input": {
                 "id": 1,
                 "mileage": 9100
@@ -61,13 +61,13 @@
           {
             "type": "tool",
             "id": "toolu_1",
-            "name": "cars_get",
-            "title": "Get a car",
+            "name": "vehicles_get",
+            "title": "Get a vehicle",
             "failed": false,
             "blocks": [
               {
                 "type": "record",
-                "resource": "cars",
+                "resource": "vehicles",
                 "id": 1
               }
             ]
@@ -81,8 +81,8 @@
             "tools": [
               {
                 "id": "toolu_2",
-                "name": "cars_update",
-                "title": "Update a car",
+                "name": "vehicles_update",
+                "title": "Update a vehicle",
                 "arguments": {
                   "id": 1,
                   "mileage": 9100
@@ -125,13 +125,13 @@
           {
             "type": "tool",
             "id": "toolu_2",
-            "name": "cars_update",
-            "title": "Update a car",
+            "name": "vehicles_update",
+            "title": "Update a vehicle",
             "failed": false,
             "blocks": [
               {
                 "type": "text",
-                "text": "Saved car #1."
+                "text": "Saved vehicle #1."
               },
               {
                 "type": "record",
@@ -153,7 +153,7 @@
       ]
     }
   ],
-  "resource": "cars",
+  "resource": "vehicles",
   "transcript": [
     {
       "type": "user"
@@ -164,7 +164,7 @@
     },
     {
       "type": "tool",
-      "name": "cars_get"
+      "name": "vehicles_get"
     },
     {
       "type": "confirmation",
@@ -172,7 +172,7 @@
     },
     {
       "type": "tool",
-      "name": "cars_update",
+      "name": "vehicles_update",
       "failed": false
     },
     {

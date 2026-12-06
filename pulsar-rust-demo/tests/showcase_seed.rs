@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use laravel::time::SignedDuration;
 
-use app::fleet::{car_available, driver_available};
+use app::fleet::{driver_available, vehicle_available};
 use app::models::{Company, Reservation, User};
 use app::seeders;
 
@@ -26,15 +26,15 @@ async fn showcase_seeds_a_big_fleet_that_follows_the_rules(app: Application) -> 
 
     for reservation in reservations.iter().step_by(10) {
         assert!(
-            car_available(
-                reservation.car_id,
+            vehicle_available(
+                reservation.vehicle_id,
                 reservation.starts_at,
                 reservation.ends_at,
                 reservation.id
             )
             .await?,
-            "car {} is double booked by reservation {}",
-            reservation.car_id,
+            "vehicle {} is double booked by reservation {}",
+            reservation.vehicle_id,
             reservation.id
         );
         let Some(driver) = reservation.driver_id else {

@@ -5,8 +5,8 @@ use laravel::model::update;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use app::admin::CarsResource;
-use app::models::{Car, Location, OpeningHours, Reservation, User};
+use app::admin::VehiclesResource;
+use app::models::{Location, OpeningHours, Reservation, User, Vehicle};
 use app::seeders;
 use panel::Resource;
 
@@ -149,8 +149,8 @@ async fn a_reservation_offers_calendar_links(app: Application) -> laravel::Resul
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let reservation = Reservation::find_or_fail(1).await?;
-    let car = Car::find_or_fail(reservation.car_id).await?;
-    let location = Location::find_or_fail(car.location_id).await?;
+    let vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
+    let location = Location::find_or_fail(vehicle.location_id).await?;
 
     let page = page_at(&app, &admin, "/admin/resources/reservations/1").await;
 
@@ -174,7 +174,10 @@ async fn a_reservation_offers_calendar_links(app: Application) -> laravel::Resul
         .to_string();
     assert_eq!(query["dates"], format!("{start}/{end}"));
     assert_eq!(query["ctz"], location.timezone);
-    assert_eq!(query["text"], format!("Reservation: {}", CarsResource::title(&car)));
+    assert_eq!(
+        query["text"],
+        format!("Reservation: {}", VehiclesResource::title(&vehicle))
+    );
     assert_eq!(
         query["location"],
         format!("{}, {}, {}", location.name, location.address, location.city)
@@ -193,11 +196,16 @@ async fn a_mistyped_timezone_keeps_the_detail_pages_working(app: Application) ->
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let reservation = Reservation::find_or_fail(1).await?;
-    let car = Car::find_or_fail(reservation.car_id).await?;
-    let mut location = Location::find_or_fail(car.location_id).await?;
+    let vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
+    let mut location = Location::find_or_fail(vehicle.location_id).await?;
     update!(location { timezone: "Mars/Base" }).await?;
 
-    let shown = page_at(&app, &admin, &format!("/admin/resources/locations/{}", car.location_id)).await;
+    let shown = page_at(
+        &app,
+        &admin,
+        &format!("/admin/resources/locations/{}", vehicle.location_id),
+    )
+    .await;
     let page = page_at(&app, &admin, "/admin/resources/reservations/1").await;
 
     assert_eq!(

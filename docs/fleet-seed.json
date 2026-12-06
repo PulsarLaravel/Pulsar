@@ -16,7 +16,7 @@
     {"id": 7, "company_id": 3, "name": "Initech Denver Garage", "address": "8500 Peña Blvd", "city": "Denver", "timezone": "America/Denver", "phone": "+1 303 555 0310"},
     {"id": 8, "company_id": 3, "name": "Initech LAX Garage", "address": "5959 W Century Blvd", "city": "Los Angeles", "timezone": "America/Los_Angeles", "phone": "+1 310 555 0320"}
   ],
-  "cars": [
+  "vehicles": [
     {"id": 1, "location_id": 1, "year": 2026, "make": "Mercedes-Benz", "model": "S-Class", "vin": "WDDUG8FB1LA000001", "license_plate": "FLT-0001", "color": "#111111", "mileage": 8250, "fuel_type": "gas", "seats": 5, "status": "available", "notes": "## Service history\n\nOil changed **Nov 2026**.\n\n- Tyres rotated\n- Wipers *replaced*"},
     {"id": 2, "location_id": 1, "year": 2025, "make": "Cadillac", "model": "Escalade", "vin": "1GYS4KKL0LR000002", "license_plate": "FLT-0002", "color": "#1f2937", "mileage": 21400, "fuel_type": "gas", "seats": 7, "status": "out", "notes": "Keep the child seat in the boot."},
     {"id": 3, "location_id": 2, "year": 2026, "make": "Tesla", "model": "Model S", "vin": "5YJSA1E2XLF000003", "license_plate": "FLT-0003", "color": "#f5f5f5", "mileage": 5600, "fuel_type": "ev", "seats": 5, "status": "available"},
@@ -52,44 +52,44 @@
     {"id": 11, "company_id": 3, "name": "Brooklyn Simmons", "email": "brooklyn@initech.test", "title": "CMO", "phone": "+1 303 555 0303"}
   ],
   "unavailabilities": [
-    {"id": 1, "unavailable_type": "car", "unavailable_id": 4, "starts_at": "2026-12-06T00:00:00Z", "ends_at": "2026-12-09T00:00:00Z", "reason": "maintenance", "notes": "Brake service"},
-    {"id": 2, "unavailable_type": "car", "unavailable_id": 9, "starts_at": "2026-12-10T00:00:00Z", "ends_at": "2026-12-11T00:00:00Z", "reason": "cleaning", "notes": "Interior detail"},
+    {"id": 1, "unavailable_type": "vehicle", "unavailable_id": 4, "starts_at": "2026-12-06T00:00:00Z", "ends_at": "2026-12-09T00:00:00Z", "reason": "maintenance", "notes": "Brake service"},
+    {"id": 2, "unavailable_type": "vehicle", "unavailable_id": 9, "starts_at": "2026-12-10T00:00:00Z", "ends_at": "2026-12-11T00:00:00Z", "reason": "cleaning", "notes": "Interior detail"},
     {"id": 3, "unavailable_type": "driver", "unavailable_id": 2, "starts_at": "2026-12-14T00:00:00Z", "ends_at": "2026-12-21T00:00:00Z", "reason": "vacation", "notes": ""},
     {"id": 4, "unavailable_type": "driver", "unavailable_id": 5, "starts_at": "2026-12-07T00:00:00Z", "ends_at": "2026-12-08T00:00:00Z", "reason": "sick", "notes": ""},
-    {"id": 5, "unavailable_type": "car", "unavailable_id": 12, "starts_at": "2026-12-15T00:00:00Z", "ends_at": "2026-12-18T00:00:00Z", "reason": "maintenance", "notes": "Tire rotation"}
+    {"id": 5, "unavailable_type": "vehicle", "unavailable_id": 12, "starts_at": "2026-12-15T00:00:00Z", "ends_at": "2026-12-18T00:00:00Z", "reason": "maintenance", "notes": "Tire rotation"}
   ],
   "reservations": [
-    {"id": 1, "user_id": 3, "car_id": 1, "driver_id": 1, "starts_at": "2026-11-02T15:00:00Z", "ends_at": "2026-11-05T15:00:00Z", "status": "completed", "flight_number": "UA 1501", "check_out_odometer": 7600, "check_in_odometer": 7850},
-    {"id": 2, "user_id": 4, "car_id": 3, "driver_id": null, "starts_at": "2026-11-09T15:00:00Z", "ends_at": "2026-11-11T15:00:00Z", "status": "completed", "flight_number": null, "check_out_odometer": 5200, "check_in_odometer": 5450},
-    {"id": 3, "user_id": 6, "car_id": 6, "driver_id": 4, "starts_at": "2026-11-10T15:00:00Z", "ends_at": "2026-11-12T15:00:00Z", "status": "completed", "flight_number": "AA 2210", "check_out_odometer": 9300, "check_in_odometer": 9520},
-    {"id": 4, "user_id": 9, "car_id": 10, "driver_id": 6, "starts_at": "2026-11-16T15:00:00Z", "ends_at": "2026-11-18T15:00:00Z", "status": "completed", "flight_number": "WN 318", "check_out_odometer": 26200, "check_in_odometer": 26400},
-    {"id": 5, "user_id": 7, "car_id": 8, "driver_id": 5, "starts_at": "2026-11-20T15:00:00Z", "ends_at": "2026-11-23T15:00:00Z", "status": "completed", "flight_number": "BA 286", "check_out_odometer": 7300, "check_in_odometer": 7700},
-    {"id": 6, "user_id": 10, "car_id": 11, "driver_id": null, "starts_at": "2026-11-23T15:00:00Z", "ends_at": "2026-11-25T15:00:00Z", "status": "completed", "flight_number": null, "check_out_odometer": 6100, "check_in_odometer": 6400},
-    {"id": 7, "user_id": 5, "car_id": 2, "driver_id": null, "starts_at": "2026-11-25T15:00:00Z", "ends_at": "2026-11-27T15:00:00Z", "status": "cancelled", "flight_number": null},
-    {"id": 8, "user_id": 8, "car_id": 7, "driver_id": null, "starts_at": "2026-12-14T15:00:00Z", "ends_at": "2026-12-16T15:00:00Z", "status": "cancelled", "flight_number": null},
-    {"id": 9, "user_id": 3, "car_id": 2, "driver_id": 2, "starts_at": "2026-12-06T15:00:00Z", "ends_at": "2026-12-09T15:00:00Z", "status": "active", "flight_number": "UA 1502", "check_out_odometer": 21400},
-    {"id": 10, "user_id": 6, "car_id": 6, "driver_id": null, "starts_at": "2026-12-05T15:00:00Z", "ends_at": "2026-12-08T15:00:00Z", "status": "active", "flight_number": null, "check_out_odometer": 9800},
-    {"id": 11, "user_id": 9, "car_id": 10, "driver_id": 6, "starts_at": "2026-12-06T15:00:00Z", "ends_at": "2026-12-08T15:00:00Z", "status": "active", "flight_number": "WN 320", "check_out_odometer": 26800},
-    {"id": 12, "user_id": 11, "car_id": 12, "driver_id": null, "starts_at": "2026-12-03T15:00:00Z", "ends_at": "2026-12-06T15:00:00Z", "status": "active", "flight_number": null, "check_out_odometer": 18900},
-    {"id": 13, "user_id": 4, "car_id": 1, "driver_id": 1, "starts_at": "2026-12-08T15:00:00Z", "ends_at": "2026-12-10T15:00:00Z", "status": "pending", "flight_number": "UA 1234"},
-    {"id": 14, "user_id": 5, "car_id": 3, "driver_id": null, "starts_at": "2026-12-09T15:00:00Z", "ends_at": "2026-12-11T15:00:00Z", "status": "pending", "flight_number": null},
-    {"id": 15, "user_id": 7, "car_id": 8, "driver_id": 5, "starts_at": "2026-12-10T15:00:00Z", "ends_at": "2026-12-12T15:00:00Z", "status": "pending", "flight_number": "BA 117"},
-    {"id": 16, "user_id": 8, "car_id": 7, "driver_id": 4, "starts_at": "2026-12-11T15:00:00Z", "ends_at": "2026-12-13T15:00:00Z", "status": "pending", "flight_number": "AA 100"},
-    {"id": 17, "user_id": 10, "car_id": 11, "driver_id": null, "starts_at": "2026-12-14T15:00:00Z", "ends_at": "2026-12-16T15:00:00Z", "status": "pending", "flight_number": null},
-    {"id": 18, "user_id": 3, "car_id": 5, "driver_id": 3, "starts_at": "2026-12-15T15:00:00Z", "ends_at": "2026-12-17T15:00:00Z", "status": "pending", "flight_number": "DL 400"},
-    {"id": 19, "user_id": 6, "car_id": 9, "driver_id": null, "starts_at": "2026-12-12T15:00:00Z", "ends_at": "2026-12-14T15:00:00Z", "status": "pending", "flight_number": null},
-    {"id": 20, "user_id": 4, "car_id": 4, "driver_id": null, "starts_at": "2026-12-10T15:00:00Z", "ends_at": "2026-12-12T15:00:00Z", "status": "pending", "flight_number": null}
+    {"id": 1, "user_id": 3, "vehicle_id": 1, "driver_id": 1, "starts_at": "2026-11-02T15:00:00Z", "ends_at": "2026-11-05T15:00:00Z", "status": "completed", "flight_number": "UA 1501", "check_out_odometer": 7600, "check_in_odometer": 7850},
+    {"id": 2, "user_id": 4, "vehicle_id": 3, "driver_id": null, "starts_at": "2026-11-09T15:00:00Z", "ends_at": "2026-11-11T15:00:00Z", "status": "completed", "flight_number": null, "check_out_odometer": 5200, "check_in_odometer": 5450},
+    {"id": 3, "user_id": 6, "vehicle_id": 6, "driver_id": 4, "starts_at": "2026-11-10T15:00:00Z", "ends_at": "2026-11-12T15:00:00Z", "status": "completed", "flight_number": "AA 2210", "check_out_odometer": 9300, "check_in_odometer": 9520},
+    {"id": 4, "user_id": 9, "vehicle_id": 10, "driver_id": 6, "starts_at": "2026-11-16T15:00:00Z", "ends_at": "2026-11-18T15:00:00Z", "status": "completed", "flight_number": "WN 318", "check_out_odometer": 26200, "check_in_odometer": 26400},
+    {"id": 5, "user_id": 7, "vehicle_id": 8, "driver_id": 5, "starts_at": "2026-11-20T15:00:00Z", "ends_at": "2026-11-23T15:00:00Z", "status": "completed", "flight_number": "BA 286", "check_out_odometer": 7300, "check_in_odometer": 7700},
+    {"id": 6, "user_id": 10, "vehicle_id": 11, "driver_id": null, "starts_at": "2026-11-23T15:00:00Z", "ends_at": "2026-11-25T15:00:00Z", "status": "completed", "flight_number": null, "check_out_odometer": 6100, "check_in_odometer": 6400},
+    {"id": 7, "user_id": 5, "vehicle_id": 2, "driver_id": null, "starts_at": "2026-11-25T15:00:00Z", "ends_at": "2026-11-27T15:00:00Z", "status": "cancelled", "flight_number": null},
+    {"id": 8, "user_id": 8, "vehicle_id": 7, "driver_id": null, "starts_at": "2026-12-14T15:00:00Z", "ends_at": "2026-12-16T15:00:00Z", "status": "cancelled", "flight_number": null},
+    {"id": 9, "user_id": 3, "vehicle_id": 2, "driver_id": 2, "starts_at": "2026-12-06T15:00:00Z", "ends_at": "2026-12-09T15:00:00Z", "status": "active", "flight_number": "UA 1502", "check_out_odometer": 21400},
+    {"id": 10, "user_id": 6, "vehicle_id": 6, "driver_id": null, "starts_at": "2026-12-05T15:00:00Z", "ends_at": "2026-12-08T15:00:00Z", "status": "active", "flight_number": null, "check_out_odometer": 9800},
+    {"id": 11, "user_id": 9, "vehicle_id": 10, "driver_id": 6, "starts_at": "2026-12-06T15:00:00Z", "ends_at": "2026-12-08T15:00:00Z", "status": "active", "flight_number": "WN 320", "check_out_odometer": 26800},
+    {"id": 12, "user_id": 11, "vehicle_id": 12, "driver_id": null, "starts_at": "2026-12-03T15:00:00Z", "ends_at": "2026-12-06T15:00:00Z", "status": "active", "flight_number": null, "check_out_odometer": 18900},
+    {"id": 13, "user_id": 4, "vehicle_id": 1, "driver_id": 1, "starts_at": "2026-12-08T15:00:00Z", "ends_at": "2026-12-10T15:00:00Z", "status": "pending", "flight_number": "UA 1234"},
+    {"id": 14, "user_id": 5, "vehicle_id": 3, "driver_id": null, "starts_at": "2026-12-09T15:00:00Z", "ends_at": "2026-12-11T15:00:00Z", "status": "pending", "flight_number": null},
+    {"id": 15, "user_id": 7, "vehicle_id": 8, "driver_id": 5, "starts_at": "2026-12-10T15:00:00Z", "ends_at": "2026-12-12T15:00:00Z", "status": "pending", "flight_number": "BA 117"},
+    {"id": 16, "user_id": 8, "vehicle_id": 7, "driver_id": 4, "starts_at": "2026-12-11T15:00:00Z", "ends_at": "2026-12-13T15:00:00Z", "status": "pending", "flight_number": "AA 100"},
+    {"id": 17, "user_id": 10, "vehicle_id": 11, "driver_id": null, "starts_at": "2026-12-14T15:00:00Z", "ends_at": "2026-12-16T15:00:00Z", "status": "pending", "flight_number": null},
+    {"id": 18, "user_id": 3, "vehicle_id": 5, "driver_id": 3, "starts_at": "2026-12-15T15:00:00Z", "ends_at": "2026-12-17T15:00:00Z", "status": "pending", "flight_number": "DL 400"},
+    {"id": 19, "user_id": 6, "vehicle_id": 9, "driver_id": null, "starts_at": "2026-12-12T15:00:00Z", "ends_at": "2026-12-14T15:00:00Z", "status": "pending", "flight_number": null},
+    {"id": 20, "user_id": 4, "vehicle_id": 4, "driver_id": null, "starts_at": "2026-12-10T15:00:00Z", "ends_at": "2026-12-12T15:00:00Z", "status": "pending", "flight_number": null}
   ],
   "tags": [
-    {"taggable_type": "car", "taggable_id": 1, "type": "features", "names": ["Wi-Fi", "Privacy glass"]},
-    {"taggable_type": "car", "taggable_id": 2, "type": "features", "names": ["Wi-Fi", "Child seat"]},
-    {"taggable_type": "car", "taggable_id": 6, "type": "features", "names": ["Wi-Fi", "Massage seats"]},
+    {"taggable_type": "vehicle", "taggable_id": 1, "type": "features", "names": ["Wi-Fi", "Privacy glass"]},
+    {"taggable_type": "vehicle", "taggable_id": 2, "type": "features", "names": ["Wi-Fi", "Child seat"]},
+    {"taggable_type": "vehicle", "taggable_id": 6, "type": "features", "names": ["Wi-Fi", "Massage seats"]},
     {"taggable_type": "driver", "taggable_id": 1, "type": "languages", "names": ["English", "Spanish"]},
     {"taggable_type": "driver", "taggable_id": 2, "type": "languages", "names": ["English", "French"]}
   ],
   "media": [
     {"model_type": "company", "model_id": 1, "collection": "logo", "file": "acme-logo.png"},
-    {"model_type": "car", "model_id": 1, "collection": "photos", "file": "car-1-front.jpg"},
-    {"model_type": "car", "model_id": 1, "collection": "registration", "file": "car-1-registration.pdf"}
+    {"model_type": "vehicle", "model_id": 1, "collection": "photos", "file": "vehicle-1-front.jpg"},
+    {"model_type": "vehicle", "model_id": 1, "collection": "registration", "file": "vehicle-1-registration.pdf"}
   ]
 }

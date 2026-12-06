@@ -15,7 +15,7 @@ func TestUnavailabilityShowsWhatItAppliesTo(t *testing.T) {
 	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/unavailabilities/1")
 
 	record := page.Props["record"].(map[string]any)
-	want := map[string]any{"type": "car", "id": float64(4), "title": "2025 BMW 7 Series · FLT-0004", "href": "/admin/resources/cars/4"}
+	want := map[string]any{"type": "vehicle", "id": float64(4), "title": "2025 BMW 7 Series · FLT-0004", "href": "/admin/resources/vehicles/4"}
 	if got := record["values"].(map[string]any)["unavailable"]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("unavailable = %#v, want %#v", got, want)
 	}
@@ -36,11 +36,11 @@ func TestUnavailabilityOfADriver(t *testing.T) {
 	}
 }
 
-func TestCarShowsItsUnavailabilities(t *testing.T) {
+func TestVehicleShowsItsUnavailabilities(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	relation := relationOf(t, client.ActingAs(&admin), "/admin/resources/cars/4", "unavailabilities")
+	relation := relationOf(t, client.ActingAs(&admin), "/admin/resources/vehicles/4", "unavailabilities")
 
 	if ids := rowIDs(relation); !reflect.DeepEqual(ids, []float64{1}) {
 		t.Fatalf("rows = %v, want unavailability 1", ids)

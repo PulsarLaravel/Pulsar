@@ -157,7 +157,7 @@ const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portugu
 
 const AIRLINES = ['UA', 'AA', 'DL', 'BA', 'AF', 'LH', 'KL', 'SQ', 'QF', 'AC', 'EK', 'NH']
 
-const CAR_REASONS = [['maintenance', ['Brake service', 'Annual inspection', 'Tyre replacement', 'Software update', 'Windshield repair']], ['cleaning', ['Deep clean', 'Detailing', 'Upholstery shampoo']]]
+const VEHICLE_REASONS = [['maintenance', ['Brake service', 'Annual inspection', 'Tyre replacement', 'Software update', 'Windshield repair']], ['cleaning', ['Deep clean', 'Detailing', 'Upholstery shampoo']]]
 
 const DRIVER_REASONS = [['vacation', ['Family trip', 'Annual leave', 'Long weekend']], ['sick', ['Flu', 'Doctor appointment']]]
 
@@ -178,7 +178,7 @@ const seed = {
     opening_hours: fleet.opening_hours,
     companies: [],
     locations: [],
-    cars: [],
+    vehicles: [],
     drivers: [],
     users: [],
     unavailabilities: [],
@@ -190,7 +190,7 @@ const seed = {
 const ids = {
     company: nextId(fleet.companies),
     location: nextId(fleet.locations),
-    car: nextId(fleet.cars),
+    vehicle: nextId(fleet.vehicles),
     driver: nextId(fleet.drivers),
     user: nextId(fleet.users),
     unavailability: nextId(fleet.unavailabilities),
@@ -274,14 +274,14 @@ for (const [name, contact, domain, sites] of COMPANIES) {
 
         for (let count = between(5, 12); count > 0; count -= 1) {
             const [make, model, vinPrefix, fuel, seats] = pick(VEHICLES)
-            const car = {
-                id: ids.car++,
+            const vehicle = {
+                id: ids.vehicle++,
                 location_id: location.id,
                 year: between(2023, 2026),
                 make,
                 model,
-                vin: `${vinPrefix}${String(ids.car).padStart(9, '0')}`.slice(0, 17),
-                license_plate: `${domain.slice(0, 3).toUpperCase()}-${String(ids.car).padStart(4, '0')}`,
+                vin: `${vinPrefix}${String(ids.vehicle).padStart(9, '0')}`.slice(0, 17),
+                license_plate: `${domain.slice(0, 3).toUpperCase()}-${String(ids.vehicle).padStart(4, '0')}`,
                 color: pick(COLORS),
                 mileage: 0,
                 fuel_type: fuel,
@@ -291,21 +291,21 @@ for (const [name, contact, domain, sites] of COMPANIES) {
                     ? pick(['Keep the umbrella in the boot.', 'Prefers premium fuel only.', '## Service history\n\n- Tyres rotated\n- Cabin filter *replaced*', 'Executive favourite. Book early.'])
                     : '',
             }
-            seed.cars.push(car)
-            seed.tags.push({ taggable_type: 'car', taggable_id: car.id, type: 'features', names: sample(FEATURES, between(1, 4)) })
+            seed.vehicles.push(vehicle)
+            seed.tags.push({ taggable_type: 'vehicle', taggable_id: vehicle.id, type: 'features', names: sample(FEATURES, between(1, 4)) })
 
             let odometer = between(1500, 30000)
             let day = -HISTORY_DAYS + between(0, 6)
             while (day < FUTURE_DAYS) {
                 if (chance(0.06)) {
-                    const [reason, notes] = pick(CAR_REASONS)
+                    const [reason, notes] = pick(VEHICLE_REASONS)
                     const starts = ANCHOR + day * DAY - (ANCHOR % DAY)
                     const ends = starts + between(1, 4) * DAY
-                    if (isFree(`car:${car.id}`, starts, ends)) {
-                        hold(`car:${car.id}`, starts, ends)
-                        seed.unavailabilities.push({ id: ids.unavailability++, unavailable_type: 'car', unavailable_id: car.id, starts_at: iso(starts), ends_at: iso(ends), reason, notes: pick(notes) })
+                    if (isFree(`vehicle:${vehicle.id}`, starts, ends)) {
+                        hold(`vehicle:${vehicle.id}`, starts, ends)
+                        seed.unavailabilities.push({ id: ids.unavailability++, unavailable_type: 'vehicle', unavailable_id: vehicle.id, starts_at: iso(starts), ends_at: iso(ends), reason, notes: pick(notes) })
                         if (starts <= ANCHOR && ANCHOR < ends) {
-                            car.status = 'maintenance'
+                            vehicle.status = 'maintenance'
                         }
                     }
                     day += between(2, 6)
@@ -314,12 +314,12 @@ for (const [name, contact, domain, sites] of COMPANIES) {
 
                 const starts = localTime(day, between(7, 19), timezone)
                 const ends = starts + between(1, 6) * DAY + between(-4, 4) * 3_600_000
-                if (!isFree(`car:${car.id}`, starts, ends)) {
+                if (!isFree(`vehicle:${vehicle.id}`, starts, ends)) {
                     day += 1
                     continue
                 }
                 const driver = drivers.find((candidate) => chance(0.55) && isFree(`driver:${candidate.id}`, starts, ends))
-                hold(`car:${car.id}`, starts, ends)
+                hold(`vehicle:${vehicle.id}`, starts, ends)
                 if (driver) {
                     hold(`driver:${driver.id}`, starts, ends)
                 }
@@ -337,7 +337,7 @@ for (const [name, contact, domain, sites] of COMPANIES) {
                 const reservation = {
                     id: ids.reservation++,
                     user_id: pick(staff).id,
-                    car_id: car.id,
+                    vehicle_id: vehicle.id,
                     driver_id: driver?.id ?? null,
                     starts_at: iso(starts),
                     ends_at: iso(ends),
@@ -356,12 +356,12 @@ for (const [name, contact, domain, sites] of COMPANIES) {
                     reservation.check_in_odometer = odometer
                 }
                 if (status === 'active') {
-                    car.status = 'out'
+                    vehicle.status = 'out'
                 }
                 seed.reservations.push(reservation)
                 day = Math.ceil((ends - ANCHOR) / DAY) + between(3, 16)
             }
-            car.mileage = odometer
+            vehicle.mileage = odometer
         }
 
         for (const driver of drivers) {

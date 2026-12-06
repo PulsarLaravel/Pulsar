@@ -7,7 +7,7 @@ use crate::models::User;
 use crate::policies::SYSTEM_TEAM;
 
 const VIEWER_PERMISSIONS: [&str; 6] = [
-    "view cars",
+    "view vehicles",
     "view companies",
     "view drivers",
     "view locations",

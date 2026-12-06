@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use crate::models::{Location, Reservation, Unavailability};
 
 #[model]
-pub struct Car {
+pub struct Vehicle {
     pub id: u64,
     pub location_id: u64,
     pub year: i64,
@@ -34,12 +34,12 @@ pub struct Car {
     pub unavailabilities: MorphMany<Unavailability>,
 }
 
-#[factory(Car)]
-pub struct CarFactory;
+#[factory(Vehicle)]
+pub struct VehicleFactory;
 
-impl CarFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Car> {
-        create!(Car {
+impl VehicleFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Vehicle> {
+        create!(Vehicle {
             location: Location::factory(),
             year: fake.number(2022..=2027),
             make: *fake.pick(&["Mercedes-Benz", "Cadillac", "Tesla", "BMW", "Audi"]),

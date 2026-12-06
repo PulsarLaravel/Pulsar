@@ -5,8 +5,8 @@ use laravel::time::{Dates, Timestamp, ToSpan};
 use panel::{Dashboard, Metric, Period};
 use serde_json::{Value, json};
 
-use app::admin::{CarsResource, ReservationsResource};
-use app::models::{Car, Reservation, User};
+use app::admin::{ReservationsResource, VehiclesResource};
+use app::models::{Reservation, User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -44,9 +44,9 @@ fn metric_keys(page: &Value) -> Vec<String> {
 }
 
 async fn reservation_at(status: &str, starts_at: Timestamp, ends_at: Timestamp) -> laravel::Result<Reservation> {
-    let car = Car::find_or_fail(1).await?;
+    let vehicle = Vehicle::find_or_fail(1).await?;
     create!(Reservation::factory() {
-        car: &car,
+        vehicle: &vehicle,
         starts_at: starts_at,
         ends_at: ends_at,
         status: status,
@@ -156,7 +156,7 @@ fn ranges_must_not_repeat() {
 
 #[test]
 fn partition_needs_a_select_or_badge_field() {
-    let error = desk(Metric::partition::<CarsResource>("makes", "Makes", "make"))
+    let error = desk(Metric::partition::<VehiclesResource>("makes", "Makes", "make"))
         .validate()
         .unwrap_err();
 
@@ -185,11 +185,11 @@ async fn home_shows_the_fleet_overview(app: Application) -> laravel::Result<()> 
     assert_eq!(
         metric_keys(&page),
         [
-            "cars-out",
+            "vehicles-out",
             "completed",
             "reservations-per-day",
-            "cars-by-status",
-            "cars-by-fuel",
+            "vehicles-by-status",
+            "vehicles-by-fuel",
             "utilization"
         ]
     );
@@ -197,10 +197,10 @@ async fn home_shows_the_fleet_overview(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
-async fn cars_out_counts_active_reservations_today(app: Application) -> laravel::Result<()> {
+async fn vehicles_out_counts_active_reservations_today(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let before = metric(&page_at(&app, &admin, "/admin").await, "cars-out")["value"]
+    let before = metric(&page_at(&app, &admin, "/admin").await, "vehicles-out")["value"]
         .as_u64()
         .unwrap_or_default();
     let now = laravel::now().timestamp();
@@ -208,7 +208,7 @@ async fn cars_out_counts_active_reservations_today(app: Application) -> laravel:
     reservation_at("pending", now.minus(1.hour()), now.plus(1.hour())).await?;
 
     let page = page_at(&app, &admin, "/admin").await;
-    let after = metric(&page, "cars-out");
+    let after = metric(&page, "vehicles-out");
 
     assert_eq!(after["value"], json!(before + 1));
     assert_eq!(after["previous"], Value::Null);
@@ -276,14 +276,14 @@ async fn bogus_range_falls_back_to_the_first(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn partition_counts_only_the_coordinators_cars(app: Application) -> laravel::Result<()> {
+async fn partition_counts_only_the_coordinators_vehicles(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
     let page = page_at(&app, &coordinator, "/admin").await;
 
     assert_eq!(
-        metric(&page, "cars-by-status")["slices"],
+        metric(&page, "vehicles-by-status")["slices"],
         json!([
             { "value": "available", "label": "Available", "count": 3 },
             { "value": "maintenance", "label": "Maintenance", "count": 1 },
@@ -305,9 +305,9 @@ async fn utilization_is_per_location_in_scope(app: Application) -> laravel::Resu
         .expect("bars is a list")
         .clone();
     let labels: Vec<&str> = bars.iter().filter_map(|bar| bar["label"].as_str()).collect();
-    let cars: u64 = bars.iter().filter_map(|bar| bar["target"].as_u64()).sum();
+    let vehicles: u64 = bars.iter().filter_map(|bar| bar["target"].as_u64()).sum();
     assert_eq!(labels, ["Acme JFK Garage", "Acme Loop Garage", "Acme O'Hare Garage"]);
-    assert_eq!(cars, 5);
+    assert_eq!(vehicles, 5);
     Ok(())
 }
 

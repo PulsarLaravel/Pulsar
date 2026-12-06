@@ -69,12 +69,12 @@ func TestPanelUpdateAndDeleteDispatchModelEvents(t *testing.T) {
 	var events []string
 	options := bootstrap.Options()
 	options.Listeners = append(slices.Clone(options.Listeners),
-		laravel.ListenAtDispatch(func(_ context.Context, _ model.Updated[models.Car]) error {
+		laravel.ListenAtDispatch(func(_ context.Context, _ model.Updated[models.Vehicle]) error {
 			events = append(events, "updated")
 
 			return nil
 		}),
-		laravel.ListenAtDispatch(func(_ context.Context, _ model.Deleted[models.Car]) error {
+		laravel.ListenAtDispatch(func(_ context.Context, _ model.Deleted[models.Vehicle]) error {
 			events = append(events, "deleted")
 
 			return nil
@@ -82,10 +82,10 @@ func TestPanelUpdateAndDeleteDispatchModelEvents(t *testing.T) {
 	)
 	client := tests.NewWith(t, options).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", newCar("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/cars/13")
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/vehicles/13")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/13", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/cars/13")
-	client.ActingAs(&admin).Delete("/admin/resources/cars/13").AssertRedirect("/admin/resources/cars")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/13", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/vehicles/13")
+	client.ActingAs(&admin).Delete("/admin/resources/vehicles/13").AssertRedirect("/admin/resources/vehicles")
 
 	if !slices.Equal(events, []string{"updated", "deleted"}) {
 		t.Fatalf("events = %v, want updated then deleted", events)

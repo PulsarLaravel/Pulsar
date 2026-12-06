@@ -27,11 +27,11 @@ func sortedRowIDs(t *testing.T, client *laraveltest.Client, path string) []float
 	return ids
 }
 
-func TestCarDetailShowsSeededFeaturesAndRenderedNotes(t *testing.T) {
+func TestVehicleDetailShowsSeededFeaturesAndRenderedNotes(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	values, descriptors := companyRecord(t, client, &admin, "/admin/resources/cars/1")
+	values, descriptors := companyRecord(t, client, &admin, "/admin/resources/vehicles/1")
 
 	if features := toStrings(values["features"]); !slices.Equal(features, []string{"Wi-Fi", "Privacy glass"}) {
 		t.Fatalf("features = %v", features)
@@ -45,11 +45,11 @@ func TestCarDetailShowsSeededFeaturesAndRenderedNotes(t *testing.T) {
 	}
 }
 
-func TestCarFormKeepsTheNotesSourceAndSuggestsFeatures(t *testing.T) {
+func TestVehicleFormKeepsTheNotesSourceAndSuggestsFeatures(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	values, descriptors := companyRecord(t, client, &admin, "/admin/resources/cars/1/edit")
+	values, descriptors := companyRecord(t, client, &admin, "/admin/resources/vehicles/1/edit")
 
 	if notes, _ := values["notes"].(string); !strings.HasPrefix(notes, "## Service history") {
 		t.Fatalf("notes = %q, want the source", notes)
@@ -64,32 +64,32 @@ func TestCarFormKeepsTheNotesSourceAndSuggestsFeatures(t *testing.T) {
 	}
 }
 
-func TestSavingFeaturesSyncsTheCarsTags(t *testing.T) {
+func TestSavingFeaturesSyncsTheVehiclesTags(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"features": []string{"Wi-Fi", "Cooler"}}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"features": []string{"Wi-Fi", "Cooler"}}).AssertRedirect("/admin/resources/vehicles/1")
 
-	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/cars/1")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Cooler"}) {
+	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/vehicles/1")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Cooler"}) {
 		t.Fatalf("features = %v", features)
 	}
-	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/cars/2")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Child seat"}) {
-		t.Fatalf("car 2 features = %v, want them untouched", features)
+	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/vehicles/2")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Child seat"}) {
+		t.Fatalf("vehicle 2 features = %v, want them untouched", features)
 	}
 }
 
-func TestAFailedCarUpdateKeepsItsFeatures(t *testing.T) {
+func TestAFailedVehicleUpdateKeepsItsFeatures(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": "lots", "features": []string{"Cooler"}}).AssertUnprocessable()
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": "lots", "features": []string{"Cooler"}}).AssertUnprocessable()
 
-	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/cars/1")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Privacy glass"}) {
+	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/vehicles/1")["features"]); !slices.Equal(features, []string{"Wi-Fi", "Privacy glass"}) {
 		t.Fatalf("features = %v, want the seeded ones", features)
 	}
 }
 
-func TestFilteringCarsByFeatureKeepsTheScope(t *testing.T) {
+func TestFilteringVehiclesByFeatureKeepsTheScope(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
@@ -97,7 +97,7 @@ func TestFilteringCarsByFeatureKeepsTheScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/admin/resources/cars?filter_feature=" + itoa(wifi.ID)
+	path := "/admin/resources/vehicles?filter_feature=" + itoa(wifi.ID)
 
 	everything := sortedRowIDs(t, client.ActingAs(&admin), path)
 	acme := sortedRowIDs(t, actingAsFleetUser(t, client, "coordinator@acme.test"), path)
@@ -127,9 +127,9 @@ func TestNotesNeverRenderAScript(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"notes": "<script>alert(1)</script>\n\n[x](javascript:alert(1))"}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"notes": "<script>alert(1)</script>\n\n[x](javascript:alert(1))"}).AssertRedirect("/admin/resources/vehicles/1")
 
-	notes, _ := recordValues(t, client, &admin, "/admin/resources/cars/1")["notes"].(string)
+	notes, _ := recordValues(t, client, &admin, "/admin/resources/vehicles/1")["notes"].(string)
 	if strings.Contains(notes, "<script") || strings.Contains(notes, "javascript:") {
 		t.Fatalf("notes = %q", notes)
 	}
@@ -138,12 +138,12 @@ func TestNotesNeverRenderAScript(t *testing.T) {
 func TestCreatingACarSavesItsFeatures(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	car := newCar("VOLVO000000000004", "NEW-0005", acmeLocation)
-	car["features"] = []string{"Cooler"}
+	vehicle := newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)
+	vehicle["features"] = []string{"Cooler"}
 
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", car).AssertRedirect("/admin/resources/cars/13")
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", vehicle).AssertRedirect("/admin/resources/vehicles/13")
 
-	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/cars/13")["features"]); !slices.Equal(features, []string{"Cooler"}) {
+	if features := toStrings(recordValues(t, client, &admin, "/admin/resources/vehicles/13")["features"]); !slices.Equal(features, []string{"Cooler"}) {
 		t.Fatalf("features = %v", features)
 	}
 }
@@ -152,17 +152,17 @@ func TestDeletingACarDropsItsFeatures(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	car := newCar("VOLVO000000000004", "NEW-0005", acmeLocation)
-	car["features"] = []string{"Cooler"}
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", car).AssertRedirect("/admin/resources/cars/13")
-	client.ActingAs(&admin).Delete("/admin/resources/cars/13").AssertRedirect("/admin/resources/cars")
+	vehicle := newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)
+	vehicle["features"] = []string{"Cooler"}
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", vehicle).AssertRedirect("/admin/resources/vehicles/13")
+	client.ActingAs(&admin).Delete("/admin/resources/vehicles/13").AssertRedirect("/admin/resources/vehicles")
 
-	left, err := spatietags.From(client.Context()).Tags(spatietags.Owner{Type: "car", ID: 13}, spatietags.Selection{}).Get(client.Context())
+	left, err := spatietags.From(client.Context()).Tags(spatietags.Owner{Type: "vehicle", ID: 13}, spatietags.Selection{}).Get(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(left) != 0 {
-		t.Fatalf("deleted car 13 still has %d tags", len(left))
+		t.Fatalf("deleted vehicle 13 still has %d tags", len(left))
 	}
 }
 
@@ -174,9 +174,9 @@ func TestTooManyTagsSaveNothing(t *testing.T) {
 		names = append(names, "feature "+itoa(int64(number)))
 	}
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": 9001, "features": names}).AssertStatus(422)
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": 9001, "features": names}).AssertStatus(422)
 
-	values := recordValues(t, client, &admin, "/admin/resources/cars/1")
+	values := recordValues(t, client, &admin, "/admin/resources/vehicles/1")
 	if features := toStrings(values["features"]); !slices.Equal(features, []string{"Wi-Fi", "Privacy glass"}) {
 		t.Fatalf("features = %v", features)
 	}

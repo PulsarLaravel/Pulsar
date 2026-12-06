@@ -11,9 +11,9 @@ use spatie_calendar_links::Link;
 
 use super::locations::company_location_ids;
 use super::users::UsersResource;
-use super::{CarsResource, DriversResource};
+use super::{DriversResource, VehiclesResource};
 use crate::fleet;
-use crate::models::{Car, Driver, Location, Reservation, User};
+use crate::models::{Driver, Location, Reservation, User, Vehicle};
 use crate::policies::ReservationPolicy;
 
 pub struct ReservationsResource;
@@ -30,7 +30,7 @@ impl Resource for ReservationsResource {
 
     fn fields() -> Vec<Field<Reservation, User>> {
         vec![
-            Field::belongs_to::<CarsResource>("Car", Reservation::car_id),
+            Field::belongs_to::<VehiclesResource>("Vehicle", Reservation::vehicle_id),
             Field::belongs_to::<UsersResource>("Executive", Reservation::user_id),
             Field::belongs_to::<DriversResource>("Driver", Reservation::driver_id),
             Field::datetime("Starts", Reservation::starts_at),
@@ -116,15 +116,15 @@ impl Resource for ReservationsResource {
         let Some(locations) = company_location_ids().await? else {
             return Ok(query);
         };
-        let cars: Vec<u64> = Car::query()
-            .filter(Car::location_id.is_in(locations))
+        let vehicles: Vec<u64> = Vehicle::query()
+            .filter(Vehicle::location_id.is_in(locations))
             .get()
             .await?
             .iter()
-            .map(|car| car.id)
+            .map(|vehicle| vehicle.id)
             .collect();
 
-        Ok(query.filter(Reservation::car_id.is_in(cars)))
+        Ok(query.filter(Reservation::vehicle_id.is_in(vehicles)))
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
@@ -253,14 +253,14 @@ async fn remove_driver(_user: User, reservation: Reservation, _input: ActionInpu
 }
 
 async fn calendar_link(reservation: Reservation, render: fn(&Link) -> String) -> laravel::Result<Value> {
-    let car = Car::find_or_fail(reservation.car_id).await?;
-    let location = Location::find_or_fail(car.location_id).await?;
+    let vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
+    let location = Location::find_or_fail(vehicle.location_id).await?;
     let Ok(zone) = TimeZone::get(&location.timezone) else {
         return Ok(Value::Null);
     };
     let from = reservation.starts_at.to_zoned_datetime(zone.clone());
     let to = reservation.ends_at.to_zoned_datetime(zone);
-    let title = format!("Reservation: {}", CarsResource::title(&car));
+    let title = format!("Reservation: {}", VehiclesResource::title(&vehicle));
     let link = Link::create(title, from, to)
         .map_err(|error| laravel::Error::msg(error.to_string()))?
         .address(format!("{}, {}, {}", location.name, location.address, location.city));

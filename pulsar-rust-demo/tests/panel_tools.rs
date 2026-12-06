@@ -2,7 +2,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
 use spatie_activitylog::Activity;
 
-use app::models::{Car, Driver, User};
+use app::models::{Driver, User, Vehicle};
 use app::seeders;
 
 fn app_with_mcp() -> Application {
@@ -117,11 +117,11 @@ async fn index_total(app: &Application, user: &User, path: &str) -> u64 {
         .expect("a total")
 }
 
-async fn outside_car(app: &Application) -> laravel::Result<u64> {
+async fn outside_vehicle(app: &Application) -> laravel::Result<u64> {
     let admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
-    let theirs = page_at(app, &coordinator, "/admin/resources/cars").await["props"]["rows"].clone();
-    let everyone = page_at(app, &admin, "/admin/resources/cars").await["props"]["rows"].clone();
+    let theirs = page_at(app, &coordinator, "/admin/resources/vehicles").await["props"]["rows"].clone();
+    let everyone = page_at(app, &admin, "/admin/resources/vehicles").await["props"]["rows"].clone();
 
     Ok(everyone
         .as_array()
@@ -135,11 +135,11 @@ async fn outside_car(app: &Application) -> laravel::Result<u64> {
                 .iter()
                 .any(|row| row["id"] == json!(id))
         })
-        .expect("a car outside the coordinator's scope"))
+        .expect("a vehicle outside the coordinator's scope"))
 }
 
-async fn find_car(id: u64) -> laravel::Result<Car> {
-    Car::query().filter(Car::id.eq(id)).first_or_fail().await
+async fn find_vehicle(id: u64) -> laravel::Result<Vehicle> {
+    Vehicle::query().filter(Vehicle::id.eq(id)).first_or_fail().await
 }
 
 #[laravel::test(app = app_with_mcp)]
@@ -152,12 +152,12 @@ async fn tools_list_follows_the_policies(app: Application) -> laravel::Result<()
     let limited = names(&app, &viewer).await;
 
     for name in [
-        "cars_search",
-        "cars_get",
-        "cars_create",
-        "cars_update",
-        "cars_delete",
-        "cars_take_out_of_rotation",
+        "vehicles_search",
+        "vehicles_get",
+        "vehicles_create",
+        "vehicles_update",
+        "vehicles_delete",
+        "vehicles_take_out_of_rotation",
         "drivers_create",
         "reservations_search",
     ] {
@@ -166,11 +166,11 @@ async fn tools_list_follows_the_policies(app: Application) -> laravel::Result<()
             "admin tools {everything:?} lack {name}"
         );
     }
-    assert!(limited.iter().any(|each| each == "cars_search"));
+    assert!(limited.iter().any(|each| each == "vehicles_search"));
     assert!(
         !limited
             .iter()
-            .any(|each| each == "cars_create" || each == "cars_take_out_of_rotation"),
+            .any(|each| each == "vehicles_create" || each == "vehicles_take_out_of_rotation"),
         "viewer tools = {limited:?}"
     );
     Ok(())
@@ -181,15 +181,15 @@ async fn tool_schemas_come_from_the_fields(app: Application) -> laravel::Result<
     app.seed(seeders::fleet).await;
     let admin = token_for("admin@fleet.test", "0").await?;
 
-    let create = tool(&app, &admin, "cars_create").await;
-    let search = tool(&app, &admin, "cars_search").await;
-    let remove = tool(&app, &admin, "cars_delete").await;
-    let action = tool(&app, &admin, "cars_take_out_of_rotation").await;
+    let create = tool(&app, &admin, "vehicles_create").await;
+    let search = tool(&app, &admin, "vehicles_search").await;
+    let remove = tool(&app, &admin, "vehicles_delete").await;
+    let action = tool(&app, &admin, "vehicles_take_out_of_rotation").await;
 
-    assert_eq!(create["title"], "Create a car");
+    assert_eq!(create["title"], "Create a vehicle");
     assert_eq!(
         create["description"],
-        "Create a car. Required: year, make, model, vin, license_plate, location_id, mileage, fuel_type, seats."
+        "Create a vehicle. Required: year, make, model, vin, license_plate, location_id, mileage, fuel_type, seats."
     );
     assert_eq!(
         create["annotations"],
@@ -262,12 +262,12 @@ async fn search_tool_keeps_to_the_scope_and_filters(app: Application) -> laravel
     let coordinator = user("coordinator@acme.test").await?;
     let token = token_for("coordinator@acme.test", "1").await?;
 
-    let all = succeeded(call(&app, &token, "cars_search", json!({})).await);
+    let all = succeeded(call(&app, &token, "vehicles_search", json!({})).await);
     let electric = succeeded(
         call(
             &app,
             &token,
-            "cars_search",
+            "vehicles_search",
             json!({ "search": "o", "filters": { "fuel_type": "ev" } }),
         )
         .await,
@@ -275,10 +275,10 @@ async fn search_tool_keeps_to_the_scope_and_filters(app: Application) -> laravel
 
     let block = &all[0];
     assert_eq!(block["type"], "records");
-    assert_eq!(block["resource"], "cars");
+    assert_eq!(block["resource"], "vehicles");
     assert_eq!(
         block["total"].as_u64(),
-        Some(index_total(&app, &coordinator, "/admin/resources/cars").await)
+        Some(index_total(&app, &coordinator, "/admin/resources/vehicles").await)
     );
     assert_eq!(block["per_page"], 25);
     assert_eq!(block["page"], 1);
@@ -288,7 +288,12 @@ async fn search_tool_keeps_to_the_scope_and_filters(app: Application) -> laravel
             .is_some_and(|title| !title.is_empty())
     );
     assert!(!block["records"][0]["values"]["make"].is_null());
-    let filtered = index_total(&app, &coordinator, "/admin/resources/cars?search=o&filter_fuel_type=ev").await;
+    let filtered = index_total(
+        &app,
+        &coordinator,
+        "/admin/resources/vehicles?search=o&filter_fuel_type=ev",
+    )
+    .await;
     assert_eq!(electric[0]["total"].as_u64(), Some(filtered));
     Ok(())
 }
@@ -298,19 +303,19 @@ async fn get_tool_answers_the_detail_record_in_scope(app: Application) -> larave
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let token = token_for("coordinator@acme.test", "1").await?;
-    let outside = outside_car(&app).await?;
+    let outside = outside_vehicle(&app).await?;
 
-    let found = succeeded(call(&app, &token, "cars_get", json!({ "id": 1 })).await);
-    let missing = call(&app, &token, "cars_get", json!({ "id": outside })).await;
+    let found = succeeded(call(&app, &token, "vehicles_get", json!({ "id": 1 })).await);
+    let missing = call(&app, &token, "vehicles_get", json!({ "id": outside })).await;
 
-    let detail = page_at(&app, &admin, "/admin/resources/cars/1").await["props"]["record"].clone();
+    let detail = page_at(&app, &admin, "/admin/resources/vehicles/1").await["props"]["record"].clone();
     assert_eq!(found[0]["type"], "record");
-    assert_eq!(found[0]["resource"], "cars");
+    assert_eq!(found[0]["resource"], "vehicles");
     assert_eq!(found[0]["id"], 1);
     assert_eq!(found[0]["title"], detail["title"]);
     assert_eq!(found[0]["values"], detail["values"]);
     let (message, errors) = failure(missing);
-    assert_eq!(message, format!("No car has the id {outside}."));
+    assert_eq!(message, format!("No vehicle has the id {outside}."));
     assert!(errors.is_empty());
     Ok(())
 }
@@ -325,7 +330,7 @@ async fn create_tool_validates_and_saves(app: Application) -> laravel::Result<()
     let created = succeeded(
         call(&app, &admin, "drivers_create", json!({ "name": "Sam Reyes", "location_id": 1, "license_number": "IL-D400-9999", "license_expiry": "2030-01-31" })).await,
     );
-    let refused = call(&app, &viewer, "cars_create", json!({ "year": 2024 })).await;
+    let refused = call(&app, &viewer, "vehicles_create", json!({ "year": 2024 })).await;
 
     let (message, errors) = failure(invalid);
     assert_eq!(message, "The given data was invalid.");
@@ -348,26 +353,26 @@ async fn create_tool_validates_and_saves(app: Application) -> laravel::Result<()
 async fn update_tool_changes_only_the_given_fields_in_scope(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let token = token_for("coordinator@acme.test", "1").await?;
-    let outside = outside_car(&app).await?;
-    let before = find_car(1).await?;
+    let outside = outside_vehicle(&app).await?;
+    let before = find_vehicle(1).await?;
 
-    let saved = succeeded(call(&app, &token, "cars_update", json!({ "id": 1, "mileage": 9100 })).await);
-    let elsewhere = call(&app, &token, "cars_update", json!({ "id": outside, "mileage": 5 })).await;
-    let no_id = call(&app, &token, "cars_update", json!({ "mileage": 5 })).await;
-    let text_id = call(&app, &token, "cars_update", json!({ "id": "abc" })).await;
+    let saved = succeeded(call(&app, &token, "vehicles_update", json!({ "id": 1, "mileage": 9100 })).await);
+    let elsewhere = call(&app, &token, "vehicles_update", json!({ "id": outside, "mileage": 5 })).await;
+    let no_id = call(&app, &token, "vehicles_update", json!({ "mileage": 5 })).await;
+    let text_id = call(&app, &token, "vehicles_update", json!({ "id": "abc" })).await;
     let wrong = call(
         &app,
         &token,
-        "cars_update",
+        "vehicles_update",
         json!({ "id": 1, "mileage": "lots", "colour": "red" }),
     )
     .await;
 
-    let after = find_car(1).await?;
-    assert_eq!(saved[0]["text"], "Saved car #1.");
+    let after = find_vehicle(1).await?;
+    assert_eq!(saved[0]["text"], "Saved vehicle #1.");
     assert_eq!(after.mileage, 9100);
     assert_eq!(after.make, before.make);
-    assert_eq!(failure(elsewhere).0, format!("No car has the id {outside}."));
+    assert_eq!(failure(elsewhere).0, format!("No vehicle has the id {outside}."));
     assert_eq!(failure(no_id).1["id"], json!(["The id field is required."]));
     assert_eq!(
         failure(text_id).1["id"],
@@ -375,8 +380,8 @@ async fn update_tool_changes_only_the_given_fields_in_scope(app: Application) ->
     );
     let (_, errors) = failure(wrong);
     assert_eq!(errors["mileage"], json!(["The mileage field must be a whole number."]));
-    assert_eq!(errors["colour"], json!(["Car has no editable field \"colour\"."]));
-    assert_eq!(find_car(1).await?.mileage, 9100);
+    assert_eq!(errors["colour"], json!(["Vehicle has no editable field \"colour\"."]));
+    assert_eq!(find_vehicle(1).await?.mileage, 9100);
     Ok(())
 }
 
@@ -409,7 +414,7 @@ async fn action_tool_runs_the_action(app: Application) -> laravel::Result<()> {
         call(
             &app,
             &token,
-            "cars_take_out_of_rotation",
+            "vehicles_take_out_of_rotation",
             json!({ "ids": [3], "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning" }),
         )
         .await,
@@ -417,7 +422,7 @@ async fn action_tool_runs_the_action(app: Application) -> laravel::Result<()> {
     let empty = call(
         &app,
         &token,
-        "cars_take_out_of_rotation",
+        "vehicles_take_out_of_rotation",
         json!({ "ids": [], "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning" }),
     )
     .await;
@@ -435,12 +440,12 @@ async fn tool_writes_are_logged_as_mcp(app: Application) -> laravel::Result<()> 
     app.seed(seeders::fleet).await;
     let token = token_for("admin@fleet.test", "0").await?;
 
-    succeeded(call(&app, &token, "cars_update", json!({ "id": 1, "mileage": 9100 })).await);
+    succeeded(call(&app, &token, "vehicles_update", json!({ "id": 1, "mileage": 9100 })).await);
 
     let logged = Activity::query().order_by(Activity::id).get().await?;
     let last = logged.last().expect("an activity");
     assert_eq!(last.event.as_deref(), Some("updated"));
     assert_eq!(last.properties["source"], "mcp");
-    assert_eq!(last.properties["tool"], "cars_update");
+    assert_eq!(last.properties["tool"], "vehicles_update");
     Ok(())
 }

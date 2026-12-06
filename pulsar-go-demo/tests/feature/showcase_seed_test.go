@@ -31,9 +31,9 @@ func TestShowcaseSeedsABigFleetThatFollowsTheRules(t *testing.T) {
 		if index%10 != 0 {
 			continue
 		}
-		free, err := fleet.CarAvailable(ctx, reservation.CarID, reservation.StartsAt, reservation.EndsAt, reservation.ID)
+		free, err := fleet.VehicleAvailable(ctx, reservation.VehicleID, reservation.StartsAt, reservation.EndsAt, reservation.ID)
 		if err != nil || !free {
-			t.Fatalf("car %d is double booked by reservation %d: %v", reservation.CarID, reservation.ID, err)
+			t.Fatalf("vehicle %d is double booked by reservation %d: %v", reservation.VehicleID, reservation.ID, err)
 		}
 		if reservation.DriverID == nil {
 			continue

@@ -3,7 +3,8 @@ use panel::permission::{Config, Permissions, names};
 use spatie_permission::{Registrar, TeamRole};
 
 use super::{
-    CarsResource, CompaniesResource, DriversResource, LocationsResource, ReservationsResource, UnavailabilitiesResource,
+    CompaniesResource, DriversResource, LocationsResource, ReservationsResource, UnavailabilitiesResource,
+    VehiclesResource,
 };
 use crate::models::User;
 use crate::policies::SYSTEM_TEAM;
@@ -16,7 +17,7 @@ impl Permissions for FleetPermissions {
 
     fn config() -> Config {
         let mut fleet_manager = Vec::new();
-        fleet_manager.extend(names::<CarsResource>());
+        fleet_manager.extend(names::<VehiclesResource>());
         fleet_manager.extend(names::<CompaniesResource>());
         fleet_manager.extend(names::<DriversResource>());
         fleet_manager.extend(names::<LocationsResource>());
@@ -29,7 +30,7 @@ impl Permissions for FleetPermissions {
                 "view users",
                 "update users",
                 "view activity",
-                "use find_available_cars",
+                "use find_available_vehicles",
             ]
             .map(String::from),
         );

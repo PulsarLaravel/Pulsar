@@ -58,7 +58,7 @@ func Options() laravel.Options {
 
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,
-		Morphs:     []any{models.Car{}, models.Driver{}},
+		Morphs:     []any{models.Vehicle{}, models.Driver{}},
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
@@ -83,7 +83,7 @@ func Packages(change ...func(*panel.Options)) []laravel.Package {
 		spatie.New(permission.Spatie(admin.Permissions), func(config *spatie.Config) { config.Teams = true }),
 		activitylog.New(activity.Spatie[models.User]()),
 		spatietags.New(),
-		medialibrary.New(media.Configure("company", "car", "reservation")),
+		medialibrary.New(media.Configure("company", "vehicle", "reservation")),
 		spatietranslatable.New(func(config *spatietranslatable.Config) { config.FallbackAny = true }),
 		panel.New(slices.Concat([]func(*panel.Options){ConfigurePanel, Integrate}, change)...),
 	}

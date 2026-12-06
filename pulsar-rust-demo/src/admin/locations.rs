@@ -2,8 +2,8 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use panel::{Field, Resource};
 
-use super::{CarsResource, CompaniesResource, DriversResource};
-use crate::models::{Car, Driver, Location, User};
+use super::{CompaniesResource, DriversResource, VehiclesResource};
+use crate::models::{Driver, Location, User, Vehicle};
 use crate::policies::{LocationPolicy, team_company};
 
 pub struct LocationsResource;
@@ -40,7 +40,7 @@ impl Resource for LocationsResource {
                 .hide_from_index()
                 .computed_with(|_, location: Location| async move { crate::fleet::hours_summary(&location) }),
             Field::datetime("Updated", Location::updated_at),
-            Field::has_many::<CarsResource>("Cars", Car::location_id),
+            Field::has_many::<VehiclesResource>("Vehicles", Vehicle::location_id),
             Field::has_many::<DriversResource>("Drivers", Driver::location_id),
             panel::activity::field::<super::FleetActivity, Location>(),
         ]

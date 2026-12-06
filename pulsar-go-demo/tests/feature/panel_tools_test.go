@@ -89,18 +89,18 @@ func toolSucceeded(t *testing.T, outcome toolOutcome) []map[string]any {
 	return outcome.blocks
 }
 
-func outsideCar(t *testing.T, client *laraveltest.Client) int64 {
+func outsideVehicle(t *testing.T, client *laraveltest.Client) int64 {
 	t.Helper()
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	theirs := rowsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars"))
-	for _, row := range rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")) {
+	theirs := rowsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles"))
+	for _, row := range rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")) {
 		visible := slices.ContainsFunc(theirs, func(their map[string]any) bool { return their["id"] == row["id"] })
 		if !visible {
 			return int64(row["id"].(float64))
 		}
 	}
-	t.Fatal("every car is in the coordinator's scope")
+	t.Fatal("every vehicle is in the coordinator's scope")
 
 	return 0
 }
@@ -113,12 +113,12 @@ func TestToolsListFollowsThePolicies(t *testing.T) {
 	everything := toolNames(t, client, admin)
 	limited := toolNames(t, client, viewer)
 
-	for _, name := range []string{"cars_search", "cars_get", "cars_create", "cars_update", "cars_delete", "cars_take_out_of_rotation", "drivers_create", "reservations_search"} {
+	for _, name := range []string{"vehicles_search", "vehicles_get", "vehicles_create", "vehicles_update", "vehicles_delete", "vehicles_take_out_of_rotation", "drivers_create", "reservations_search"} {
 		if !slices.Contains(everything, name) {
 			t.Fatalf("admin tools %v lack %s", everything, name)
 		}
 	}
-	if !slices.Contains(limited, "cars_search") || slices.Contains(limited, "cars_create") || slices.Contains(limited, "cars_take_out_of_rotation") {
+	if !slices.Contains(limited, "vehicles_search") || slices.Contains(limited, "vehicles_create") || slices.Contains(limited, "vehicles_take_out_of_rotation") {
 		t.Fatalf("viewer tools = %v", limited)
 	}
 }
@@ -127,12 +127,12 @@ func TestToolSchemasComeFromTheFields(t *testing.T) {
 	client := clientWithMCP(t)
 	admin := issueToken(t, client, "admin@fleet.test", "0")
 
-	create := listedTool(t, client, admin, "cars_create")
-	search := listedTool(t, client, admin, "cars_search")
-	remove := listedTool(t, client, admin, "cars_delete")
-	action := listedTool(t, client, admin, "cars_take_out_of_rotation")
+	create := listedTool(t, client, admin, "vehicles_create")
+	search := listedTool(t, client, admin, "vehicles_search")
+	remove := listedTool(t, client, admin, "vehicles_delete")
+	action := listedTool(t, client, admin, "vehicles_take_out_of_rotation")
 
-	if create["title"] != "Create a car" || create["description"] != "Create a car. Required: year, make, model, vin, license_plate, location_id, mileage, fuel_type, seats." {
+	if create["title"] != "Create a vehicle" || create["description"] != "Create a vehicle. Required: year, make, model, vin, license_plate, location_id, mileage, fuel_type, seats." {
 		t.Fatalf("create = %v", create)
 	}
 	if !reflect.DeepEqual(create["annotations"], map[string]any{"readOnlyHint": false, "destructiveHint": false}) {
@@ -190,19 +190,19 @@ func TestSearchToolKeepsToTheScopeAndFilters(t *testing.T) {
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 	token := issueToken(t, client, "coordinator@acme.test", "1")
 
-	all := toolSucceeded(t, callTool(t, client, token, "cars_search", map[string]any{}))
-	electric := toolSucceeded(t, callTool(t, client, token, "cars_search", map[string]any{"search": "o", "filters": map[string]any{"fuel_type": "ev"}}))
+	all := toolSucceeded(t, callTool(t, client, token, "vehicles_search", map[string]any{}))
+	electric := toolSucceeded(t, callTool(t, client, token, "vehicles_search", map[string]any{"search": "o", "filters": map[string]any{"fuel_type": "ev"}}))
 
 	block := all[0]
-	want := indexTotal(t, client, &coordinator, "/admin/resources/cars")
-	if block["type"] != "records" || block["resource"] != "cars" || int(block["total"].(float64)) != want || block["per_page"] != float64(25) || block["page"] != float64(1) {
+	want := indexTotal(t, client, &coordinator, "/admin/resources/vehicles")
+	if block["type"] != "records" || block["resource"] != "vehicles" || int(block["total"].(float64)) != want || block["per_page"] != float64(25) || block["page"] != float64(1) {
 		t.Fatalf("records = %v", block)
 	}
 	first := block["records"].([]any)[0].(map[string]any)
 	if first["title"] == "" || first["values"].(map[string]any)["make"] == nil {
 		t.Fatalf("record = %v", first)
 	}
-	filtered := indexTotal(t, client, &coordinator, "/admin/resources/cars?search=o&filter_fuel_type=ev")
+	filtered := indexTotal(t, client, &coordinator, "/admin/resources/vehicles?search=o&filter_fuel_type=ev")
 	if int(electric[0]["total"].(float64)) != filtered {
 		t.Fatalf("filtered total %v, want %d", electric[0]["total"], filtered)
 	}
@@ -212,20 +212,20 @@ func TestGetToolAnswersTheDetailRecordInScope(t *testing.T) {
 	client := clientWithMCP(t)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	token := issueToken(t, client, "coordinator@acme.test", "1")
-	outside := outsideCar(t, client)
+	outside := outsideVehicle(t, client)
 
-	found := toolSucceeded(t, callTool(t, client, token, "cars_get", map[string]any{"id": 1}))
-	missing := callTool(t, client, token, "cars_get", map[string]any{"id": outside})
+	found := toolSucceeded(t, callTool(t, client, token, "vehicles_get", map[string]any{"id": 1}))
+	missing := callTool(t, client, token, "vehicles_get", map[string]any{"id": outside})
 
-	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1").Props["record"].(map[string]any)
+	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles/1").Props["record"].(map[string]any)
 	record := found[0]
-	if record["type"] != "record" || record["resource"] != "cars" || record["id"] != float64(1) || record["title"] != detail["title"] {
+	if record["type"] != "record" || record["resource"] != "vehicles" || record["id"] != float64(1) || record["title"] != detail["title"] {
 		t.Fatalf("record = %v", record)
 	}
 	if !reflect.DeepEqual(record["values"], detail["values"]) {
 		t.Fatalf("values = %v\nwant %v", record["values"], detail["values"])
 	}
-	if message, errors := toolError(t, missing); message != "No car has the id "+itoa(outside)+"." || len(errors) != 0 {
+	if message, errors := toolError(t, missing); message != "No vehicle has the id "+itoa(outside)+"." || len(errors) != 0 {
 		t.Fatalf("missing = %q %v", message, errors)
 	}
 }
@@ -237,7 +237,7 @@ func TestCreateToolValidatesAndSaves(t *testing.T) {
 
 	invalid := callTool(t, client, admin, "drivers_create", map[string]any{"name": "Sam Reyes"})
 	created := toolSucceeded(t, callTool(t, client, admin, "drivers_create", map[string]any{"name": "Sam Reyes", "location_id": 1, "license_number": "IL-D400-9999", "license_expiry": "2030-01-31"}))
-	refused := callTool(t, client, viewer, "cars_create", map[string]any{"year": 2024})
+	refused := callTool(t, client, viewer, "vehicles_create", map[string]any{"year": 2024})
 
 	message, errors := toolError(t, invalid)
 	if message != "The given data was invalid." || !reflect.DeepEqual(errors["license_number"], []any{"The license number field is required."}) {
@@ -258,20 +258,20 @@ func TestCreateToolValidatesAndSaves(t *testing.T) {
 func TestUpdateToolChangesOnlyTheGivenFieldsInScope(t *testing.T) {
 	client := clientWithMCP(t)
 	token := issueToken(t, client, "coordinator@acme.test", "1")
-	outside := outsideCar(t, client)
-	before := findCar(t, client, 1)
+	outside := outsideVehicle(t, client)
+	before := findVehicle(t, client, 1)
 
-	saved := toolSucceeded(t, callTool(t, client, token, "cars_update", map[string]any{"id": 1, "mileage": 9100}))
-	elsewhere := callTool(t, client, token, "cars_update", map[string]any{"id": outside, "mileage": 5})
-	noID := callTool(t, client, token, "cars_update", map[string]any{"mileage": 5})
-	textID := callTool(t, client, token, "cars_update", map[string]any{"id": "abc"})
-	wrong := callTool(t, client, token, "cars_update", map[string]any{"id": 1, "mileage": "lots", "colour": "red"})
+	saved := toolSucceeded(t, callTool(t, client, token, "vehicles_update", map[string]any{"id": 1, "mileage": 9100}))
+	elsewhere := callTool(t, client, token, "vehicles_update", map[string]any{"id": outside, "mileage": 5})
+	noID := callTool(t, client, token, "vehicles_update", map[string]any{"mileage": 5})
+	textID := callTool(t, client, token, "vehicles_update", map[string]any{"id": "abc"})
+	wrong := callTool(t, client, token, "vehicles_update", map[string]any{"id": 1, "mileage": "lots", "colour": "red"})
 
-	after := findCar(t, client, 1)
-	if saved[0]["text"] != "Saved car #1." || after.Mileage != 9100 || after.Make != before.Make {
-		t.Fatalf("saved = %v, car %+v", saved, after)
+	after := findVehicle(t, client, 1)
+	if saved[0]["text"] != "Saved vehicle #1." || after.Mileage != 9100 || after.Make != before.Make {
+		t.Fatalf("saved = %v, vehicle %+v", saved, after)
 	}
-	if message, _ := toolError(t, elsewhere); message != "No car has the id "+itoa(outside)+"." {
+	if message, _ := toolError(t, elsewhere); message != "No vehicle has the id "+itoa(outside)+"." {
 		t.Fatalf("elsewhere = %q", message)
 	}
 	if _, errors := toolError(t, noID); !reflect.DeepEqual(errors["id"], []any{"The id field is required."}) {
@@ -281,10 +281,10 @@ func TestUpdateToolChangesOnlyTheGivenFieldsInScope(t *testing.T) {
 		t.Fatalf("text id = %v", errors)
 	}
 	_, errors := toolError(t, wrong)
-	if !reflect.DeepEqual(errors["mileage"], []any{"The mileage field must be a whole number."}) || !reflect.DeepEqual(errors["colour"], []any{`Car has no editable field "colour".`}) {
+	if !reflect.DeepEqual(errors["mileage"], []any{"The mileage field must be a whole number."}) || !reflect.DeepEqual(errors["colour"], []any{`Vehicle has no editable field "colour".`}) {
 		t.Fatalf("wrong = %v", errors)
 	}
-	if findCar(t, client, 1).Mileage != 9100 {
+	if findVehicle(t, client, 1).Mileage != 9100 {
 		t.Fatal("an invalid update saved")
 	}
 }
@@ -310,8 +310,8 @@ func TestActionToolRunsTheAction(t *testing.T) {
 	client := clientWithMCP(t)
 	token := issueToken(t, client, "admin@fleet.test", "0")
 
-	ran := toolSucceeded(t, callTool(t, client, token, "cars_take_out_of_rotation", map[string]any{"ids": []int{3}, "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning"}))
-	empty := callTool(t, client, token, "cars_take_out_of_rotation", map[string]any{"ids": []int{}, "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning"})
+	ran := toolSucceeded(t, callTool(t, client, token, "vehicles_take_out_of_rotation", map[string]any{"ids": []int{3}, "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning"}))
+	empty := callTool(t, client, token, "vehicles_take_out_of_rotation", map[string]any{"ids": []int{}, "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning"})
 
 	if ran[0]["type"] != "text" || ran[0]["text"] == "" {
 		t.Fatalf("ran = %v", ran)
@@ -325,11 +325,11 @@ func TestToolWritesAreLoggedAsMCP(t *testing.T) {
 	client := clientWithMCP(t)
 	token := issueToken(t, client, "admin@fleet.test", "0")
 
-	toolSucceeded(t, callTool(t, client, token, "cars_update", map[string]any{"id": 1, "mileage": 9100}))
+	toolSucceeded(t, callTool(t, client, token, "vehicles_update", map[string]any{"id": 1, "mileage": 9100}))
 
 	logged := activityLog(t, client)
 	last := logged[len(logged)-1]
-	if last.Event != "updated" || last.Properties["source"] != "mcp" || last.Properties["tool"] != "cars_update" {
+	if last.Event != "updated" || last.Properties["source"] != "mcp" || last.Properties["tool"] != "vehicles_update" {
 		t.Fatalf("last activity = %+v", last)
 	}
 }

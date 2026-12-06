@@ -10,31 +10,31 @@ import (
 	"app/models"
 )
 
-type AvailableCars struct {
-	From       date.Date `json:"from" panel:"The first day the car is needed."`
-	To         date.Date `json:"to" panel:"The last day the car is needed."`
-	LocationID *int64    `json:"location_id" panel:"Only cars at this location."`
+type AvailableVehicles struct {
+	From       date.Date `json:"from" panel:"The first day the vehicle is needed."`
+	To         date.Date `json:"to" panel:"The last day the vehicle is needed."`
+	LocationID *int64    `json:"location_id" panel:"Only vehicles at this location."`
 }
 
-var FindAvailableCars = panel.Tool[AvailableCars, models.User]{
-	Name:        "find_available_cars",
-	Title:       "Find available cars",
-	Description: "List the cars with no reservation or unavailability between two dates, optionally at one location.",
+var FindAvailableVehicles = panel.Tool[AvailableVehicles, models.User]{
+	Name:        "find_available_vehicles",
+	Title:       "Find available vehicles",
+	Description: "List the vehicles with no reservation or unavailability between two dates, optionally at one location.",
 	ReadOnly:    true,
-	Features:    []string{"cars", "reservations"},
-	Handle:      findAvailableCars,
+	Features:    []string{"vehicles", "reservations"},
+	Handle:      findAvailableVehicles,
 }
 
 func Tools() []panel.ToolDefinition {
-	return []panel.ToolDefinition{FindAvailableCars}
+	return []panel.ToolDefinition{FindAvailableVehicles}
 }
 
-func findAvailableCars(ctx context.Context, _ *models.User, input AvailableCars) ([]panel.Block, error) {
+func findAvailableVehicles(ctx context.Context, _ *models.User, input AvailableVehicles) ([]panel.Block, error) {
 	filters := map[string]string{"available_from": input.From.String(), "available_to": input.To.String()}
 	if input.LocationID != nil {
 		filters["location_id"] = strconv.FormatInt(*input.LocationID, 10)
 	}
-	records, err := panel.SearchRecords(ctx, Cars, "", filters, 1)
+	records, err := panel.SearchRecords(ctx, Vehicles, "", filters, 1)
 	if err != nil {
 		return nil, err
 	}

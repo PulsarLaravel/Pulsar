@@ -7,7 +7,7 @@ fn without_gate(environment: &'static str) -> Application {
     let panel = panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<app::admin::CarsResource>();
+        .resource::<app::admin::VehiclesResource>();
 
     app::testing::configure_with(panel)
         .with_envs([("APP_ENV", environment)])

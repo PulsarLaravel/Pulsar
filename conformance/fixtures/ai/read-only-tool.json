@@ -3,9 +3,9 @@
   "turns": [
     {
       "send": {
-        "text": "Which electric cars do we have?",
+        "text": "Which electric vehicles do we have?",
         "context": {
-          "resource": "cars",
+          "resource": "vehicles",
           "record": null,
           "search": "",
           "filters": {
@@ -13,7 +13,7 @@
           }
         }
       },
-      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Cars\nFilters: fuel_type=ev\nFeatured tools: cars_search, cars_get, cars_create, cars_update, cars_delete, cars_take_out_of_rotation, find_available_cars\n</context>",
+      "context": "<context>\nAdmin: Ada Admin <admin@fleet.test>\nTeam: All companies\nPage: Vehicles\nFilters: fuel_type=ev\nFeatured tools: vehicles_search, vehicles_get, vehicles_create, vehicles_update, vehicles_delete, vehicles_take_out_of_rotation, find_available_vehicles\n</context>",
       "provider": [
         {
           "deltas": [
@@ -27,7 +27,7 @@
             {
               "type": "tool_use",
               "id": "toolu_1",
-              "name": "cars_search",
+              "name": "vehicles_search",
               "input": {
                 "filters": {
                   "fuel_type": "ev"
@@ -39,12 +39,12 @@
         },
         {
           "deltas": [
-            "Those are the electric cars."
+            "Those are the electric vehicles."
           ],
           "content": [
             {
               "type": "text",
-              "text": "Those are the electric cars."
+              "text": "Those are the electric vehicles."
             }
           ],
           "stop_reason": "end_turn"
@@ -68,13 +68,13 @@
           {
             "type": "tool",
             "id": "toolu_1",
-            "name": "cars_search",
-            "title": "Search cars",
+            "name": "vehicles_search",
+            "title": "Search vehicles",
             "failed": false,
             "blocks": [
               {
                 "type": "records",
-                "resource": "cars"
+                "resource": "vehicles"
               }
             ]
           }
@@ -82,7 +82,7 @@
         [
           "text",
           {
-            "text": "Those are the electric cars."
+            "text": "Those are the electric vehicles."
           }
         ],
         [
@@ -92,11 +92,11 @@
       ]
     }
   ],
-  "resource": "cars",
+  "resource": "vehicles",
   "transcript": [
     {
       "type": "user",
-      "text": "Which electric cars do we have?"
+      "text": "Which electric vehicles do we have?"
     },
     {
       "type": "text",
@@ -104,12 +104,12 @@
     },
     {
       "type": "tool",
-      "name": "cars_search",
+      "name": "vehicles_search",
       "failed": false
     },
     {
       "type": "text",
-      "text": "Those are the electric cars."
+      "text": "Those are the electric vehicles."
     }
   ],
   "messages": [
@@ -134,7 +134,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Those are the electric cars."
+          "text": "Those are the electric vehicles."
         }
       ]
     }

@@ -16,16 +16,16 @@ import (
 
 var importHeaders = []string{"id", "year", "make", "model", "vin", "license_plate", "location_id", "mileage", "fuel_type", "seats", "status", "updated_at"}
 
-func newCarRow(vin, plate string) []any {
+func newVehicleRow(vin, plate string) []any {
 	return []any{nil, "2024", "Tesla", "Model 3", vin, plate, "1", "0", "ev", "5", "available", "2026-01-01T00:00:00Z"}
 }
 
 func csvUpload() webtest.File {
-	return webtest.File{Field: "file", Name: "cars.csv", Content: []byte("id,make\n")}
+	return webtest.File{Field: "file", Name: "vehicles.csv", Content: []byte("id,make\n")}
 }
 
 func importAs(client *laraveltest.Client, user *models.User, files ...webtest.File) *webtest.Response {
-	return client.ActingAs(user).WithHeader("Accept", "application/json").Upload("/admin/resources/cars/import", nil, files...)
+	return client.ActingAs(user).WithHeader("Accept", "application/json").Upload("/admin/resources/vehicles/import", nil, files...)
 }
 
 func importProblems(t *testing.T, response *webtest.Response) []string {
@@ -47,8 +47,8 @@ func importProblems(t *testing.T, response *webtest.Response) []string {
 
 func importToast(t *testing.T, client *laraveltest.Client, user *models.User, file webtest.File) string {
 	t.Helper()
-	client.ActingAs(user).WithoutRedirects().Upload("/admin/resources/cars/import", nil, file).AssertRedirect("/admin/resources/cars")
-	response := withInertia(client.ActingAs(user)).Get("/admin/resources/cars").AssertOK()
+	client.ActingAs(user).WithoutRedirects().Upload("/admin/resources/vehicles/import", nil, file).AssertRedirect("/admin/resources/vehicles")
+	response := withInertia(client.ActingAs(user)).Get("/admin/resources/vehicles").AssertOK()
 	var payload struct {
 		Flash map[string]any `json:"flash"`
 	}
@@ -60,9 +60,9 @@ func importToast(t *testing.T, client *laraveltest.Client, user *models.User, fi
 	return toast
 }
 
-func carCount(t *testing.T, client *laraveltest.Client) int {
+func vehicleCount(t *testing.T, client *laraveltest.Client) int {
 	t.Helper()
-	count, err := model.Query[models.Car]().Count(client.Context())
+	count, err := model.Query[models.Vehicle]().Count(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,47 +70,47 @@ func carCount(t *testing.T, client *laraveltest.Client) int {
 	return count
 }
 
-func carByVIN(t *testing.T, client *laraveltest.Client, vin string) (models.Car, bool) {
+func vehicleByVIN(t *testing.T, client *laraveltest.Client, vin string) (models.Vehicle, bool) {
 	t.Helper()
-	cars, err := model.Query[models.Car]().WhereEq("vin", vin).Get(client.Context())
+	vehicles, err := model.Query[models.Vehicle]().WhereEq("vin", vin).Get(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cars) == 0 {
-		return models.Car{}, false
+	if len(vehicles) == 0 {
+		return models.Vehicle{}, false
 	}
 
-	return cars[0], true
+	return vehicles[0], true
 }
 
-func findCar(t *testing.T, client *laraveltest.Client, id int64) models.Car {
+func findVehicle(t *testing.T, client *laraveltest.Client, id int64) models.Vehicle {
 	t.Helper()
-	car, err := model.Query[models.Car]().Find(client.Context(), id)
+	vehicle, err := model.Query[models.Vehicle]().Find(client.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return car
+	return vehicle
 }
 
 func TestImportCreatesAndUpdatesRecords(t *testing.T) {
 	recorder := &sheetRecorder{headers: importHeaders}
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	original := findCar(t, client, 1)
+	original := findVehicle(t, client, 1)
 	update := []any{int64(1), int64(original.Year), original.Make, original.Model, original.VIN, original.LicensePlate, int64(original.LocationID), float64(81234), original.FuelType, int64(original.Seats), "maintenance", "1999-01-01T00:00:00Z"}
-	recorder.rows = [][]any{newCarRow("5YJ3E1EA7KF000001", "IMP-001"), update}
+	recorder.rows = [][]any{newVehicleRow("5YJ3E1EA7KF000001", "IMP-001"), update}
 
 	toast := importToast(t, client, &admin, csvUpload())
 
-	if toast != "Imported 2 cars." {
+	if toast != "Imported 2 vehicles." {
 		t.Fatalf("toast = %q", toast)
 	}
-	created, found := carByVIN(t, client, "5YJ3E1EA7KF000001")
+	created, found := vehicleByVIN(t, client, "5YJ3E1EA7KF000001")
 	if !found || created.Make != "Tesla" || created.Year != 2024 || created.LocationID != 1 {
 		t.Fatalf("created = %+v, found %v", created, found)
 	}
-	updated := findCar(t, client, 1)
+	updated := findVehicle(t, client, 1)
 	if updated.Mileage != 81234 || updated.Status != original.Status {
 		t.Fatalf("updated mileage %d status %q, want 81234 and the old status %q", updated.Mileage, updated.Status, original.Status)
 	}
@@ -120,13 +120,13 @@ func TestImportUpdatesOnlyTheGivenColumns(t *testing.T) {
 	recorder := &sheetRecorder{headers: []string{"id", "mileage"}, rows: [][]any{{"1", "90000"}}}
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	before := findCar(t, client, 1)
+	before := findVehicle(t, client, 1)
 
 	toast := importToast(t, client, &admin, csvUpload())
 
-	after := findCar(t, client, 1)
-	if toast != "Imported 1 car." || after.Mileage != 90000 || after.Make != before.Make || after.VIN != before.VIN {
-		t.Fatalf("toast %q, car %+v", toast, after)
+	after := findVehicle(t, client, 1)
+	if toast != "Imported 1 vehicle." || after.Mileage != 90000 || after.Make != before.Make || after.VIN != before.VIN {
+		t.Fatalf("toast %q, vehicle %+v", toast, after)
 	}
 }
 
@@ -137,8 +137,8 @@ func TestImportReadsTypedAndEscapedCells(t *testing.T) {
 
 	importToast(t, client, &admin, csvUpload())
 
-	first := findCar(t, client, 1)
-	second := findCar(t, client, 2)
+	first := findVehicle(t, client, 1)
+	second := findVehicle(t, client, 2)
 	if first.Mileage != 45001 || first.Notes != "=1+1" || second.Mileage != 46000 || second.Notes != "-2" {
 		t.Fatalf("first %d %q, second %d %q", first.Mileage, first.Notes, second.Mileage, second.Notes)
 	}
@@ -148,11 +148,11 @@ func TestXLSXImportKeepsTheLeadingQuote(t *testing.T) {
 	recorder := &sheetRecorder{headers: []string{"id", "notes"}, rows: [][]any{{int64(1), "'quoted"}}}
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	archive := webtest.File{Field: "file", Name: "cars.xlsx", Content: []byte("PK\x03\x04 rest of the archive")}
+	archive := webtest.File{Field: "file", Name: "vehicles.xlsx", Content: []byte("PK\x03\x04 rest of the archive")}
 
 	importToast(t, client, &admin, archive)
 
-	if notes := findCar(t, client, 1).Notes; notes != "'quoted" {
+	if notes := findVehicle(t, client, 1).Notes; notes != "'quoted" {
 		t.Fatalf("notes = %q", notes)
 	}
 }
@@ -162,23 +162,23 @@ func TestImportSkipsEmptyRows(t *testing.T) {
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	if toast := importToast(t, client, &admin, csvUpload()); toast != "Imported 1 car." {
+	if toast := importToast(t, client, &admin, csvUpload()); toast != "Imported 1 vehicle." {
 		t.Fatalf("toast = %q", toast)
 	}
 }
 
 func TestImportNamesEveryProblemRowAndSavesNothing(t *testing.T) {
-	missingVIN := newCarRow("", "IMP-002")
+	missingVIN := newVehicleRow("", "IMP-002")
 	recorder := &sheetRecorder{headers: importHeaders, rows: [][]any{
-		newCarRow("5YJ3E1EA7KF000001", "IMP-001"),
+		newVehicleRow("5YJ3E1EA7KF000001", "IMP-001"),
 		missingVIN,
 		{"1", "2020", "Volvo", "XC40", "YV1XZ16A1L1000001", "VOL-001", "1", "lots", "ev", "5", "", ""},
-		newCarRow("5YJ3E1EA7KF000001", "IMP-003"),
+		newVehicleRow("5YJ3E1EA7KF000001", "IMP-003"),
 	}}
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	before := carCount(t, client)
-	original := findCar(t, client, 1)
+	before := vehicleCount(t, client)
+	original := findVehicle(t, client, 1)
 
 	problems := importProblems(t, importAs(client, &admin, csvUpload()))
 
@@ -190,7 +190,7 @@ func TestImportNamesEveryProblemRowAndSavesNothing(t *testing.T) {
 	if !slices.Equal(problems, want) {
 		t.Fatalf("problems = %q, want %q", problems, want)
 	}
-	if carCount(t, client) != before || findCar(t, client, 1).Make != original.Make {
+	if vehicleCount(t, client) != before || findVehicle(t, client, 1).Make != original.Make {
 		t.Fatal("a failed import saved rows")
 	}
 }
@@ -240,8 +240,8 @@ func TestImportChecksTheFile(t *testing.T) {
 		want    string
 	}{
 		{"missing", nil, nil, nil, "The file field is required."},
-		{"binary", []webtest.File{{Field: "file", Name: "cars.csv", Content: []byte{0xff, 0xfe, 0x00, 0x81}}}, nil, nil, "The file field must be a file of type: csv, xlsx."},
-		{"large", []webtest.File{{Field: "file", Name: "cars.csv", Content: []byte(strings.Repeat("a", 5*1024*1024+1))}}, nil, nil, "The file field must not be greater than 5120 kilobytes."},
+		{"binary", []webtest.File{{Field: "file", Name: "vehicles.csv", Content: []byte{0xff, 0xfe, 0x00, 0x81}}}, nil, nil, "The file field must be a file of type: csv, xlsx."},
+		{"large", []webtest.File{{Field: "file", Name: "vehicles.csv", Content: []byte(strings.Repeat("a", 5*1024*1024+1))}}, nil, nil, "The file field must not be greater than 5120 kilobytes."},
 		{"unreadable", []webtest.File{csvUpload()}, nil, errors.New("broken"), "The file could not be read."},
 		{"headers only", []webtest.File{csvUpload()}, nil, nil, "The file has no rows."},
 		{"too many", []webtest.File{csvUpload()}, many, nil, "The file may not have more than 1000 rows."},
@@ -265,8 +265,8 @@ func TestImportKeepsToTheScopeAndPolicies(t *testing.T) {
 	admin := fleetUser(t, ctx, "admin@fleet.test")
 	coordinator := fleetUser(t, ctx, "coordinator@acme.test")
 	viewer := fleetUser(t, ctx, "robert@acme.test")
-	everyone := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars"))
-	theirs := rowsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars"))
+	everyone := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles"))
+	theirs := rowsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles"))
 	outside := ""
 	for _, row := range everyone {
 		visible := slices.ContainsFunc(theirs, func(their map[string]any) bool { return their["id"] == row["id"] })
@@ -276,7 +276,7 @@ func TestImportKeepsToTheScopeAndPolicies(t *testing.T) {
 		}
 	}
 	if outside == "" {
-		t.Fatal("every car is in the coordinator's scope")
+		t.Fatal("every vehicle is in the coordinator's scope")
 	}
 	recorder.headers = []string{"id", "mileage"}
 	recorder.rows = [][]any{{outside, "5"}}
@@ -284,7 +284,7 @@ func TestImportKeepsToTheScopeAndPolicies(t *testing.T) {
 	scoped := importProblems(t, importAs(client, &coordinator, csvUpload()))
 
 	recorder.headers = importHeaders
-	recorder.rows = [][]any{newCarRow("5YJ3E1EA7KF000009", "IMP-009")}
+	recorder.rows = [][]any{newVehicleRow("5YJ3E1EA7KF000009", "IMP-009")}
 	refused := importProblems(t, importAs(client, &viewer, csvUpload()))
 
 	if !slices.Equal(scoped, []string{"Row 2: The selected id is invalid."}) {
@@ -303,21 +303,21 @@ func TestImportURLNeedsTheIntegrationAndCreate(t *testing.T) {
 	missing := clientWithoutSheets(t)
 	user := fleetUser(t, missing.Context(), "admin@fleet.test")
 
-	allowed := visitPanelPage(t, installed.ActingAs(&admin), "/admin/resources/cars")
-	refused := visitPanelPage(t, installed.ActingAs(&viewer), "/admin/resources/cars")
-	without := visitPanelPage(t, missing.ActingAs(&user), "/admin/resources/cars")
+	allowed := visitPanelPage(t, installed.ActingAs(&admin), "/admin/resources/vehicles")
+	refused := visitPanelPage(t, installed.ActingAs(&viewer), "/admin/resources/vehicles")
+	without := visitPanelPage(t, missing.ActingAs(&user), "/admin/resources/vehicles")
 
-	if allowed.Props["import_url"] != "/admin/resources/cars/import" {
+	if allowed.Props["import_url"] != "/admin/resources/vehicles/import" {
 		t.Fatalf("import_url = %v", allowed.Props["import_url"])
 	}
 	if refused.Props["import_url"] != nil || without.Props["import_url"] != nil {
 		t.Fatalf("import_url = %v and %v, want null", refused.Props["import_url"], without.Props["import_url"])
 	}
-	missing.ActingAs(&user).Upload("/admin/resources/cars/import", nil, csvUpload()).AssertNotFound()
+	missing.ActingAs(&user).Upload("/admin/resources/vehicles/import", nil, csvUpload()).AssertNotFound()
 }
 
 func TestImportLogsActivityForEachRecord(t *testing.T) {
-	recorder := &sheetRecorder{headers: importHeaders, rows: [][]any{newCarRow("5YJ3E1EA7KF000001", "IMP-001"), newCarRow("5YJ3E1EA7KF000002", "IMP-002")}}
+	recorder := &sheetRecorder{headers: importHeaders, rows: [][]any{newVehicleRow("5YJ3E1EA7KF000001", "IMP-001"), newVehicleRow("5YJ3E1EA7KF000002", "IMP-002")}}
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	before := len(activityLog(t, client))
@@ -326,7 +326,7 @@ func TestImportLogsActivityForEachRecord(t *testing.T) {
 
 	created := 0
 	for _, activity := range activityLog(t, client)[before:] {
-		if activity.Event == "created" && activity.SubjectType == "car" {
+		if activity.Event == "created" && activity.SubjectType == "vehicle" {
 			created++
 		}
 	}
@@ -340,8 +340,8 @@ func TestEveryImportProblemReachesTheBrowser(t *testing.T) {
 	client := clientWithSheets(t, recorder)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	withInertia(client.ActingAs(&admin).WithoutRedirects().From("/admin/resources/cars")).Upload("/admin/resources/cars/import", nil, csvUpload())
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	withInertia(client.ActingAs(&admin).WithoutRedirects().From("/admin/resources/vehicles")).Upload("/admin/resources/vehicles/import", nil, csvUpload())
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 
 	errors, _ := page.Props["errors"].(map[string]any)
 	want := "Row 2: The mileage field must be a whole number.\nRow 3: The mileage field must be a whole number."

@@ -36,7 +36,7 @@ async fn call(app: &Application, token: &str, arguments: Value) -> Value {
         app,
         token,
         "tools/call",
-        json!({ "name": "find_available_cars", "arguments": arguments }),
+        json!({ "name": "find_available_vehicles", "arguments": arguments }),
     )
     .await["result"]
         .clone()
@@ -62,8 +62,8 @@ async fn custom_tool_is_listed_with_its_schema(app: Application) -> laravel::Res
     let tool = listed(&app, &token)
         .await
         .into_iter()
-        .find(|tool| tool["name"] == "find_available_cars")
-        .expect("find_available_cars is listed");
+        .find(|tool| tool["name"] == "find_available_vehicles")
+        .expect("find_available_vehicles is listed");
 
     assert_eq!(
         tool["inputSchema"],
@@ -72,13 +72,13 @@ async fn custom_tool_is_listed_with_its_schema(app: Application) -> laravel::Res
             "additionalProperties": false,
             "required": ["from", "to"],
             "properties": {
-                "from": { "type": "string", "format": "date", "description": "The first day the car is needed." },
-                "to": { "type": "string", "format": "date", "description": "The last day the car is needed." },
-                "location_id": { "type": "integer", "description": "Only cars at this location." },
+                "from": { "type": "string", "format": "date", "description": "The first day the vehicle is needed." },
+                "to": { "type": "string", "format": "date", "description": "The last day the vehicle is needed." },
+                "location_id": { "type": "integer", "description": "Only vehicles at this location." },
             },
         })
     );
-    assert_eq!(tool["title"], "Find available cars");
+    assert_eq!(tool["title"], "Find available vehicles");
     assert_eq!(
         tool["annotations"],
         json!({ "readOnlyHint": true, "destructiveHint": false })
@@ -87,7 +87,7 @@ async fn custom_tool_is_listed_with_its_schema(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn custom_tool_finds_available_cars_in_scope(app: Application) -> laravel::Result<()> {
+async fn custom_tool_finds_available_vehicles_in_scope(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
     let token = token_for("coordinator@acme.test", "1").await?;
@@ -100,7 +100,7 @@ async fn custom_tool_finds_available_cars_in_scope(app: Application) -> laravel:
     )
     .await;
 
-    let query = "/admin/resources/cars?filter_available_from=2026-12-07&filter_available_to=2026-12-08";
+    let query = "/admin/resources/vehicles?filter_available_from=2026-12-07&filter_available_to=2026-12-08";
     let block = &anywhere["structuredContent"]["blocks"][0];
     assert_eq!(anywhere["isError"], false);
     assert_eq!(block["type"], "records");
@@ -156,13 +156,13 @@ async fn custom_tools_need_their_permission(app: Application) -> laravel::Result
         !listed(&app, &viewer)
             .await
             .iter()
-            .any(|tool| tool["name"] == "find_available_cars")
+            .any(|tool| tool["name"] == "find_available_vehicles")
     );
     assert!(
         listed(&app, &manager)
             .await
             .iter()
-            .any(|tool| tool["name"] == "find_available_cars")
+            .any(|tool| tool["name"] == "find_available_vehicles")
     );
     Ok(())
 }
@@ -170,16 +170,19 @@ async fn custom_tools_need_their_permission(app: Application) -> laravel::Result
 #[test]
 fn tool_names_must_be_valid_and_unique() {
     assert_eq!(
-        panel::validate_tool_names(&["cars_search"], &["Find Cars"]),
-        Err("panel: tool name \"Find Cars\" must match ^[a-z][a-z0-9_]{0,63}$".to_owned())
+        panel::validate_tool_names(&["vehicles_search"], &["Find Vehicles"]),
+        Err("panel: tool name \"Find Vehicles\" must match ^[a-z][a-z0-9_]{0,63}$".to_owned())
     );
     assert_eq!(
-        panel::validate_tool_names(&["cars_search"], &["find_cars", "find_cars"]),
-        Err("panel: two tools use the name \"find_cars\"".to_owned())
+        panel::validate_tool_names(&["vehicles_search"], &["find_vehicles", "find_vehicles"]),
+        Err("panel: two tools use the name \"find_vehicles\"".to_owned())
     );
     assert_eq!(
-        panel::validate_tool_names(&["cars_search"], &["cars_search"]),
-        Err("panel: two tools use the name \"cars_search\"".to_owned())
+        panel::validate_tool_names(&["vehicles_search"], &["vehicles_search"]),
+        Err("panel: two tools use the name \"vehicles_search\"".to_owned())
     );
-    assert_eq!(panel::validate_tool_names(&["cars_search"], &["find_cars"]), Ok(()));
+    assert_eq!(
+        panel::validate_tool_names(&["vehicles_search"], &["find_vehicles"]),
+        Ok(())
+    );
 }

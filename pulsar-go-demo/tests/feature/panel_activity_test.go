@@ -73,14 +73,14 @@ func TestPanelUpdateLogsTheAdminTheSourceAndOnlyChangedFields(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/vehicles/1")
 
 	logged := activityLog(t, client)
 	if len(logged) != 1 {
 		t.Fatalf("activity = %+v, want one entry", logged)
 	}
 	entry := logged[0]
-	if entry.Event != "updated" || entry.SubjectType != "car" || entry.SubjectID != "1" || entry.CauserType != "user" || entry.CauserID != itoa(admin.ID) {
+	if entry.Event != "updated" || entry.SubjectType != "vehicle" || entry.SubjectID != "1" || entry.CauserType != "user" || entry.CauserID != itoa(admin.ID) {
 		t.Fatalf("entry = %+v", entry)
 	}
 	if entry.Properties["source"] != "ui" {
@@ -95,14 +95,14 @@ func TestPanelCreateAndDeleteAreLogged(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", newCar("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/cars/13")
-	client.ActingAs(&admin).Delete("/admin/resources/cars/13").AssertRedirect("/admin/resources/cars")
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/vehicles/13")
+	client.ActingAs(&admin).Delete("/admin/resources/vehicles/13").AssertRedirect("/admin/resources/vehicles")
 
 	events := []string{}
 	for _, entry := range activityLog(t, client) {
 		events = append(events, entry.Event+" "+entry.SubjectType+" "+entry.SubjectID)
 	}
-	if !slices.Equal(events, []string{"created car 13", "deleted car 13"}) {
+	if !slices.Equal(events, []string{"created vehicle 13", "deleted vehicle 13"}) {
 		t.Fatalf("events = %v", events)
 	}
 }
@@ -147,10 +147,10 @@ func TestBulkActionLogsARunForEachRecordThatRan(t *testing.T) {
 
 func TestAFailedWriteLeavesNoActivity(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
-	grantAcmeRole(t, client, "", "auditor", "view cars", "delete roles")
+	grantAcmeRole(t, client, "", "auditor", "view vehicles", "delete roles")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": "lots"}).AssertUnprocessable()
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": "lots"}).AssertUnprocessable()
 	actingAsFleetUser(t, client, "coordinator@acme.test").
 		PutJSON("/admin/resources/users/3", map[string]any{"name": "Janet Cooper", "roles": []any{"auditor"}}).
 		AssertUnprocessable()
@@ -163,8 +163,8 @@ func TestAFailedWriteLeavesNoActivity(t *testing.T) {
 func TestCoordinatorSeesOnlyAcmeActivity(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/cars/1")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/6", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/cars/6")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/vehicles/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/6", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/vehicles/6")
 
 	everything := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/activity")
 	acme := visitPanelPage(t, actingAsFleetUser(t, client, "coordinator@acme.test"), "/admin/resources/activity")
@@ -174,7 +174,7 @@ func TestCoordinatorSeesOnlyAcmeActivity(t *testing.T) {
 	}
 	rows := rowsOf(t, acme)
 	if ids := rowIDsOf(rows); !slices.Equal(ids, []float64{1}) {
-		t.Fatalf("coordinator rows = %v, want only the Acme car's activity", ids)
+		t.Fatalf("coordinator rows = %v, want only the Acme vehicle's activity", ids)
 	}
 	if changes := rows[0]["values"].(map[string]any)["changes"]; changes != "Mileage: 8250 → 99001" {
 		t.Fatalf("changes = %v", changes)
@@ -182,24 +182,24 @@ func TestCoordinatorSeesOnlyAcmeActivity(t *testing.T) {
 	validatePageProps(t, "resource-index", acme.Props)
 }
 
-func TestCarDetailShowsItsActivity(t *testing.T) {
+func TestVehicleDetailShowsItsActivity(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/cars/1")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/2", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/cars/2")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/vehicles/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/2", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/vehicles/2")
 
-	relation := relationOf(t, client.ActingAs(&admin), "/admin/resources/cars/1", "activity")
+	relation := relationOf(t, client.ActingAs(&admin), "/admin/resources/vehicles/1", "activity")
 
 	if ids := rowIDs(relation); !slices.Equal(ids, []float64{1}) {
-		t.Fatalf("car 1 activity = %v, want only its own", ids)
+		t.Fatalf("vehicle 1 activity = %v, want only its own", ids)
 	}
 }
 
 func TestActivityCanBeFilteredByEvent(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", newCar("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/cars/13")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/13", map[string]any{"mileage": 12}).AssertRedirect("/admin/resources/cars/13")
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)).AssertRedirect("/admin/resources/vehicles/13")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/13", map[string]any{"mileage": 12}).AssertRedirect("/admin/resources/vehicles/13")
 
 	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/activity?filter_event=created")
 
@@ -211,7 +211,7 @@ func TestActivityCanBeFilteredByEvent(t *testing.T) {
 func TestActivityIsReadOnly(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": 99001}).AssertRedirect("/admin/resources/vehicles/1")
 	acting := client.ActingAs(&admin)
 
 	acting.Get("/admin/resources/activity/new").AssertStatus(http.StatusForbidden)
@@ -244,7 +244,7 @@ func TestAnUpdateThatChangesNoLoggedFieldLeavesNoActivity(t *testing.T) {
 func TestCoordinatorCannotOpenAnotherCompanysActivity(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/6", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/cars/6")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/6", map[string]any{"mileage": 99002}).AssertRedirect("/admin/resources/vehicles/6")
 
 	actingAsFleetUser(t, client, "coordinator@acme.test").Get("/admin/resources/activity/1").AssertNotFound()
 }

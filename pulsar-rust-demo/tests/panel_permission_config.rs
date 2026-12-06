@@ -1,4 +1,4 @@
-use app::admin::{CarsResource, ReservationsResource};
+use app::admin::{ReservationsResource, VehiclesResource};
 use app::models::User;
 use panel::permission::{self, Config, Mode};
 use spatie_permission::TeamRole;
@@ -16,7 +16,7 @@ impl permission::Permissions for Fleet {
 
 fn names_with(config: Config) -> Result<(), String> {
     let provider = panel::PanelServiceProvider::<User>::new()
-        .resource::<CarsResource>()
+        .resource::<VehiclesResource>()
         .permissions::<Fleet>();
 
     permission::check(&config, &provider.permission_names())
@@ -25,13 +25,13 @@ fn names_with(config: Config) -> Result<(), String> {
 #[test]
 fn names_cover_every_ability_and_action() {
     assert_eq!(
-        permission::names::<CarsResource>(),
+        permission::names::<VehiclesResource>(),
         [
-            "view cars",
-            "create cars",
-            "update cars",
-            "delete cars",
-            "run take-out-of-rotation on cars"
+            "view vehicles",
+            "create vehicles",
+            "update vehicles",
+            "delete vehicles",
+            "run take-out-of-rotation on vehicles"
         ]
     );
     assert!(permission::names::<ReservationsResource>().contains(&"run check-in on reservations".to_owned()));
@@ -40,30 +40,30 @@ fn names_cover_every_ability_and_action() {
 #[test]
 fn permissions_add_roles_and_permissions_to_the_generated_names() {
     let provider = panel::PanelServiceProvider::<User>::new()
-        .resource::<CarsResource>()
+        .resource::<VehiclesResource>()
         .permissions::<Fleet>();
     let names = provider.permission_names();
 
-    for name in ["view cars", "view roles", "update roles", "delete permissions"] {
+    for name in ["view vehicles", "view roles", "update roles", "delete permissions"] {
         assert!(names.contains(&name.to_owned()), "{names:?} lacks {name}");
     }
 }
 
 #[test]
 fn code_roles_naming_unknown_permissions_are_rejected() {
-    let error = names_with(Config::new().role("clerk", ["view cars", "fly cars"])).unwrap_err();
+    let error = names_with(Config::new().role("clerk", ["view vehicles", "fly vehicles"])).unwrap_err();
 
     assert_eq!(
         error,
-        r#"panel: role "clerk" grants "fly cars", which is neither generated nor declared in permissions"#
+        r#"panel: role "clerk" grants "fly vehicles", which is neither generated nor declared in permissions"#
     );
 }
 
 #[test]
 fn declared_permissions_and_the_wildcard_are_accepted() {
     let config = Config::new()
-        .permission("export cars")
-        .role("clerk", ["view cars", "export cars"])
+        .permission("export vehicles")
+        .role("clerk", ["view vehicles", "export vehicles"])
         .role("boss", ["*"])
         .mode(Mode::Code);
 
@@ -72,7 +72,12 @@ fn declared_permissions_and_the_wildcard_are_accepted() {
 
 #[test]
 fn duplicate_code_roles_are_rejected() {
-    let error = names_with(Config::new().role("clerk", ["view cars"]).role("clerk", ["view cars"])).unwrap_err();
+    let error = names_with(
+        Config::new()
+            .role("clerk", ["view vehicles"])
+            .role("clerk", ["view vehicles"]),
+    )
+    .unwrap_err();
 
     assert_eq!(error, r#"panel: two code roles use the name "clerk""#);
 }

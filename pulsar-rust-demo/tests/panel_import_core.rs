@@ -3,7 +3,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use spatie_activitylog::Activity;
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 const IMPORT_HEADERS: [&str; 12] = [
@@ -33,7 +33,7 @@ async fn user(email: &str) -> laravel::Result<User> {
     User::query().filter(User::email.eq(email)).first_or_fail().await
 }
 
-fn new_car_row(vin: &str, plate: &str) -> Value {
+fn new_vehicle_row(vin: &str, plate: &str) -> Value {
     json!([
         null,
         "2024",
@@ -53,13 +53,13 @@ fn new_car_row(vin: &str, plate: &str) -> Value {
 fn sheet(headers: &[&str], rows: Value) -> Attachment {
     Attachment::from_data(
         json!({ "headers": headers, "rows": rows }).to_string().into_bytes(),
-        "cars.csv",
+        "vehicles.csv",
     )
 }
 
 async fn import_problems(app: &Application, user: &User, file: Option<Attachment>) -> Vec<String> {
     let request = app
-        .post("/admin/resources/cars/import")
+        .post("/admin/resources/vehicles/import")
         .acting_as(user)
         .header("accept", "application/json");
     let response = match file {
@@ -82,15 +82,18 @@ async fn import_problems(app: &Application, user: &User, file: Option<Attachment
 
 async fn import_toast(app: &Application, user: &User, file: Attachment) -> String {
     let response = app
-        .post("/admin/resources/cars/import")
+        .post("/admin/resources/vehicles/import")
         .acting_as(user)
         .attach("file", file)
         .await;
     assert_eq!(response.status(), 302, "import didn't redirect: {}", response.text());
     let location = response.header("location").unwrap_or_default();
-    assert!(location.ends_with("/admin/resources/cars"), "redirected to {location}");
+    assert!(
+        location.ends_with("/admin/resources/vehicles"),
+        "redirected to {location}"
+    );
     let page = app
-        .get("/admin/resources/cars")
+        .get("/admin/resources/vehicles")
         .acting_as(user)
         .with_cookies_from(&response)
         .header("x-inertia", "true")
@@ -105,12 +108,12 @@ async fn import_toast(app: &Application, user: &User, file: Attachment) -> Strin
         .to_owned()
 }
 
-async fn find_car(id: u64) -> laravel::Result<Car> {
-    Car::query().filter(Car::id.eq(id)).first_or_fail().await
+async fn find_vehicle(id: u64) -> laravel::Result<Vehicle> {
+    Vehicle::query().filter(Vehicle::id.eq(id)).first_or_fail().await
 }
 
-async fn car_by_vin(vin: &str) -> laravel::Result<Option<Car>> {
-    Car::query().filter(Car::vin.eq(vin)).first().await
+async fn vehicle_by_vin(vin: &str) -> laravel::Result<Option<Vehicle>> {
+    Vehicle::query().filter(Vehicle::vin.eq(vin)).first().await
 }
 
 async fn page_at(app: &Application, user: &User, path: &str) -> Value {
@@ -128,7 +131,7 @@ async fn page_at(app: &Application, user: &User, path: &str) -> Value {
 async fn import_creates_and_updates_records(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let original = find_car(1).await?;
+    let original = find_vehicle(1).await?;
     let update = json!([
         1,
         original.year,
@@ -149,18 +152,18 @@ async fn import_creates_and_updates_records(app: Application) -> laravel::Result
         &admin,
         sheet(
             &IMPORT_HEADERS,
-            json!([new_car_row("5YJ3E1EA7KF000001", "IMP-001"), update]),
+            json!([new_vehicle_row("5YJ3E1EA7KF000001", "IMP-001"), update]),
         ),
     )
     .await;
 
-    assert_eq!(toast, "Imported 2 cars.");
-    let created = car_by_vin("5YJ3E1EA7KF000001").await?.expect("the new car");
+    assert_eq!(toast, "Imported 2 vehicles.");
+    let created = vehicle_by_vin("5YJ3E1EA7KF000001").await?.expect("the new vehicle");
     assert_eq!(
         (created.make.as_str(), created.year, created.location_id),
         ("Tesla", 2024, 1)
     );
-    let updated = find_car(1).await?;
+    let updated = find_vehicle(1).await?;
     assert_eq!(updated.mileage, 81234);
     assert_eq!(updated.status, original.status);
     Ok(())
@@ -170,12 +173,12 @@ async fn import_creates_and_updates_records(app: Application) -> laravel::Result
 async fn import_updates_only_the_given_columns(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let before = find_car(1).await?;
+    let before = find_vehicle(1).await?;
 
     let toast = import_toast(&app, &admin, sheet(&["id", "mileage"], json!([["1", "90000"]]))).await;
 
-    let after = find_car(1).await?;
-    assert_eq!(toast, "Imported 1 car.");
+    let after = find_vehicle(1).await?;
+    assert_eq!(toast, "Imported 1 vehicle.");
     assert_eq!(after.mileage, 90000);
     assert_eq!((after.make, after.vin), (before.make, before.vin));
     Ok(())
@@ -196,8 +199,8 @@ async fn import_reads_typed_and_escaped_cells(app: Application) -> laravel::Resu
     )
     .await;
 
-    let first = find_car(1).await?;
-    let second = find_car(2).await?;
+    let first = find_vehicle(1).await?;
+    let second = find_vehicle(2).await?;
     assert_eq!((first.mileage, first.notes.as_str()), (45001, "=1+1"));
     assert_eq!((second.mileage, second.notes.as_str()), (46000, "-2"));
     Ok(())
@@ -214,9 +217,9 @@ async fn xlsx_import_keeps_the_leading_quote(app: Application) -> laravel::Resul
             .into_bytes(),
     );
 
-    import_toast(&app, &admin, Attachment::from_data(content, "cars.xlsx")).await;
+    import_toast(&app, &admin, Attachment::from_data(content, "vehicles.xlsx")).await;
 
-    assert_eq!(find_car(1).await?.notes, "'quoted");
+    assert_eq!(find_vehicle(1).await?.notes, "'quoted");
     Ok(())
 }
 
@@ -232,7 +235,7 @@ async fn import_skips_empty_rows(app: Application) -> laravel::Result<()> {
     )
     .await;
 
-    assert_eq!(toast, "Imported 1 car.");
+    assert_eq!(toast, "Imported 1 vehicle.");
     Ok(())
 }
 
@@ -240,11 +243,11 @@ async fn import_skips_empty_rows(app: Application) -> laravel::Result<()> {
 async fn import_names_every_problem_row_and_saves_nothing(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let before = Car::query().count().await?;
-    let original = find_car(1).await?;
+    let before = Vehicle::query().count().await?;
+    let original = find_vehicle(1).await?;
     let rows = json!([
-        new_car_row("5YJ3E1EA7KF000001", "IMP-001"),
-        new_car_row("", "IMP-002"),
+        new_vehicle_row("5YJ3E1EA7KF000001", "IMP-001"),
+        new_vehicle_row("", "IMP-002"),
         [
             "1",
             "2020",
@@ -259,7 +262,7 @@ async fn import_names_every_problem_row_and_saves_nothing(app: Application) -> l
             "",
             ""
         ],
-        new_car_row("5YJ3E1EA7KF000001", "IMP-003"),
+        new_vehicle_row("5YJ3E1EA7KF000001", "IMP-003"),
     ]);
 
     let problems = import_problems(&app, &admin, Some(sheet(&IMPORT_HEADERS, rows))).await;
@@ -272,8 +275,8 @@ async fn import_names_every_problem_row_and_saves_nothing(app: Application) -> l
             "Row 5: The vin has already been taken.",
         ]
     );
-    assert_eq!(Car::query().count().await?, before);
-    assert_eq!(find_car(1).await?.make, original.make);
+    assert_eq!(Vehicle::query().count().await?, before);
+    assert_eq!(find_vehicle(1).await?.make, original.make);
     Ok(())
 }
 
@@ -324,15 +327,15 @@ async fn import_checks_the_file(app: Application) -> laravel::Result<()> {
     let cases = [
         (None, "The file field is required."),
         (
-            Some(Attachment::from_data(vec![0xff, 0xfe, 0x00, 0x81], "cars.csv")),
+            Some(Attachment::from_data(vec![0xff, 0xfe, 0x00, 0x81], "vehicles.csv")),
             "The file field must be a file of type: csv, xlsx.",
         ),
         (
-            Some(Attachment::from_data(vec![b'a'; 5 * 1024 * 1024 + 1], "cars.csv")),
+            Some(Attachment::from_data(vec![b'a'; 5 * 1024 * 1024 + 1], "vehicles.csv")),
             "The file field must not be greater than 5120 kilobytes.",
         ),
         (
-            Some(Attachment::from_data(b"broken".to_vec(), "cars.csv")),
+            Some(Attachment::from_data(b"broken".to_vec(), "vehicles.csv")),
             "The file could not be read.",
         ),
         (Some(sheet(&["id", "mileage"], json!([]))), "The file has no rows."),
@@ -355,8 +358,8 @@ async fn import_keeps_to_the_scope_and_policies(app: Application) -> laravel::Re
     let admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
     let viewer = user("robert@acme.test").await?;
-    let everyone = page_at(&app, &admin, "/admin/resources/cars").await["props"]["rows"].clone();
-    let theirs = page_at(&app, &coordinator, "/admin/resources/cars").await["props"]["rows"].clone();
+    let everyone = page_at(&app, &admin, "/admin/resources/vehicles").await["props"]["rows"].clone();
+    let theirs = page_at(&app, &coordinator, "/admin/resources/vehicles").await["props"]["rows"].clone();
     let outside = everyone
         .as_array()
         .expect("rows")
@@ -369,7 +372,7 @@ async fn import_keeps_to_the_scope_and_policies(app: Application) -> laravel::Re
                 .iter()
                 .any(|row| row["id"] == json!(id))
         })
-        .expect("a car outside the coordinator's scope");
+        .expect("a vehicle outside the coordinator's scope");
 
     let scoped = import_problems(
         &app,
@@ -382,7 +385,7 @@ async fn import_keeps_to_the_scope_and_policies(app: Application) -> laravel::Re
         &viewer,
         Some(sheet(
             &IMPORT_HEADERS,
-            json!([new_car_row("5YJ3E1EA7KF000009", "IMP-009")]),
+            json!([new_vehicle_row("5YJ3E1EA7KF000009", "IMP-009")]),
         )),
     )
     .await;
@@ -398,10 +401,10 @@ async fn import_url_needs_create(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
     let viewer = user("robert@acme.test").await?;
 
-    let allowed = page_at(&app, &admin, "/admin/resources/cars").await;
-    let refused = page_at(&app, &viewer, "/admin/resources/cars").await;
+    let allowed = page_at(&app, &admin, "/admin/resources/vehicles").await;
+    let refused = page_at(&app, &viewer, "/admin/resources/vehicles").await;
 
-    assert_eq!(allowed["props"]["import_url"], "/admin/resources/cars/import");
+    assert_eq!(allowed["props"]["import_url"], "/admin/resources/vehicles/import");
     assert_eq!(refused["props"]["import_url"], Value::Null);
     Ok(())
 }
@@ -411,7 +414,7 @@ async fn import_needs_the_integration(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.post("/admin/resources/cars/import")
+    app.post("/admin/resources/vehicles/import")
         .acting_as(&admin)
         .attach("file", sheet(&["id"], json!([["1"]])))
         .await
@@ -431,8 +434,8 @@ async fn import_logs_activity_for_each_record(app: Application) -> laravel::Resu
         sheet(
             &IMPORT_HEADERS,
             json!([
-                new_car_row("5YJ3E1EA7KF000001", "IMP-001"),
-                new_car_row("5YJ3E1EA7KF000002", "IMP-002")
+                new_vehicle_row("5YJ3E1EA7KF000001", "IMP-001"),
+                new_vehicle_row("5YJ3E1EA7KF000002", "IMP-002")
             ]),
         ),
     )
@@ -442,7 +445,7 @@ async fn import_logs_activity_for_each_record(app: Application) -> laravel::Resu
     let created = logged
         .iter()
         .skip(before as usize)
-        .filter(|row| row.event.as_deref() == Some("created") && row.subject_type.as_deref() == Some("car"))
+        .filter(|row| row.event.as_deref() == Some("created") && row.subject_type.as_deref() == Some("vehicle"))
         .count();
     assert_eq!(created, 2);
     Ok(())
@@ -454,15 +457,15 @@ async fn every_import_problem_reaches_the_browser(app: Application) -> laravel::
     let admin = user("admin@fleet.test").await?;
 
     let response = app
-        .post("/admin/resources/cars/import")
+        .post("/admin/resources/vehicles/import")
         .acting_as(&admin)
-        .from("/admin/resources/cars")
+        .from("/admin/resources/vehicles")
         .header("x-inertia", "true")
         .header("x-inertia-version", panel::asset_version())
         .attach("file", sheet(&["id", "mileage"], json!([["1", "lots"], ["2", "many"]])))
         .await;
     let page = app
-        .get("/admin/resources/cars")
+        .get("/admin/resources/vehicles")
         .acting_as(&admin)
         .with_cookies_from(&response)
         .header("x-inertia", "true")

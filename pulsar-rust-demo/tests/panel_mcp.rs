@@ -347,7 +347,7 @@ async fn mcp_answers_ping_notifications_and_errors(app: Application) -> laravel:
         ),
         (
             "bad arguments",
-            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"cars_get\",\"arguments\":[1]}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"vehicles_get\",\"arguments\":[1]}}",
             200,
             -32602,
         ),

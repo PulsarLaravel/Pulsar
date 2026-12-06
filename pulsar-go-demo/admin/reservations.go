@@ -19,7 +19,7 @@ import (
 	"app/policies"
 )
 
-const companyReservations = `car_id IN (SELECT cars.id FROM cars JOIN locations ON locations.id = cars.location_id WHERE locations.company_id = ?)`
+const companyReservations = `vehicle_id IN (SELECT vehicles.id FROM vehicles JOIN locations ON locations.id = vehicles.location_id WHERE locations.company_id = ?)`
 
 var Reservations = panel.Resource[models.Reservation, models.User]{
 	Key:   "reservations",
@@ -28,7 +28,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 	Icon:  "calendar-check",
 	Name:  "Reservation",
 	Fields: []panel.Field{
-		panel.BelongsTo("Car", "car_id", "cars"),
+		panel.BelongsTo("Vehicle", "vehicle_id", "vehicles"),
 		panel.BelongsTo("Executive", "user_id", "users"),
 		panel.BelongsTo("Driver", "driver_id", "drivers"),
 		panel.DateTime("Starts", "starts_at"),
@@ -199,11 +199,11 @@ func removeDriver(ctx context.Context, _ *models.User, reservation models.Reserv
 }
 
 func calendarLink(ctx context.Context, reservation models.Reservation, render func(*calendarlinks.Link, ...calendarlinks.Parameter) string) (any, error) {
-	car, err := model.Query[models.Car]().Find(ctx, reservation.CarID)
+	vehicle, err := model.Query[models.Vehicle]().Find(ctx, reservation.VehicleID)
 	if err != nil {
 		return nil, err
 	}
-	location, err := model.Query[models.Location]().Find(ctx, car.LocationID)
+	location, err := model.Query[models.Location]().Find(ctx, vehicle.LocationID)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func calendarLink(ctx context.Context, reservation models.Reservation, render fu
 	if err != nil {
 		return nil, nil
 	}
-	link, err := calendarlinks.New("Reservation: "+Cars.Title(car), reservation.StartsAt.In(zone), reservation.EndsAt.In(zone))
+	link, err := calendarlinks.New("Reservation: "+Vehicles.Title(vehicle), reservation.StartsAt.In(zone), reservation.EndsAt.In(zone))
 	if err != nil {
 		return nil, err
 	}

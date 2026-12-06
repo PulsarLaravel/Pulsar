@@ -9,7 +9,7 @@ use spatie_medialibrary::{MediaLibrary, ModelRef};
 use spatie_tags::{Taggable, Tags};
 
 use crate::fleet::{ReservationInput, validate_reservation};
-use crate::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
+use crate::models::{Company, Driver, Location, Reservation, Unavailability, User, Vehicle};
 
 const FLEET_SEED: &str = include_str!("../../../docs/fleet-seed.json");
 
@@ -23,7 +23,7 @@ struct FleetSeed {
     opening_hours: crate::models::OpeningHours,
     companies: Vec<SeedCompany>,
     locations: Vec<SeedLocation>,
-    cars: Vec<SeedCar>,
+    vehicles: Vec<SeedVehicle>,
     drivers: Vec<SeedDriver>,
     users: Vec<SeedUser>,
     unavailabilities: Vec<SeedUnavailability>,
@@ -46,12 +46,12 @@ const FLEET_MEDIA: [(&str, &[u8]); 3] = [
         include_bytes!("../../../docs/fleet-media/acme-logo.png"),
     ),
     (
-        "car-1-front.jpg",
-        include_bytes!("../../../docs/fleet-media/car-1-front.jpg"),
+        "vehicle-1-front.jpg",
+        include_bytes!("../../../docs/fleet-media/vehicle-1-front.jpg"),
     ),
     (
-        "car-1-registration.pdf",
-        include_bytes!("../../../docs/fleet-media/car-1-registration.pdf"),
+        "vehicle-1-registration.pdf",
+        include_bytes!("../../../docs/fleet-media/vehicle-1-registration.pdf"),
     ),
 ];
 
@@ -82,7 +82,7 @@ fn no_translations() -> serde_json::Value {
 }
 
 #[derive(Deserialize)]
-struct SeedCar {
+struct SeedVehicle {
     id: u64,
     location_id: u64,
     year: i64,
@@ -145,7 +145,7 @@ struct SeedUnavailability {
 struct SeedReservation {
     id: u64,
     user_id: u64,
-    car_id: u64,
+    vehicle_id: u64,
     driver_id: Option<u64>,
     starts_at: Timestamp,
     ends_at: Timestamp,
@@ -164,7 +164,7 @@ const FLEET_TABLES: [&str; 11] = [
     "unavailabilities",
     "users",
     "drivers",
-    "cars",
+    "vehicles",
     "locations",
     "companies",
 ];
@@ -232,21 +232,21 @@ async fn seed_dataset(seed: FleetSeed, validate: bool) -> laravel::Result<()> {
         .await?;
     }
 
-    for car in seed.cars {
-        create!(Car {
-            id: car.id,
-            location_id: car.location_id,
-            year: car.year,
-            make: car.make,
-            model: car.model,
-            vin: car.vin,
-            license_plate: car.license_plate,
-            color: car.color,
-            mileage: car.mileage,
-            fuel_type: car.fuel_type,
-            seats: car.seats,
-            status: car.status,
-            notes: car.notes,
+    for vehicle in seed.vehicles {
+        create!(Vehicle {
+            id: vehicle.id,
+            location_id: vehicle.location_id,
+            year: vehicle.year,
+            make: vehicle.make,
+            model: vehicle.model,
+            vin: vehicle.vin,
+            license_plate: vehicle.license_plate,
+            color: vehicle.color,
+            mileage: vehicle.mileage,
+            fuel_type: vehicle.fuel_type,
+            seats: vehicle.seats,
+            status: vehicle.status,
+            notes: vehicle.notes,
         })
         .await?;
     }
@@ -321,11 +321,11 @@ async fn seed_media(media: SeedMedia) -> laravel::Result<()> {
 }
 
 async fn seed_unavailability(row: SeedUnavailability) -> laravel::Result<()> {
-    if row.unavailable_type == "car" {
-        let car = Car::find_or_fail(row.unavailable_id).await?;
+    if row.unavailable_type == "vehicle" {
+        let vehicle = Vehicle::find_or_fail(row.unavailable_id).await?;
         create!(Unavailability {
             id: row.id,
-            unavailable: &car,
+            unavailable: &vehicle,
             starts_at: row.starts_at,
             ends_at: row.ends_at,
             reason: row.reason,
@@ -352,7 +352,7 @@ async fn seed_reservation(row: SeedReservation, validate: bool) -> laravel::Resu
     if validate {
         validate_reservation(&ReservationInput {
             user_id: row.user_id,
-            car_id: row.car_id,
+            vehicle_id: row.vehicle_id,
             driver_id: row.driver_id,
             starts_at: row.starts_at,
             ends_at: row.ends_at,
@@ -366,7 +366,7 @@ async fn seed_reservation(row: SeedReservation, validate: bool) -> laravel::Resu
     create!(Reservation {
         id: row.id,
         user_id: row.user_id,
-        car_id: row.car_id,
+        vehicle_id: row.vehicle_id,
         driver_id: row.driver_id,
         starts_at: row.starts_at,
         ends_at: row.ends_at,

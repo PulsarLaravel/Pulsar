@@ -325,7 +325,7 @@ func TestAIIsOffWithoutAProvider(t *testing.T) {
 	if page.Props["panel"].(map[string]any)["ai_url"] != nil {
 		t.Fatalf("panel = %v", page.Props["panel"])
 	}
-	client.ActingAs(&admin).Get("/admin/ai/conversation?resource=cars").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/ai/conversation?resource=vehicles").AssertNotFound()
 	client.ActingAs(&admin).PostJSON("/admin/ai/messages", map[string]any{"text": "Hello"}).AssertNotFound()
 }
 
@@ -349,7 +349,7 @@ func TestAIMessagesAreValidated(t *testing.T) {
 
 	blank := sendTurn(client, &admin, nil, map[string]any{"text": " ", "context": empty}).AssertUnprocessable().Body
 	long := sendTurn(client, &admin, nil, map[string]any{"text": strings.Repeat("x", 4001), "context": empty}).AssertUnprocessable().Body
-	provider.load([]scriptedTurn{{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"cars_update","input":{"id":1,"mileage":5}}`)}, StopReason: "tool_use"}})
+	provider.load([]scriptedTurn{{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"vehicles_update","input":{"id":1,"mileage":5}}`)}, StopReason: "tool_use"}})
 	sendTurn(client, &admin, nil, map[string]any{"text": "Update it", "context": empty}).AssertOK()
 	waiting := sendTurn(client, &admin, 1, map[string]any{"text": "And another", "context": empty}).AssertUnprocessable().Body
 	nothing := client.ActingAs(&admin).PostJSON("/admin/ai/conversations/1/confirm", map[string]any{"decision": "maybe"}).AssertUnprocessable().Body
@@ -375,20 +375,20 @@ func TestAIConversationsBelongToTheirAdmin(t *testing.T) {
 	client := clientWithAI(t, provider)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
-	empty := map[string]any{"resource": "cars", "record": nil, "search": "", "filters": map[string]any{}}
-	provider.load([]scriptedTurn{{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"cars_update","input":{"id":1,"mileage":5}}`)}, StopReason: "tool_use"}})
+	empty := map[string]any{"resource": "vehicles", "record": nil, "search": "", "filters": map[string]any{}}
+	provider.load([]scriptedTurn{{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"vehicles_update","input":{"id":1,"mileage":5}}`)}, StopReason: "tool_use"}})
 	sendTurn(client, &admin, nil, map[string]any{"text": "Hello", "context": empty}).AssertOK()
 
 	sendTurn(client, &coordinator, 1, map[string]any{"text": "Hijack", "context": empty}).AssertNotFound()
 	client.ActingAs(&coordinator).PostJSON("/admin/ai/conversations/1/confirm", map[string]any{"decision": "confirm"}).AssertNotFound()
 
-	if theirs := conversationOf(t, client, &coordinator, "cars"); theirs != nil {
+	if theirs := conversationOf(t, client, &coordinator, "vehicles"); theirs != nil {
 		t.Fatalf("the coordinator sees %v", theirs)
 	}
-	if mine := conversationOf(t, client, &admin, "cars"); mine == nil || mine["pending"] != true {
+	if mine := conversationOf(t, client, &admin, "vehicles"); mine == nil || mine["pending"] != true {
 		t.Fatalf("the admin sees %v", mine)
 	}
-	if findCar(t, client, 1).Mileage == 5 {
+	if findVehicle(t, client, 1).Mileage == 5 {
 		t.Fatal("the coordinator confirmed the admin's action")
 	}
 }
@@ -399,14 +399,14 @@ func TestAIToolsFollowTheAdminsPermissions(t *testing.T) {
 	viewer := fleetUser(t, client.Context(), "robert@acme.test")
 	provider.load([]scriptedTurn{{Content: []json.RawMessage{json.RawMessage(`{"type":"text","text":"Hi."}`)}, StopReason: "end_turn"}})
 
-	sendTurn(client, &viewer, nil, map[string]any{"text": "Hello", "context": map[string]any{"resource": "cars", "record": nil, "search": "", "filters": map[string]any{}}}).AssertOK()
+	sendTurn(client, &viewer, nil, map[string]any{"text": "Hello", "context": map[string]any{"resource": "vehicles", "record": nil, "search": "", "filters": map[string]any{}}}).AssertOK()
 
 	request := provider.lastRequest(t)
 	names := []string{}
 	for _, tool := range request.Tools {
 		names = append(names, tool["name"].(string))
 	}
-	if !slices.Contains(names, "cars_search") || slices.Contains(names, "cars_create") || slices.Contains(names, "find_available_cars") {
+	if !slices.Contains(names, "vehicles_search") || slices.Contains(names, "vehicles_create") || slices.Contains(names, "find_available_vehicles") {
 		t.Fatalf("tools = %v", names)
 	}
 	for _, tool := range request.Tools {
@@ -423,9 +423,9 @@ func TestAIWritesAreLoggedWithTheConversation(t *testing.T) {
 	provider := &scriptedProvider{}
 	client := clientWithAI(t, provider)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	context := map[string]any{"resource": "cars", "record": 1, "search": "", "filters": map[string]any{}}
+	context := map[string]any{"resource": "vehicles", "record": 1, "search": "", "filters": map[string]any{}}
 	provider.load([]scriptedTurn{
-		{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"cars_update","input":{"id":1,"mileage":9100}}`)}, StopReason: "tool_use"},
+		{Content: []json.RawMessage{json.RawMessage(`{"type":"tool_use","id":"toolu_1","name":"vehicles_update","input":{"id":1,"mileage":9100}}`)}, StopReason: "tool_use"},
 		{Content: []json.RawMessage{json.RawMessage(`{"type":"text","text":"Done."}`)}, StopReason: "end_turn"},
 	})
 	sendTurn(client, &admin, nil, map[string]any{"text": "Update", "context": context}).AssertOK()
@@ -434,10 +434,10 @@ func TestAIWritesAreLoggedWithTheConversation(t *testing.T) {
 
 	logged := activityLog(t, client)
 	last := logged[len(logged)-1]
-	if last.Event != "updated" || last.Properties["source"] != "ai" || last.Properties["tool"] != "cars_update" || fmt.Sprint(last.Properties["conversation"]) != "1" {
+	if last.Event != "updated" || last.Properties["source"] != "ai" || last.Properties["tool"] != "vehicles_update" || fmt.Sprint(last.Properties["conversation"]) != "1" {
 		t.Fatalf("last activity = %+v", last)
 	}
-	if findCar(t, client, 1).Mileage != 9100 {
+	if findVehicle(t, client, 1).Mileage != 9100 {
 		t.Fatal("the confirmed update didn't run")
 	}
 }
@@ -450,13 +450,13 @@ func TestAINewConversationsPerResource(t *testing.T) {
 	provider.load(reply)
 	provider.load(reply)
 
-	sendTurn(client, &admin, nil, map[string]any{"text": "About cars", "context": map[string]any{"resource": "cars", "record": nil, "search": "", "filters": map[string]any{}}}).AssertOK()
+	sendTurn(client, &admin, nil, map[string]any{"text": "About vehicles", "context": map[string]any{"resource": "vehicles", "record": nil, "search": "", "filters": map[string]any{}}}).AssertOK()
 	sendTurn(client, &admin, nil, map[string]any{"text": "About drivers", "context": map[string]any{"resource": "drivers", "record": nil, "search": "", "filters": map[string]any{}}}).AssertOK()
 
-	cars := conversationOf(t, client, &admin, "cars")
+	vehicles := conversationOf(t, client, &admin, "vehicles")
 	drivers := conversationOf(t, client, &admin, "drivers")
-	if cars["title"] != "About cars" || drivers["title"] != "About drivers" || cars["id"] == drivers["id"] {
-		t.Fatalf("cars %v drivers %v", cars, drivers)
+	if vehicles["title"] != "About vehicles" || drivers["title"] != "About drivers" || vehicles["id"] == drivers["id"] {
+		t.Fatalf("vehicles %v drivers %v", vehicles, drivers)
 	}
 	if conversationOf(t, client, &admin, "locations") != nil {
 		t.Fatal("locations should have no conversation")

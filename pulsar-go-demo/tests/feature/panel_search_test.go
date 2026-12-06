@@ -82,12 +82,12 @@ func TestGlobalSearchGroupsUpToFiveResultsPerResource(t *testing.T) {
 
 	groups := searchFor(t, client, &admin, "FLT-000")
 
-	listed := listedIDs(t, client, &admin, "/admin/resources/cars?search=FLT-000")
-	if !slices.Equal(groupKeys(groups), []string{"cars"}) || !slices.Equal(groupIDs(groups, "cars"), listed[:5]) {
-		t.Fatalf("groups = %+v, want cars %v", groups, listed[:5])
+	listed := listedIDs(t, client, &admin, "/admin/resources/vehicles?search=FLT-000")
+	if !slices.Equal(groupKeys(groups), []string{"vehicles"}) || !slices.Equal(groupIDs(groups, "vehicles"), listed[:5]) {
+		t.Fatalf("groups = %+v, want vehicles %v", groups, listed[:5])
 	}
 	first := groups[0]
-	if first.Resource.Label != "Cars" || first.Results[0].Href != "/admin/resources/cars/9" || first.Results[0].Title == "" {
+	if first.Resource.Label != "Vehicles" || first.Results[0].Href != "/admin/resources/vehicles/9" || first.Results[0].Title == "" {
 		t.Fatalf("first = %+v", first)
 	}
 }
@@ -113,10 +113,10 @@ func TestGlobalSearchKeepsToTheScope(t *testing.T) {
 
 	groups := searchFor(t, client, &coordinator, "FLT")
 
-	listed := listedIDs(t, client, &coordinator, "/admin/resources/cars?search=FLT")
+	listed := listedIDs(t, client, &coordinator, "/admin/resources/vehicles?search=FLT")
 	want := listed[:min(5, len(listed))]
-	if !slices.Equal(groupIDs(groups, "cars"), want) {
-		t.Fatalf("cars = %v, want %v", groupIDs(groups, "cars"), want)
+	if !slices.Equal(groupIDs(groups, "vehicles"), want) {
+		t.Fatalf("vehicles = %v, want %v", groupIDs(groups, "vehicles"), want)
 	}
 }
 
@@ -124,27 +124,27 @@ func TestGlobalSearchLeavesOutRecordsTheViewPolicyRefuses(t *testing.T) {
 	client := clientWithPanel(t, func(options *panel.Options) {
 		resources := slices.Clone(options.Resources)
 		for index, definition := range resources {
-			if definition.ResourceKey() != "cars" {
+			if definition.ResourceKey() != "vehicles" {
 				continue
 			}
-			cars := admin.Cars
-			cars.Policy.View = func(car *models.Car) auth.Ability[models.User] {
-				if car.ID == 9 || car.ID == 8 {
+			vehicles := admin.Vehicles
+			vehicles.Policy.View = func(vehicle *models.Vehicle) auth.Ability[models.User] {
+				if vehicle.ID == 9 || vehicle.ID == 8 {
 					return func(context.Context, *models.User) error { return auth.Deny("hidden") }
 				}
 
-				return policies.ViewCar(car)
+				return policies.ViewVehicle(vehicle)
 			}
-			resources[index] = cars
+			resources[index] = vehicles
 		}
 		options.Resources = resources
 	})
 	user := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	ids := groupIDs(searchFor(t, client, &user, "FLT-000"), "cars")
+	ids := groupIDs(searchFor(t, client, &user, "FLT-000"), "vehicles")
 
 	if !slices.Equal(ids, []int64{7, 6, 5, 4, 3}) {
-		t.Fatalf("ids = %v, want five visible cars", ids)
+		t.Fatalf("ids = %v, want five visible vehicles", ids)
 	}
 }
 
@@ -152,17 +152,17 @@ func TestGlobalSearchCanBeTurnedOffPerResource(t *testing.T) {
 	client := clientWithPanel(t, func(options *panel.Options) {
 		resources := slices.Clone(options.Resources)
 		for index, definition := range resources {
-			if definition.ResourceKey() == "cars" {
-				cars := admin.Cars
-				cars.HideFromGlobalSearch = true
-				resources[index] = cars
+			if definition.ResourceKey() == "vehicles" {
+				vehicles := admin.Vehicles
+				vehicles.HideFromGlobalSearch = true
+				resources[index] = vehicles
 			}
 		}
 		options.Resources = resources
 	})
 	user := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	if keys := groupKeys(searchFor(t, client, &user, "FLT")); slices.Contains(keys, "cars") {
+	if keys := groupKeys(searchFor(t, client, &user, "FLT")); slices.Contains(keys, "vehicles") {
 		t.Fatalf("keys = %v", keys)
 	}
 }

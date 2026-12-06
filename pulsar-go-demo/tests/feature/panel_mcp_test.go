@@ -288,7 +288,7 @@ func TestMCPAnswersPingNotificationsAndErrors(t *testing.T) {
 		{"not an object", `"ping"`, 400, -32600},
 		{"unknown method", `{"jsonrpc":"2.0","id":1,"method":"resources/list"}`, 200, -32601},
 		{"unknown tool", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nothing","arguments":{}}}`, 200, -32602},
-		{"bad arguments", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cars_get","arguments":[1]}}`, 200, -32602},
+		{"bad arguments", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"vehicles_get","arguments":[1]}}`, 200, -32602},
 	}
 	if response := mcpRaw(client, token, `{"jsonrpc":`); response.Status != 400 {
 		t.Fatalf("parse: %d %s", response.Status, response.Body)

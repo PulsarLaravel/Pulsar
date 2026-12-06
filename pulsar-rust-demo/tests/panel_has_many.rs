@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 const GLOBEX_LOCATION: u64 = 4;
@@ -73,29 +73,35 @@ async fn location_detail_defers_its_relations(app: Application) -> laravel::Resu
         .filter_map(Value::as_str)
         .collect();
     deferred.sort();
-    assert_eq!(deferred, ["relations.activity", "relations.cars", "relations.drivers"]);
+    assert_eq!(
+        deferred,
+        ["relations.activity", "relations.drivers", "relations.vehicles"]
+    );
     Ok(())
 }
 
 #[laravel::test]
-async fn location_cars_relation_lists_its_cars(app: Application) -> laravel::Result<()> {
+async fn location_vehicles_relation_lists_its_vehicles(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let cars = relation(&app, &admin, "/admin/resources/locations/1", "cars").await;
+    let vehicles = relation(&app, &admin, "/admin/resources/locations/1", "vehicles").await;
 
-    assert_eq!(row_ids(&cars), [2, 1]);
-    let attributes: Vec<&Value> = cars["fields"]
+    assert_eq!(row_ids(&vehicles), [2, 1]);
+    let attributes: Vec<&Value> = vehicles["fields"]
         .as_array()
         .expect("fields")
         .iter()
         .map(|field| &field["attribute"])
         .collect();
     assert!(!attributes.contains(&&json!("location_id")));
-    for row in cars["rows"].as_array().expect("rows") {
+    for row in vehicles["rows"].as_array().expect("rows") {
         assert!(row["values"].get("location_id").is_none());
     }
-    assert_eq!(cars["create_href"], "/admin/resources/cars/new?via=locations&via_id=1");
+    assert_eq!(
+        vehicles["create_href"],
+        "/admin/resources/vehicles/new?via=locations&via_id=1"
+    );
     Ok(())
 }
 
@@ -104,7 +110,7 @@ async fn relation_search_and_paging(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     for index in 0..12u64 {
-        laravel::model::create!(Car {
+        laravel::model::create!(Vehicle {
             location_id: 1,
             year: 2024,
             make: "Volvo",
@@ -120,15 +126,15 @@ async fn relation_search_and_paging(app: Application) -> laravel::Result<()> {
         .await?;
     }
 
-    let second = relation(&app, &admin, "/admin/resources/locations/1?cars_page=2", "cars").await;
+    let second = relation(&app, &admin, "/admin/resources/locations/1?vehicles_page=2", "vehicles").await;
     assert_eq!(row_ids(&second).len(), 4);
     assert_eq!(second["pagination"]["last_page"], 2);
     assert_eq!(second["pagination"]["per_page"], 10);
     let searched = relation(
         &app,
         &admin,
-        "/admin/resources/locations/1?cars_search=FLT-0002",
-        "cars",
+        "/admin/resources/locations/1?vehicles_search=FLT-0002",
+        "vehicles",
     )
     .await;
     assert_eq!(row_ids(&searched), [2]);
@@ -136,12 +142,18 @@ async fn relation_search_and_paging(app: Application) -> laravel::Result<()> {
         relation(
             &app,
             &admin,
-            &format!("/admin/resources/locations/1?cars_page={page}"),
-            "cars",
+            &format!("/admin/resources/locations/1?vehicles_page={page}"),
+            "vehicles",
         )
         .await;
     }
-    let wildcard = relation(&app, &admin, "/admin/resources/locations/1?cars_search=%25", "cars").await;
+    let wildcard = relation(
+        &app,
+        &admin,
+        "/admin/resources/locations/1?vehicles_search=%25",
+        "vehicles",
+    )
+    .await;
     assert!(row_ids(&wildcard).is_empty());
     Ok(())
 }
@@ -168,7 +180,7 @@ async fn create_from_parent_locks_the_location(app: Application) -> laravel::Res
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let page = page(&app, &admin, "/admin/resources/cars/new?via=locations&via_id=1").await;
+    let page = page(&app, &admin, "/admin/resources/vehicles/new?via=locations&via_id=1").await;
 
     assert_eq!(page["props"]["values"]["location_id"], 1);
     assert_eq!(location_descriptor(&page)["locked"], true);
@@ -180,11 +192,16 @@ async fn tampered_via_is_ignored(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let page = page(&app, &coordinator, "/admin/resources/cars/new?via=locations&via_id=4").await;
+    let page = page(
+        &app,
+        &coordinator,
+        "/admin/resources/vehicles/new?via=locations&via_id=4",
+    )
+    .await;
 
     assert_eq!(page["props"]["values"]["location_id"], Value::Null);
     assert!(location_descriptor(&page).get("locked").is_none());
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&coordinator)
         .json(json!({
             "year": 2024, "make": "Volvo", "model": "XC90", "vin": "VIA00000000000001", "license_plate": "VIA-0001",

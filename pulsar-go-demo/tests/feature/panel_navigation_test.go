@@ -26,7 +26,7 @@ func TestNavigationListsDashboardsThenGroupedResources(t *testing.T) {
 	}
 	want := []map[string]any{
 		{"key": "dashboard-fleet", "section": "dashboards", "group": nil, "icon": "layout-dashboard", "href": "/admin"},
-		resource("cars", "Fleet", "car"),
+		resource("vehicles", "Fleet", "car"),
 		resource("companies", "Customers", "building-2"),
 		resource("drivers", "Fleet", "user-round"),
 		resource("locations", "Fleet", "map-pin"),

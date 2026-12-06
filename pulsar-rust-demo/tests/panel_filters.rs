@@ -9,7 +9,7 @@ use laravel::time::{Dates, ToSpan};
 use panel::{ErasedResource, Field, Filter, Resource, SelectOption};
 use serde_json::{Value, json};
 
-use app::models::{Car, Driver, Unavailability, User};
+use app::models::{Driver, Unavailability, User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -52,7 +52,7 @@ async fn index_lists_filters(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let props = props_at(&app, &coordinator, "/admin/resources/cars").await;
+    let props = props_at(&app, &coordinator, "/admin/resources/vehicles").await;
 
     let keys: Vec<&str> = props["filters"]
         .as_array()
@@ -96,7 +96,7 @@ async fn filter_by_status(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = props_at(&app, &admin, "/admin/resources/cars?filter_status=maintenance").await;
+    let props = props_at(&app, &admin, "/admin/resources/vehicles?filter_status=maintenance").await;
 
     assert_eq!(row_ids(&props), [4]);
     assert_eq!(filter(&props, "status")["value"], "maintenance");
@@ -108,7 +108,7 @@ async fn filter_by_location(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let props = props_at(&app, &coordinator, "/admin/resources/cars?filter_location_id=3").await;
+    let props = props_at(&app, &coordinator, "/admin/resources/vehicles?filter_location_id=3").await;
 
     assert_eq!(row_ids(&props), [5, 4]);
     assert_eq!(filter(&props, "location_id")["value"], 3);
@@ -120,7 +120,7 @@ async fn filter_by_location_outside_scope_is_ignored(app: Application) -> larave
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let props = props_at(&app, &coordinator, "/admin/resources/cars?filter_location_id=4").await;
+    let props = props_at(&app, &coordinator, "/admin/resources/vehicles?filter_location_id=4").await;
 
     assert_eq!(row_ids(&props), [5, 4, 3, 2, 1]);
     assert_eq!(filter(&props, "location_id")["value"], Value::Null);
@@ -135,7 +135,7 @@ async fn bogus_filter_values_are_ignored(app: Application) -> laravel::Result<()
     let props = props_at(
         &app,
         &coordinator,
-        "/admin/resources/cars?filter_status=bogus&filter_available_from=12/01/2026&filter_available_to=2026-13-40&filter_nope=1&filter_location_id=abc",
+        "/admin/resources/vehicles?filter_status=bogus&filter_available_from=12/01/2026&filter_available_to=2026-13-40&filter_nope=1&filter_location_id=abc",
     )
     .await;
 
@@ -147,14 +147,14 @@ async fn bogus_filter_values_are_ignored(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn available_between_excludes_busy_cars(app: Application) -> laravel::Result<()> {
+async fn available_between_excludes_busy_vehicles(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
     let busy = props_at(
         &app,
         &coordinator,
-        "/admin/resources/cars?filter_available_from=2026-12-07&filter_available_to=2026-12-08",
+        "/admin/resources/vehicles?filter_available_from=2026-12-07&filter_available_to=2026-12-08",
     )
     .await;
     assert_eq!(row_ids(&busy), [5, 3]);
@@ -166,10 +166,10 @@ async fn available_between_excludes_busy_cars(app: Application) -> laravel::Resu
     let later = props_at(
         &app,
         &coordinator,
-        "/admin/resources/cars?filter_available_from=2026-12-20",
+        "/admin/resources/vehicles?filter_available_from=2026-12-20",
     )
     .await;
-    assert!(row_ids(&later).contains(&4), "car 4 is free after the 20th");
+    assert!(row_ids(&later).contains(&4), "vehicle 4 is free after the 20th");
     assert_eq!(
         filter(&later, "available")["value"],
         json!({ "from": "2026-12-20", "to": null })
@@ -239,7 +239,12 @@ async fn filters_combine_with_search(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = props_at(&app, &admin, "/admin/resources/cars?filter_status=available&search=BMW").await;
+    let props = props_at(
+        &app,
+        &admin,
+        "/admin/resources/vehicles?filter_status=available&search=BMW",
+    )
+    .await;
 
     assert_eq!(row_ids(&props), [8]);
     Ok(())
@@ -250,7 +255,7 @@ async fn filter_totals_count_only_matches(app: Application) -> laravel::Result<(
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = props_at(&app, &admin, "/admin/resources/cars?filter_fuel_type=gas&page=1").await;
+    let props = props_at(&app, &admin, "/admin/resources/vehicles?filter_fuel_type=gas&page=1").await;
 
     assert_eq!(row_ids(&props), [11, 10, 6, 5, 2, 1]);
     assert_eq!(props["pagination"]["total"], 6);
@@ -265,30 +270,30 @@ struct FilterableText;
 
 struct DuplicateFilters;
 
-macro_rules! cars_resource {
+macro_rules! vehicles_resource {
     ($name:ident, $key:literal, $fields:expr, $filters:expr) => {
         impl Resource for $name {
-            type Model = Car;
+            type Model = Vehicle;
             type User = User;
 
             const KEY: &'static str = $key;
-            const LABEL: &'static str = "Cars";
-            const NAME: &'static str = "Car";
+            const LABEL: &'static str = "Vehicles";
+            const NAME: &'static str = "Vehicle";
 
-            fn fields() -> Vec<Field<Car, User>> {
+            fn fields() -> Vec<Field<Vehicle, User>> {
                 $fields
             }
 
-            fn filters() -> Vec<Filter<Car, User>> {
+            fn filters() -> Vec<Filter<Vehicle, User>> {
                 $filters
             }
 
-            fn query() -> Builder<Car> {
-                Car::query()
+            fn query() -> Builder<Vehicle> {
+                Vehicle::query()
             }
 
-            fn record_id(car: &Car) -> u64 {
-                car.id
+            fn record_id(vehicle: &Vehicle) -> u64 {
+                vehicle.id
             }
 
             async fn view_any(_user: &User) -> laravel::Result<Access> {
@@ -299,32 +304,36 @@ macro_rules! cars_resource {
                 Ok(Access::allow())
             }
 
-            async fn view(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn view(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn update(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn update(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn delete(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn delete(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
         }
     };
 }
 
-cars_resource!(
+vehicles_resource!(
     FilterableText,
-    "plain-cars",
-    vec![Field::text("Make", Car::make).filterable()],
+    "plain-vehicles",
+    vec![Field::text("Make", Vehicle::make).filterable()],
     vec![]
 );
 
-cars_resource!(
+vehicles_resource!(
     DuplicateFilters,
-    "twice-cars",
-    vec![Field::badge("Status", Car::status).map([("out", "info")]).filterable()],
+    "twice-vehicles",
+    vec![
+        Field::badge("Status", Vehicle::status)
+            .map([("out", "info")])
+            .filterable()
+    ],
     vec![Filter::select("status", "Status", statuses, |_user, query, _value| {
         query
     })]
@@ -334,12 +343,12 @@ cars_resource!(
 fn filterable_text_fails_boot() {
     let error = panel::Erased::<FilterableText>::default().validate().unwrap_err();
 
-    assert_eq!(error, r#"panel: field "make" on "plain-cars" can't be filtered"#);
+    assert_eq!(error, r#"panel: field "make" on "plain-vehicles" can't be filtered"#);
 }
 
 #[test]
 fn duplicate_filter_keys_fail_boot() {
     let error = panel::Erased::<DuplicateFilters>::default().validate().unwrap_err();
 
-    assert_eq!(error, r#"panel: two filters on "twice-cars" use the key "status""#);
+    assert_eq!(error, r#"panel: two filters on "twice-vehicles" use the key "status""#);
 }

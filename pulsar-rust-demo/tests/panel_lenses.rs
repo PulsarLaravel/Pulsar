@@ -6,7 +6,7 @@ use laravel::time::ToSpan;
 use panel::{ErasedResource, Field, Lens, Resource};
 use serde_json::{Value, json};
 
-use app::models::{Car, Driver, User};
+use app::models::{Driver, User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -61,11 +61,11 @@ fn validate_against(schema: &str, props: &Value) {
 }
 
 #[laravel::test]
-async fn cars_high_mileage_lens(app: Application) -> laravel::Result<()> {
+async fn vehicles_high_mileage_lens(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars/lenses/high-mileage").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles/lenses/high-mileage").await;
 
     assert_eq!(page["component"], "Panel/Lens");
     let props = &page["props"];
@@ -99,7 +99,7 @@ async fn lens_stays_in_scope(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let page = page_at(&app, &coordinator, "/admin/resources/cars/lenses/high-mileage").await;
+    let page = page_at(&app, &coordinator, "/admin/resources/vehicles/lenses/high-mileage").await;
 
     assert_eq!(row_ids(&page["props"]), [2]);
     Ok(())
@@ -110,7 +110,7 @@ async fn unknown_lens_is_not_found(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let response = app.get("/admin/resources/cars/lenses/nope").acting_as(&admin).await;
+    let response = app.get("/admin/resources/vehicles/lenses/nope").acting_as(&admin).await;
 
     assert_eq!(response.status(), 404);
     Ok(())
@@ -122,11 +122,14 @@ async fn edit_form_still_opens(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
 
     assert_eq!(
-        app.get("/admin/resources/cars/1/edit").acting_as(&admin).await.status(),
+        app.get("/admin/resources/vehicles/1/edit")
+            .acting_as(&admin)
+            .await
+            .status(),
         200
     );
     assert_eq!(
-        app.get("/admin/resources/cars/1/history")
+        app.get("/admin/resources/vehicles/1/history")
             .acting_as(&admin)
             .await
             .status(),
@@ -143,7 +146,7 @@ async fn lens_applies_filters_and_search(app: Application) -> laravel::Result<()
     let page = page_at(
         &app,
         &admin,
-        "/admin/resources/cars/lenses/high-mileage?search=Cadillac&filter_location_id=1",
+        "/admin/resources/vehicles/lenses/high-mileage?search=Cadillac&filter_location_id=1",
     )
     .await;
 
@@ -165,11 +168,11 @@ async fn index_lists_lenses(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
     assert_eq!(
         page["props"]["lenses"],
-        json!([{ "key": "high-mileage", "label": "High mileage", "href": "/admin/resources/cars/lenses/high-mileage" }])
+        json!([{ "key": "high-mileage", "label": "High mileage", "href": "/admin/resources/vehicles/lenses/high-mileage" }])
     );
     Ok(())
 }
@@ -178,30 +181,30 @@ struct TwoLenses;
 
 struct BadLensKey;
 
-macro_rules! cars_with_lenses {
+macro_rules! vehicles_with_lenses {
     ($name:ident, $key:literal, $lenses:expr) => {
         impl Resource for $name {
-            type Model = Car;
+            type Model = Vehicle;
             type User = User;
 
             const KEY: &'static str = $key;
-            const LABEL: &'static str = "Cars";
-            const NAME: &'static str = "Car";
+            const LABEL: &'static str = "Vehicles";
+            const NAME: &'static str = "Vehicle";
 
-            fn fields() -> Vec<Field<Car, User>> {
-                vec![Field::text("Make", Car::make)]
+            fn fields() -> Vec<Field<Vehicle, User>> {
+                vec![Field::text("Make", Vehicle::make)]
             }
 
-            fn lenses() -> Vec<Lens<Car, User>> {
+            fn lenses() -> Vec<Lens<Vehicle, User>> {
                 $lenses
             }
 
-            fn query() -> Builder<Car> {
-                Car::query()
+            fn query() -> Builder<Vehicle> {
+                Vehicle::query()
             }
 
-            fn record_id(car: &Car) -> u64 {
-                car.id
+            fn record_id(vehicle: &Vehicle) -> u64 {
+                vehicle.id
             }
 
             async fn view_any(_user: &User) -> laravel::Result<Access> {
@@ -212,33 +215,33 @@ macro_rules! cars_with_lenses {
                 Ok(Access::allow())
             }
 
-            async fn view(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn view(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn update(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn update(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn delete(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn delete(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
         }
     };
 }
 
-cars_with_lenses!(
+vehicles_with_lenses!(
     TwoLenses,
-    "twice-cars",
+    "twice-vehicles",
     vec![
         Lens::new("open", "Open", |_user, query| query),
         Lens::new("open", "Also open", |_user, query| query),
     ]
 );
 
-cars_with_lenses!(
+vehicles_with_lenses!(
     BadLensKey,
-    "odd-cars",
+    "odd-vehicles",
     vec![Lens::new("Open Ones", "Open", |_user, query| query)]
 );
 
@@ -246,7 +249,7 @@ cars_with_lenses!(
 fn duplicate_lens_keys_fail_boot() {
     let error = panel::Erased::<TwoLenses>::default().validate().unwrap_err();
 
-    assert_eq!(error, r#"panel: two lenses on "twice-cars" use the key "open""#);
+    assert_eq!(error, r#"panel: two lenses on "twice-vehicles" use the key "open""#);
 }
 
 #[test]
@@ -260,9 +263,9 @@ fn lens_key_must_be_url_safe() {
 async fn high_mileage_lens_orders_by_mileage(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let newest = create!(Car::factory() { mileage: 20_500 }).await?;
+    let newest = create!(Vehicle::factory() { mileage: 20_500 }).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars/lenses/high-mileage").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles/lenses/high-mileage").await;
 
     assert_eq!(row_ids(&page["props"]), [10, 2, newest.id]);
     Ok(())

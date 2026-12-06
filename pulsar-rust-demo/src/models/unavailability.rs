@@ -1,11 +1,11 @@
 use laravel::model::{Faker, IntoCreate, MorphTo, MorphType, create, factory, model, morph};
 use laravel::time::{Dates, Timestamp, ToSpan};
 
-use crate::models::{Car, Driver};
+use crate::models::{Driver, Vehicle};
 
 #[morph]
 pub enum Unavailable {
-    Car(Car),
+    Vehicle(Vehicle),
     Driver(Driver),
 }
 
@@ -33,7 +33,7 @@ impl UnavailabilityFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Unavailability> {
         let starts_at = fake.future(30.days());
         create!(Unavailability {
-            unavailable: Car::factory(),
+            unavailable: Vehicle::factory(),
             starts_at: starts_at,
             ends_at: starts_at.plus(72.hours()),
             reason: *fake.pick(&["cleaning", "maintenance", "other"]),

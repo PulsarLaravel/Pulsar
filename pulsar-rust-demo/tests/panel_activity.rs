@@ -51,7 +51,7 @@ async fn activity_log() -> laravel::Result<Vec<Logged>> {
         .collect())
 }
 
-fn new_car(vin: &str, plate: &str) -> Value {
+fn new_vehicle(vin: &str, plate: &str) -> Value {
     json!({
         "year": 2024,
         "make": "Volvo",
@@ -102,12 +102,12 @@ fn row_ids(payload: &Value) -> Vec<u64> {
         .collect()
 }
 
-async fn update_mileage(app: &Application, user: &User, car: u64, mileage: u64) {
-    app.put(format!("/admin/resources/cars/{car}"))
+async fn update_mileage(app: &Application, user: &User, vehicle: u64, mileage: u64) {
+    app.put(format!("/admin/resources/vehicles/{vehicle}"))
         .acting_as(user)
         .json(json!({ "mileage": mileage }))
         .await
-        .assert_redirect_to(format!("/admin/resources/cars/{car}"));
+        .assert_redirect_to(format!("/admin/resources/vehicles/{vehicle}"));
 }
 
 #[laravel::test]
@@ -129,7 +129,7 @@ async fn panel_update_logs_the_admin_the_source_and_only_changed_fields(app: App
     assert_eq!(logged.len(), 1);
     let entry = &logged[0];
     assert_eq!(entry.event, "updated");
-    assert_eq!(entry.subject, "car 1");
+    assert_eq!(entry.subject, "vehicle 1");
     assert_eq!(entry.causer, format!("user {}", admin.id));
     assert_eq!(entry.properties["source"], "ui");
     assert_eq!(
@@ -144,22 +144,22 @@ async fn panel_create_and_delete_are_logged(app: Application) -> laravel::Result
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .json(new_vehicle("VOLVO000000000004", "NEW-0005"))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
-    app.delete("/admin/resources/cars/13")
+        .assert_redirect_to("/admin/resources/vehicles/13");
+    app.delete("/admin/resources/vehicles/13")
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/resources/cars");
+        .assert_redirect_to("/admin/resources/vehicles");
 
     let events: Vec<String> = activity_log()
         .await?
         .iter()
         .map(|entry| format!("{} {}", entry.event, entry.subject))
         .collect();
-    assert_eq!(events, ["created car 13", "deleted car 13"]);
+    assert_eq!(events, ["created vehicle 13", "deleted vehicle 13"]);
     Ok(())
 }
 
@@ -218,12 +218,12 @@ async fn a_failed_write_leaves_no_activity(app: Application) -> laravel::Result<
     registrar
         .role(&auditor)
         .await?
-        .sync_permissions(["view cars", "delete roles"])
+        .sync_permissions(["view vehicles", "delete roles"])
         .await?;
     let admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "mileage": "lots" }))
         .await
@@ -256,13 +256,13 @@ async fn coordinator_sees_only_acme_activity(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn car_detail_shows_its_activity(app: Application) -> laravel::Result<()> {
+async fn vehicle_detail_shows_its_activity(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     update_mileage(&app, &admin, 1, 99001).await;
     update_mileage(&app, &admin, 2, 99002).await;
 
-    let activity = relation(&app, &admin, "/admin/resources/cars/1", "activity").await;
+    let activity = relation(&app, &admin, "/admin/resources/vehicles/1", "activity").await;
 
     assert_eq!(row_ids(&activity), [1]);
     Ok(())
@@ -272,11 +272,11 @@ async fn car_detail_shows_its_activity(app: Application) -> laravel::Result<()> 
 async fn activity_can_be_filtered_by_event(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .json(new_vehicle("VOLVO000000000004", "NEW-0005"))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
+        .assert_redirect_to("/admin/resources/vehicles/13");
     update_mileage(&app, &admin, 13, 12).await;
 
     let page = page_at(&app, &admin, "/admin/resources/activity?filter_event=created").await;

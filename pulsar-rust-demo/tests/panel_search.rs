@@ -4,75 +4,75 @@ use laravel::testing::prelude::*;
 use panel::{Field, Resource};
 use serde_json::Value;
 
-use app::admin::CarsResource;
-use app::models::{Car, User};
+use app::admin::VehiclesResource;
+use app::models::{User, Vehicle};
 use app::seeders;
 
-struct SearchCars<const HIDDEN: bool, const DENY: bool>;
+struct SearchVehicles<const HIDDEN: bool, const DENY: bool>;
 
-impl<const HIDDEN: bool, const DENY: bool> Resource for SearchCars<HIDDEN, DENY> {
-    type Model = Car;
+impl<const HIDDEN: bool, const DENY: bool> Resource for SearchVehicles<HIDDEN, DENY> {
+    type Model = Vehicle;
     type User = User;
 
-    const KEY: &'static str = "cars";
-    const LABEL: &'static str = "Cars";
-    const NAME: &'static str = "Car";
+    const KEY: &'static str = "vehicles";
+    const LABEL: &'static str = "Vehicles";
+    const NAME: &'static str = "Vehicle";
     const GLOBALLY_SEARCHABLE: bool = !HIDDEN;
 
-    fn fields() -> Vec<Field<Car, User>> {
-        CarsResource::fields()
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
     }
 
-    fn filters() -> Vec<panel::Filter<Car, User>> {
-        CarsResource::filters()
+    fn filters() -> Vec<panel::Filter<Vehicle, User>> {
+        VehiclesResource::filters()
     }
 
-    fn actions() -> Vec<panel::Action<Car, User>> {
-        CarsResource::actions()
+    fn actions() -> Vec<panel::Action<Vehicle, User>> {
+        VehiclesResource::actions()
     }
 
-    fn lenses() -> Vec<panel::Lens<Car, User>> {
-        CarsResource::lenses()
+    fn lenses() -> Vec<panel::Lens<Vehicle, User>> {
+        VehiclesResource::lenses()
     }
 
-    fn query() -> Builder<Car> {
-        CarsResource::query()
+    fn query() -> Builder<Vehicle> {
+        VehiclesResource::query()
     }
 
-    fn record_id(car: &Car) -> u64 {
-        car.id
+    fn record_id(vehicle: &Vehicle) -> u64 {
+        vehicle.id
     }
 
-    fn title(car: &Car) -> String {
-        CarsResource::title(car)
+    fn title(vehicle: &Vehicle) -> String {
+        VehiclesResource::title(vehicle)
     }
 
-    async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
-        CarsResource::scope(user, query).await
+    async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
+        VehiclesResource::scope(user, query).await
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        CarsResource::view_any(user).await
+        VehiclesResource::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        CarsResource::create(user).await
+        VehiclesResource::create(user).await
     }
 
-    async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::update(user, car).await
+    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::update(user, vehicle).await
     }
 
-    async fn delete(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::delete(user, car).await
+    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::delete(user, vehicle).await
     }
 
-    async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
-        if DENY && (car.id == 9 || car.id == 8) {
+    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        if DENY && (vehicle.id == 9 || vehicle.id == 8) {
             return Ok(Access::deny("hidden"));
         }
 
-        CarsResource::view(user, car).await
+        VehiclesResource::view(user, vehicle).await
     }
 }
 
@@ -80,7 +80,7 @@ fn panel_with<const HIDDEN: bool, const DENY: bool>() -> Application {
     let panel = panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<SearchCars<HIDDEN, DENY>>()
+        .resource::<SearchVehicles<HIDDEN, DENY>>()
         .resource::<app::admin::CompaniesResource>()
         .resource::<app::admin::DriversResource>()
         .resource::<app::admin::LocationsResource>()
@@ -88,7 +88,7 @@ fn panel_with<const HIDDEN: bool, const DENY: bool>() -> Application {
         .resource::<app::admin::UnavailabilitiesResource>()
         .resource::<app::admin::UsersResource>()
         .activity::<app::admin::FleetActivity>()
-        .tool::<app::admin::FindAvailableCars>()
+        .tool::<app::admin::FindAvailableVehicles>()
         .permissions::<app::admin::FleetPermissions>()
         .teams(app::admin::teams)
         .gate(|_user: &User| panel::team_id().is_some());
@@ -100,11 +100,11 @@ fn app_with_search() -> Application {
     app::testing::configure_with(app::panel()).create()
 }
 
-fn app_denying_two_cars() -> Application {
+fn app_denying_two_vehicles() -> Application {
     panel_with::<false, true>()
 }
 
-fn app_without_car_search() -> Application {
+fn app_without_vehicle_search() -> Application {
     panel_with::<true, false>()
 }
 
@@ -160,11 +160,11 @@ async fn global_search_groups_up_to_five_results_per_resource(app: Application) 
 
     let groups = search(&app, &admin, "FLT-000").await;
 
-    let expected = listed(&app, &admin, "/admin/resources/cars?search=FLT-000").await;
-    assert_eq!(keys(&groups), ["cars"]);
-    assert_eq!(ids(&groups, "cars"), expected[..5]);
-    assert_eq!(groups[0]["resource"]["label"], "Cars");
-    assert_eq!(groups[0]["results"][0]["href"], "/admin/resources/cars/9");
+    let expected = listed(&app, &admin, "/admin/resources/vehicles?search=FLT-000").await;
+    assert_eq!(keys(&groups), ["vehicles"]);
+    assert_eq!(ids(&groups, "vehicles"), expected[..5]);
+    assert_eq!(groups[0]["resource"]["label"], "Vehicles");
+    assert_eq!(groups[0]["results"][0]["href"], "/admin/resources/vehicles/9");
     assert!(
         groups[0]["results"][0]["title"]
             .as_str()
@@ -193,26 +193,26 @@ async fn global_search_keeps_to_the_scope(app: Application) -> laravel::Result<(
 
     let groups = search(&app, &coordinator, "FLT").await;
 
-    let expected = listed(&app, &coordinator, "/admin/resources/cars?search=FLT").await;
-    assert_eq!(ids(&groups, "cars"), expected[..expected.len().min(5)]);
+    let expected = listed(&app, &coordinator, "/admin/resources/vehicles?search=FLT").await;
+    assert_eq!(ids(&groups, "vehicles"), expected[..expected.len().min(5)]);
     Ok(())
 }
 
-#[laravel::test(app = app_denying_two_cars)]
+#[laravel::test(app = app_denying_two_vehicles)]
 async fn global_search_leaves_out_records_the_view_policy_refuses(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    assert_eq!(ids(&search(&app, &admin, "FLT-000").await, "cars"), [7, 6, 5, 4, 3]);
+    assert_eq!(ids(&search(&app, &admin, "FLT-000").await, "vehicles"), [7, 6, 5, 4, 3]);
     Ok(())
 }
 
-#[laravel::test(app = app_without_car_search)]
+#[laravel::test(app = app_without_vehicle_search)]
 async fn global_search_can_be_turned_off_per_resource(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    assert!(!keys(&search(&app, &admin, "FLT").await).contains(&"cars".to_owned()));
+    assert!(!keys(&search(&app, &admin, "FLT").await).contains(&"vehicles".to_owned()));
     Ok(())
 }
 

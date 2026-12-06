@@ -4,7 +4,7 @@ use laravel::testing::prelude::*;
 use panel::{Action, ActionInput, ErasedResource, Field, Resource};
 use serde_json::{Value, json};
 
-use app::models::{Car, Reservation, Unavailability, User};
+use app::models::{Reservation, Unavailability, User, Vehicle};
 use app::seeders;
 
 const RESERVATION_PAGE: &str = "/admin/resources/reservations/13";
@@ -234,7 +234,7 @@ async fn unknown_action_is_not_found(app: Application) -> laravel::Result<()> {
 async fn take_out_of_rotation_creates_unavailabilities(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let path = "/admin/resources/cars/actions/take-out-of-rotation";
+    let path = "/admin/resources/vehicles/actions/take-out-of-rotation";
 
     app.post(path)
         .acting_as(&admin)
@@ -244,7 +244,7 @@ async fn take_out_of_rotation_creates_unavailabilities(app: Application) -> lara
     let toast = toast_after(
         &app,
         &admin,
-        "/admin/resources/cars",
+        "/admin/resources/vehicles",
         path,
         json!({ "ids": [1, 3], "from": "2027-01-05", "until": "2027-01-06", "reason": "maintenance" }),
     )
@@ -265,36 +265,36 @@ async fn take_out_of_rotation_creates_unavailabilities(app: Application) -> lara
     Ok(())
 }
 
-async fn nothing(_user: User, _car: Car, _input: ActionInput) -> laravel::Result<()> {
+async fn nothing(_user: User, _vehicle: Vehicle, _input: ActionInput) -> laravel::Result<()> {
     Ok(())
 }
 
-macro_rules! cars_with_actions {
+macro_rules! vehicles_with_actions {
     ($name:ident, $actions:expr) => {
         struct $name;
 
         impl Resource for $name {
-            type Model = Car;
+            type Model = Vehicle;
             type User = User;
 
-            const KEY: &'static str = "cars";
-            const LABEL: &'static str = "Cars";
-            const NAME: &'static str = "Car";
+            const KEY: &'static str = "vehicles";
+            const LABEL: &'static str = "Vehicles";
+            const NAME: &'static str = "Vehicle";
 
-            fn fields() -> Vec<Field<Car, User>> {
-                vec![Field::text("Make", Car::make)]
+            fn fields() -> Vec<Field<Vehicle, User>> {
+                vec![Field::text("Make", Vehicle::make)]
             }
 
-            fn actions() -> Vec<Action<Car, User>> {
+            fn actions() -> Vec<Action<Vehicle, User>> {
                 $actions
             }
 
-            fn query() -> Builder<Car> {
-                Car::query()
+            fn query() -> Builder<Vehicle> {
+                Vehicle::query()
             }
 
-            fn record_id(car: &Car) -> u64 {
-                car.id
+            fn record_id(vehicle: &Vehicle) -> u64 {
+                vehicle.id
             }
 
             async fn view_any(_user: &User) -> laravel::Result<Access> {
@@ -305,38 +305,38 @@ macro_rules! cars_with_actions {
                 Ok(Access::allow())
             }
 
-            async fn view(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn view(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn update(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn update(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
 
-            async fn delete(_user: &User, _car: &Car) -> laravel::Result<Access> {
+            async fn delete(_user: &User, _vehicle: &Vehicle) -> laravel::Result<Access> {
                 Ok(Access::allow())
             }
         }
     };
 }
 
-cars_with_actions!(BadActionKey, vec![Action::new("Close It", "Close", nothing)]);
-cars_with_actions!(
+vehicles_with_actions!(BadActionKey, vec![Action::new("Close It", "Close", nothing)]);
+vehicles_with_actions!(
     TwoActions,
     vec![
         Action::new("close", "Close", nothing),
         Action::new("close", "Close again", nothing)
     ]
 );
-cars_with_actions!(
+vehicles_with_actions!(
     BadgeAction,
-    vec![Action::new("close", "Close", nothing).fields(vec![Field::badge("Status", Car::status)])]
+    vec![Action::new("close", "Close", nothing).fields(vec![Field::badge("Status", Vehicle::status)])]
 );
-cars_with_actions!(
+vehicles_with_actions!(
     StrayMediaAction,
     vec![Action::new("close", "Close", nothing).fields(vec![panel::media::images("Scans", "scans")])]
 );
-cars_with_actions!(
+vehicles_with_actions!(
     BulkMediaAction,
     vec![
         Action::new("close", "Close", nothing)
@@ -344,7 +344,7 @@ cars_with_actions!(
             .fields(vec![panel::media::images("Photos", "photos")])
     ]
 );
-cars_with_actions!(
+vehicles_with_actions!(
     IdsAction,
     vec![Action::new("close", "Close", nothing).fields(vec![Field::text_input("Ids", "ids")])]
 );
@@ -355,7 +355,7 @@ fn action_key_must_be_url_safe() {
 
     assert_eq!(
         error,
-        r#"panel: action key "Close It" on "cars" must start with a lowercase letter and use only lowercase letters, digits and dashes"#
+        r#"panel: action key "Close It" on "vehicles" must start with a lowercase letter and use only lowercase letters, digits and dashes"#
     );
 }
 
@@ -363,7 +363,7 @@ fn action_key_must_be_url_safe() {
 fn duplicate_action_keys_fail_boot() {
     let error = panel::Erased::<TwoActions>::default().validate().unwrap_err();
 
-    assert_eq!(error, r#"panel: two actions on "cars" use the key "close""#);
+    assert_eq!(error, r#"panel: two actions on "vehicles" use the key "close""#);
 }
 
 #[test]
@@ -372,7 +372,7 @@ fn action_fields_use_form_components() {
 
     assert_eq!(
         error,
-        r#"panel: action "close" on "cars" can't ask for "status": only text, number, select, date and media fields can"#
+        r#"panel: action "close" on "vehicles" can't ask for "status": only text, number, select, date and media fields can"#
     );
 }
 
@@ -380,7 +380,7 @@ fn action_fields_use_form_components() {
 fn action_fields_cant_be_named_ids() {
     let error = panel::Erased::<IdsAction>::default().validate().unwrap_err();
 
-    assert_eq!(error, r#"panel: action "close" on "cars" can't name a field "ids""#);
+    assert_eq!(error, r#"panel: action "close" on "vehicles" can't name a field "ids""#);
 }
 
 #[test]
@@ -389,7 +389,7 @@ fn action_media_fields_must_be_resource_media_fields() {
 
     assert_eq!(
         error,
-        r#"panel: action "close" on "cars" has media field "scans" that isn't a media field of the resource"#
+        r#"panel: action "close" on "vehicles" has media field "scans" that isn't a media field of the resource"#
     );
 }
 
@@ -399,6 +399,6 @@ fn bulk_actions_cant_have_media_fields() {
 
     assert_eq!(
         error,
-        r#"panel: bulk action "close" on "cars" can't have media field "photos""#
+        r#"panel: bulk action "close" on "vehicles" can't have media field "photos""#
     );
 }

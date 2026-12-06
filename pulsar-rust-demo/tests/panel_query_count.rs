@@ -5,7 +5,7 @@ use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 #[laravel::test]
@@ -16,7 +16,7 @@ async fn belongs_to_titles_load_in_one_query(app: Application) -> laravel::Resul
         .first_or_fail()
         .await?;
     for index in 0..30u64 {
-        laravel::model::create!(Car {
+        laravel::model::create!(Vehicle {
             location_id: index % 3 + 1,
             year: 2024,
             make: "Volvo",
@@ -45,7 +45,7 @@ async fn belongs_to_titles_load_in_one_query(app: Application) -> laravel::Resul
 
     counting.store(true, Ordering::SeqCst);
     let response = app
-        .get("/admin/resources/cars")
+        .get("/admin/resources/vehicles")
         .acting_as(&admin)
         .header("x-inertia", "true")
         .header("x-inertia-version", panel::asset_version())

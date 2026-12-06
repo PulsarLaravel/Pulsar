@@ -36,7 +36,7 @@ func seededFleet(t *testing.T) (context.Context, models.User, models.User) {
 func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 	ctx, superAdmin, _ := seededFleet(t)
 
-	values, err := admin.Cars.Read(ctx, &superAdmin, 1)
+	values, err := admin.Vehicles.Read(ctx, &superAdmin, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,9 +51,9 @@ func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 		}
 	}
 	if _, listed := values["unavailabilities"]; listed {
-		t.Fatal("Read returned the unavailabilities relation; it reads only the car's own columns")
+		t.Fatal("Read returned the unavailabilities relation; it reads only the vehicle's own columns")
 	}
-	if columns := len(admin.Cars.Fields) - 5; len(values) != columns {
+	if columns := len(admin.Vehicles.Fields) - 5; len(values) != columns {
 		t.Fatalf("Read returned %d attributes, want the %d declared column fields", len(values), columns)
 	}
 }
@@ -61,11 +61,11 @@ func TestGenericReadReturnsDeclaredFieldsOnly(t *testing.T) {
 func TestGenericUpdateWritesDeclaredFields(t *testing.T) {
 	ctx, superAdmin, _ := seededFleet(t)
 
-	if err := admin.Cars.Update(ctx, &superAdmin, 1, map[string]any{"license_plate": "NEW-0001", "mileage": 999}); err != nil {
+	if err := admin.Vehicles.Update(ctx, &superAdmin, 1, map[string]any{"license_plate": "NEW-0001", "mileage": 999}); err != nil {
 		t.Fatal(err)
 	}
 
-	values, err := admin.Cars.Read(ctx, &superAdmin, 1)
+	values, err := admin.Vehicles.Read(ctx, &superAdmin, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"cars", "companies", "drivers", "locations", "reservations", "unavailabilities", "users", "activity", "roles", "permissions"}
+	want := []string{"vehicles", "companies", "drivers", "locations", "reservations", "unavailabilities", "users", "activity", "roles", "permissions"}
 	got := []string{}
 	for _, item := range page.Props["navigation"].([]any) {
 		described := item.(map[string]any)
@@ -105,39 +105,39 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 func TestUpdateIgnoresUndeclaredAttributes(t *testing.T) {
 	ctx, superAdmin, _ := seededFleet(t)
 
-	err := admin.Cars.Update(ctx, &superAdmin, 1, map[string]any{"status": "out"})
+	err := admin.Vehicles.Update(ctx, &superAdmin, 1, map[string]any{"status": "out"})
 	assertFieldError(t, err, "status")
 
-	car, err := model.Find[models.Car](ctx, 1)
+	vehicle, err := model.Find[models.Vehicle](ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if car.Status != "available" {
-		t.Fatalf("status = %q after a rejected update, want available", car.Status)
+	if vehicle.Status != "available" {
+		t.Fatalf("status = %q after a rejected update, want available", vehicle.Status)
 	}
 }
 
 func TestExplicitUserNoSession(t *testing.T) {
 	ctx, superAdmin, coordinator := seededFleet(t)
-	const acmeCar, globexCar = 1, 6
+	const acmeVehicle, globexVehicle = 1, 6
 
 	acme := panel.WithTeam(ctx, "1")
-	_, err := admin.Cars.Read(acme, &coordinator, globexCar)
+	_, err := admin.Vehicles.Read(acme, &coordinator, globexVehicle)
 	var status interface{ StatusCode() int }
 	if !errors.As(err, &status) || (status.StatusCode() != http.StatusForbidden && status.StatusCode() != http.StatusNotFound) {
-		t.Fatalf("coordinator reading a Globex car: err = %v, want a 403 or 404", err)
+		t.Fatalf("coordinator reading a Globex vehicle: err = %v, want a 403 or 404", err)
 	}
 
-	if _, err := admin.Cars.Read(ctx, &superAdmin, globexCar); err != nil {
-		t.Fatalf("super-admin reading a Globex car: %v", err)
+	if _, err := admin.Vehicles.Read(ctx, &superAdmin, globexVehicle); err != nil {
+		t.Fatalf("super-admin reading a Globex vehicle: %v", err)
 	}
-	if _, err := admin.Cars.Read(acme, &coordinator, acmeCar); err != nil {
-		t.Fatalf("coordinator reading an Acme car: %v", err)
+	if _, err := admin.Vehicles.Read(acme, &coordinator, acmeVehicle); err != nil {
+		t.Fatalf("coordinator reading an Acme vehicle: %v", err)
 	}
 }
 
 func TestDemoResourcesDeclareRealColumns(t *testing.T) {
-	for _, resource := range []interface{ Validate() error }{admin.Cars, admin.Companies, admin.Drivers, admin.Locations} {
+	for _, resource := range []interface{ Validate() error }{admin.Vehicles, admin.Companies, admin.Drivers, admin.Locations} {
 		if err := resource.Validate(); err != nil {
 			t.Fatal(err)
 		}
@@ -147,14 +147,14 @@ func TestDemoResourcesDeclareRealColumns(t *testing.T) {
 func TestUpdateRejectsValuesOfTheWrongType(t *testing.T) {
 	ctx, superAdmin, _ := seededFleet(t)
 
-	assertFieldError(t, admin.Cars.Update(ctx, &superAdmin, 1, map[string]any{"mileage": "lots"}), "mileage")
-	assertFieldError(t, admin.Cars.Update(ctx, &superAdmin, 1, map[string]any{"license_plate": nil}), "license_plate")
+	assertFieldError(t, admin.Vehicles.Update(ctx, &superAdmin, 1, map[string]any{"mileage": "lots"}), "mileage")
+	assertFieldError(t, admin.Vehicles.Update(ctx, &superAdmin, 1, map[string]any{"license_plate": nil}), "license_plate")
 
-	car, err := model.Find[models.Car](ctx, 1)
+	vehicle, err := model.Find[models.Vehicle](ctx, 1)
 	if err != nil {
-		t.Fatalf("car 1 no longer loads after rejected updates: %v", err)
+		t.Fatalf("vehicle 1 no longer loads after rejected updates: %v", err)
 	}
-	if car.Mileage != 8250 || car.LicensePlate != "FLT-0001" {
-		t.Fatalf("car 1 = mileage %d plate %q, want the seeded 8250 / FLT-0001", car.Mileage, car.LicensePlate)
+	if vehicle.Mileage != 8250 || vehicle.LicensePlate != "FLT-0001" {
+		t.Fatalf("vehicle 1 = mileage %d plate %q, want the seeded 8250 / FLT-0001", vehicle.Mileage, vehicle.LicensePlate)
 	}
 }

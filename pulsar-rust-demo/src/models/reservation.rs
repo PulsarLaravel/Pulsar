@@ -1,13 +1,13 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Dates, Timestamp, ToSpan};
 
-use crate::models::{Car, Driver, User};
+use crate::models::{Driver, User, Vehicle};
 
 #[model]
 pub struct Reservation {
     pub id: u64,
     pub user_id: u64,
-    pub car_id: u64,
+    pub vehicle_id: u64,
     pub driver_id: Option<u64>,
     pub starts_at: Timestamp,
     pub ends_at: Timestamp,
@@ -32,7 +32,7 @@ pub struct Reservation {
     #[belongs_to]
     pub user: BelongsTo<User>,
     #[belongs_to]
-    pub car: BelongsTo<Car>,
+    pub vehicle: BelongsTo<Vehicle>,
     #[belongs_to]
     pub driver: BelongsTo<Option<Driver>>,
 }
@@ -45,7 +45,7 @@ impl ReservationFactory {
         let starts_at = fake.future(30.days());
         create!(Reservation {
             user: User::factory().executive(),
-            car: Car::factory(),
+            vehicle: Vehicle::factory(),
             starts_at: starts_at,
             ends_at: starts_at.plus(48.hours()),
             status: "pending",

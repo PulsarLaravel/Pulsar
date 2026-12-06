@@ -31,7 +31,7 @@ event: content_block_stop
 data: {"type":"content_block_stop","index":1}
 
 event: content_block_start
-data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"cars_search","input":{}}}
+data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"vehicles_search","input":{}}}
 
 event: content_block_delta
 data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"filters\": {\"fuel_"}}
@@ -43,7 +43,7 @@ event: content_block_stop
 data: {"type":"content_block_stop","index":2}
 
 event: content_block_start
-data: {"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"toolu_2","name":"cars_get","input":{}}}
+data: {"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"toolu_2","name":"vehicles_get","input":{}}}
 
 event: content_block_delta
 data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"{\"id\": 4"}}
@@ -52,7 +52,7 @@ event: content_block_stop
 data: {"type":"content_block_stop","index":3}
 
 event: content_block_start
-data: {"type":"content_block_start","index":4,"content_block":{"type":"tool_use","id":"toolu_3","name":"cars_get","input":{}}}
+data: {"type":"content_block_start","index":4,"content_block":{"type":"tool_use","id":"toolu_3","name":"vehicles_get","input":{}}}
 
 event: content_block_stop
 data: {"type":"content_block_stop","index":4}
@@ -69,8 +69,8 @@ fn request() -> Request {
     Request {
         system: "You are the assistant.".to_owned(),
         tools: vec![json!({
-            "name": "cars_search",
-            "description": "Search cars.",
+            "name": "vehicles_search",
+            "description": "Search vehicles.",
             "input_schema": { "type": "object", "properties": {} },
         })],
         messages: vec![json!({ "role": "user", "content": [{ "type": "text", "text": "Hello" }] })],
@@ -127,7 +127,7 @@ async fn sends_and_accumulates() -> laravel::Result<()> {
     assert_eq!(body["output_config"], json!({ "effort": "medium" }));
     assert_eq!(body["cache_control"], json!({ "type": "ephemeral" }));
     assert_eq!(body["tools"][0]["eager_input_streaming"], true);
-    assert_eq!(body["tools"][0]["name"], "cars_search");
+    assert_eq!(body["tools"][0]["name"], "vehicles_search");
     assert!(body.get("thinking").is_none());
     assert_eq!(*deltas.lock().expect("the deltas"), ["Let me ", "look."]);
     assert_eq!(response.stop_reason, "tool_use");
@@ -136,9 +136,9 @@ async fn sends_and_accumulates() -> laravel::Result<()> {
         vec![
             json!({ "type": "thinking", "thinking": "", "signature": "sig-abc" }),
             json!({ "type": "text", "text": "Let me look." }),
-            json!({ "type": "tool_use", "id": "toolu_1", "name": "cars_search", "input": { "filters": { "fuel_type": "ev" } } }),
-            json!({ "type": "tool_use", "id": "toolu_2", "name": "cars_get", "input": {} }),
-            json!({ "type": "tool_use", "id": "toolu_3", "name": "cars_get", "input": {} }),
+            json!({ "type": "tool_use", "id": "toolu_1", "name": "vehicles_search", "input": { "filters": { "fuel_type": "ev" } } }),
+            json!({ "type": "tool_use", "id": "toolu_2", "name": "vehicles_get", "input": {} }),
+            json!({ "type": "tool_use", "id": "toolu_3", "name": "vehicles_get", "input": {} }),
         ]
     );
     assert_eq!(response.invalid, ["toolu_2"]);

@@ -6,11 +6,11 @@ use spatie_medialibrary::MediaLibrary;
 use spatie_permission::{PermissionConfig, TeamRole};
 
 use crate::admin::{
-    CarsResource, CompaniesResource, DriversResource, FindAvailableCars, FleetActivity, FleetPermissions,
-    LocationsResource, ReservationsResource, UnavailabilitiesResource, UsersResource, fleet, observe_fleet, teams,
+    CompaniesResource, DriversResource, FindAvailableVehicles, FleetActivity, FleetPermissions, LocationsResource,
+    ReservationsResource, UnavailabilitiesResource, UsersResource, VehiclesResource, fleet, observe_fleet, teams,
 };
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::models::{Car, Company, Driver, User};
+use crate::models::{Company, Driver, User, Vehicle};
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -26,7 +26,7 @@ pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<
     panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<HandleInertiaRequests>()
-        .resource::<CarsResource>()
+        .resource::<VehiclesResource>()
         .resource::<CompaniesResource>()
         .resource::<DriversResource>()
         .resource::<LocationsResource>()
@@ -34,7 +34,7 @@ pub fn panel_with<C: Permissions<User = User>>() -> panel::PanelServiceProvider<
         .resource::<UnavailabilitiesResource>()
         .resource::<UsersResource<C>>()
         .activity::<FleetActivity>()
-        .tool::<FindAvailableCars>()
+        .tool::<FindAvailableVehicles>()
         .permissions::<C>()
         .markdown()
         .teams(teams)
@@ -71,9 +71,9 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
         })
         .with_events(|events, _| {
             observe_fleet(events);
-            panel::tags::listen::<Car>(events);
+            panel::tags::listen::<Vehicle>(events);
             panel::tags::listen::<Driver>(events);
-            panel::media::listen::<Car>(events);
+            panel::media::listen::<Vehicle>(events);
             panel::media::listen::<Company>(events);
         })
         .with_services(|services| {
@@ -102,7 +102,7 @@ pub fn configure_with(panel: panel::PanelServiceProvider<User>) -> ApplicationBu
 pub fn media_library(config: &laravel::config::Config) -> MediaLibrary {
     let mut library = MediaLibrary::from_config(config);
     panel::media::private_disk(&mut library);
-    panel::media::register::<CarsResource>(&mut library);
+    panel::media::register::<VehiclesResource>(&mut library);
     panel::media::register::<CompaniesResource>(&mut library);
     panel::media::register::<ReservationsResource>(&mut library);
 

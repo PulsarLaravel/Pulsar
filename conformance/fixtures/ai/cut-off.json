@@ -3,9 +3,9 @@
   "turns": [
     {
       "send": {
-        "text": "Delete car 1",
+        "text": "Delete vehicle 1",
         "context": {
-          "resource": "cars",
+          "resource": "vehicles",
           "record": 1,
           "search": "",
           "filters": {}
@@ -24,7 +24,7 @@
             {
               "type": "tool_use",
               "id": "toolu_1",
-              "name": "cars_delete",
+              "name": "vehicles_delete",
               "input": {
                 "id": 1
               }
@@ -60,7 +60,7 @@
       ]
     }
   ],
-  "resource": "cars",
+  "resource": "vehicles",
   "transcript": [
     {
       "type": "user"

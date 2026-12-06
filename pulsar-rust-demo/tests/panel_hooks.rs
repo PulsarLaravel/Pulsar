@@ -5,7 +5,7 @@ use laravel::model::{Created, Deleted, Updated};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use app::models::{Car, Reservation, User};
+use app::models::{Reservation, User, Vehicle};
 use app::seeders;
 
 const ACME_LOCATION: u64 = 1;
@@ -18,7 +18,7 @@ async fn user(email: &str) -> laravel::Result<User> {
     User::query().filter(User::email.eq(email)).first_or_fail().await
 }
 
-fn new_car(vin: &str, plate: &str) -> Value {
+fn new_vehicle(vin: &str, plate: &str) -> Value {
     json!({
         "year": 2024,
         "make": "Volvo",
@@ -54,17 +54,17 @@ fn failing_actions() -> Application {
     .create()
 }
 
-fn listening_to_cars() -> Application {
+fn listening_to_vehicles() -> Application {
     app::testing::configure_with(app::panel())
         .with_events(|events, _| {
-            events.listen_at_dispatch(async |event: Event<Created<Car>>| -> laravel::Result<()> {
+            events.listen_at_dispatch(async |event: Event<Created<Vehicle>>| -> laravel::Result<()> {
                 EVENTS
                     .lock()
                     .expect("the event lock")
                     .push(format!("created {}", event.model.id));
                 Ok(())
             });
-            events.listen_at_dispatch(async |event: Event<Updated<Car>>| -> laravel::Result<()> {
+            events.listen_at_dispatch(async |event: Event<Updated<Vehicle>>| -> laravel::Result<()> {
                 let columns: Vec<&str> = event.changes.columns().collect();
                 EVENTS.lock().expect("the event lock").push(format!(
                     "updated {} {}",
@@ -73,7 +73,7 @@ fn listening_to_cars() -> Application {
                 ));
                 Ok(())
             });
-            events.listen_at_dispatch(async |event: Event<Deleted<Car>>| -> laravel::Result<()> {
+            events.listen_at_dispatch(async |event: Event<Deleted<Vehicle>>| -> laravel::Result<()> {
                 EVENTS
                     .lock()
                     .expect("the event lock")
@@ -119,25 +119,25 @@ async fn action_ran_error_rolls_the_action_back(app: Application) -> laravel::Re
     Ok(())
 }
 
-#[laravel::test(app = listening_to_cars)]
+#[laravel::test(app = listening_to_vehicles)]
 async fn panel_writes_dispatch_model_events(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .json(new_vehicle("VOLVO000000000004", "NEW-0005"))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
-    app.put("/admin/resources/cars/13")
+        .assert_redirect_to("/admin/resources/vehicles/13");
+    app.put("/admin/resources/vehicles/13")
         .acting_as(&admin)
         .json(json!({ "mileage": 99001 }))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
-    app.delete("/admin/resources/cars/13")
+        .assert_redirect_to("/admin/resources/vehicles/13");
+    app.delete("/admin/resources/vehicles/13")
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/resources/cars");
+        .assert_redirect_to("/admin/resources/vehicles");
 
     assert_eq!(
         *EVENTS.lock().expect("the event lock"),
@@ -156,10 +156,10 @@ async fn in_panel_is_false_outside_a_request(_app: Application) -> laravel::Resu
 #[laravel::test(app = app::testing::create)]
 async fn column_helpers_read_declared_columns_only(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
-    let car = Car::find_or_fail(1_u64).await?;
+    let vehicle = Vehicle::find_or_fail(1_u64).await?;
 
-    let values = panel::column_values::<app::admin::CarsResource>(&car);
-    let labels = panel::column_labels::<app::admin::CarsResource>();
+    let values = panel::column_values::<app::admin::VehiclesResource>(&vehicle);
+    let labels = panel::column_labels::<app::admin::VehiclesResource>();
 
     assert_eq!(values["mileage"], json!(8250));
     assert!(!values.contains_key("unavailabilities"));

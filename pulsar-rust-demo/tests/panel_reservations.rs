@@ -3,7 +3,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::Value;
 
-use app::models::{Car, Reservation, User};
+use app::models::{Reservation, User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -37,9 +37,9 @@ async fn reservation_at(
     ends_at: Timestamp,
     flight: Option<&str>,
 ) -> laravel::Result<Reservation> {
-    let car = Car::find_or_fail(1).await?;
+    let vehicle = Vehicle::find_or_fail(1).await?;
     create!(Reservation::factory() {
-        car: &car,
+        vehicle: &vehicle,
         starts_at: starts_at,
         ends_at: ends_at,
         status: status,

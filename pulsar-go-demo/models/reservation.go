@@ -5,7 +5,7 @@ import "time"
 type Reservation struct {
 	ID               int64      `json:"id"`
 	UserID           int64      `json:"user_id"`
-	CarID            int64      `json:"car_id"`
+	VehicleID        int64      `json:"vehicle_id"`
 	DriverID         *int64     `json:"driver_id"`
 	StartsAt         time.Time  `json:"starts_at"`
 	EndsAt           time.Time  `json:"ends_at"`
@@ -24,7 +24,7 @@ type Reservation struct {
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 
-	User   *User   `json:"user,omitzero" model:"belongs_to"`
-	Car    *Car    `json:"car,omitzero" model:"belongs_to"`
-	Driver *Driver `json:"driver,omitzero" model:"belongs_to"`
+	User    *User    `json:"user,omitzero" model:"belongs_to"`
+	Vehicle *Vehicle `json:"vehicle,omitzero" model:"belongs_to"`
+	Driver  *Driver  `json:"driver,omitzero" model:"belongs_to"`
 }

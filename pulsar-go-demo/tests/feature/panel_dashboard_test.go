@@ -52,25 +52,25 @@ func TestHomeShowsTheFleetOverview(t *testing.T) {
 	if page.Props["dashboard"].(map[string]any)["key"] != "fleet" {
 		t.Fatalf("dashboard = %v, want fleet", page.Props["dashboard"])
 	}
-	want := []string{"cars-out", "completed", "reservations-per-day", "cars-by-status", "cars-by-fuel", "utilization"}
+	want := []string{"vehicles-out", "completed", "reservations-per-day", "vehicles-by-status", "vehicles-by-fuel", "utilization"}
 	if keys := metricKeys(page); !slices.Equal(keys, want) {
 		t.Fatalf("metrics = %v, want %v", keys, want)
 	}
 	validatePageProps(t, "dashboard", page.Props)
 }
 
-func TestCarsOutCountsActiveReservationsToday(t *testing.T) {
+func TestVehiclesOutCountsActiveReservationsToday(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	before := metricsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin"))["cars-out"]["value"].(float64)
+	before := metricsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin"))["vehicles-out"]["value"].(float64)
 	now := date.Now(client.Context()).UTC()
 	reservationAt(t, client, "active", now.Add(-time.Hour), now.Add(time.Hour), "")
 	reservationAt(t, client, "pending", now.Add(-time.Hour), now.Add(time.Hour), "")
 
-	after := metricsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin"))["cars-out"]
+	after := metricsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin"))["vehicles-out"]
 
 	if after["value"].(float64) != before+1 || after["previous"] != nil || after["range"] != nil {
-		t.Fatalf("cars-out = %v, want %v and no comparison", after, before+1)
+		t.Fatalf("vehicles-out = %v, want %v and no comparison", after, before+1)
 	}
 }
 
@@ -128,11 +128,11 @@ func TestBogusRangeFallsBackToTheFirst(t *testing.T) {
 	}
 }
 
-func TestPartitionCountsOnlyTheCoordinatorsCars(t *testing.T) {
+func TestPartitionCountsOnlyTheCoordinatorsVehicles(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	slices := metricsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin"))["cars-by-status"]["slices"].([]any)
+	slices := metricsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin"))["vehicles-by-status"]["slices"].([]any)
 
 	want := []any{
 		map[string]any{"value": "available", "label": "Available", "count": float64(3)},
@@ -151,13 +151,13 @@ func TestUtilizationIsPerLocationInScope(t *testing.T) {
 	bars := metricsOf(t, visitPanelPage(t, client.ActingAs(&coordinator), "/admin"))["utilization"]["bars"].([]any)
 
 	var labels []string
-	var cars float64
+	var vehicles float64
 	for _, bar := range bars {
 		labels = append(labels, bar.(map[string]any)["label"].(string))
-		cars += bar.(map[string]any)["target"].(float64)
+		vehicles += bar.(map[string]any)["target"].(float64)
 	}
-	if !slices.Equal(labels, []string{"Acme JFK Garage", "Acme Loop Garage", "Acme O'Hare Garage"}) || cars != 5 {
-		t.Fatalf("bars = %v, want Acme's three locations and five cars", bars)
+	if !slices.Equal(labels, []string{"Acme JFK Garage", "Acme Loop Garage", "Acme O'Hare Garage"}) || vehicles != 5 {
+		t.Fatalf("bars = %v, want Acme's three locations and five vehicles", bars)
 	}
 }
 

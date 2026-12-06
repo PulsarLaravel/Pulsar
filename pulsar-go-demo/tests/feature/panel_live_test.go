@@ -77,10 +77,10 @@ func assertLiveOn(t *testing.T, page livePage, prop, channel string) {
 
 func TestIndexPropsAreLive(t *testing.T) {
 	client, _ := liveClient(t)
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles")
 
-	assertLiveOn(t, page, "rows", "panel.cars")
-	assertLiveOn(t, page, "pagination", "panel.cars")
+	assertLiveOn(t, page, "rows", "panel.vehicles")
+	assertLiveOn(t, page, "pagination", "panel.vehicles")
 	if len(page.LiveProps) != 2 {
 		t.Fatalf("liveProps = %v, want rows and pagination", page.LiveProps)
 	}
@@ -96,9 +96,9 @@ func TestLensPropsAreLive(t *testing.T) {
 
 func TestDetailRecordAndRelationsAreLive(t *testing.T) {
 	client, _ := liveClient(t)
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars/1")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles/1")
 
-	assertLiveOn(t, page, "record", "panel.cars")
+	assertLiveOn(t, page, "record", "panel.vehicles")
 	assertLiveOn(t, page, "relations.unavailabilities", "panel.unavailabilities")
 }
 
@@ -111,7 +111,7 @@ func TestDashboardMetricsAreLiveOnThePanelChannel(t *testing.T) {
 
 func TestSharedLiveConfig(t *testing.T) {
 	client, _ := liveClient(t)
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles")
 
 	live := page.Props["panel"].(map[string]any)["live"]
 	want := map[string]any{"key": "pulsar-key", "host": "localhost", "port": float64(8080), "scheme": "http", "auth_endpoint": "/admin/broadcasting/auth"}
@@ -128,7 +128,7 @@ func TestSharedLiveConfig(t *testing.T) {
 
 func TestNoLivePropsWithoutReverb(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles")
 
 	if len(page.LiveProps) != 0 {
 		t.Fatalf("liveProps = %v, want none without Reverb", page.LiveProps)
@@ -140,7 +140,7 @@ func TestNoLivePropsWithoutReverb(t *testing.T) {
 
 func TestLiveFalseOnThePanelTurnsItOff(t *testing.T) {
 	client, _ := liveClient(t, func(options *panel.Options) { options.Live(false) })
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles")
 
 	if len(page.LiveProps) != 0 {
 		t.Fatalf("liveProps = %v, want none", page.LiveProps)
@@ -160,7 +160,7 @@ func TestAdminLiveEnvFalseTurnsItOff(t *testing.T) {
 	client := tests.NewWith(t, options, laraveltest.Env(env))
 	broadcasts := broadcasttest.New(client)
 	client.Seed("fleet")
-	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/cars")
+	page := visitLivePage(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/vehicles")
 
 	if len(page.LiveProps) != 0 {
 		t.Fatalf("liveProps = %v, want none", page.LiveProps)
@@ -176,15 +176,15 @@ func TestAdminLiveEnvFalseTurnsItOff(t *testing.T) {
 func TestLiveFalseOnAResourceTurnsItOff(t *testing.T) {
 	client, _ := liveClient(t, func(options *panel.Options) {
 		for index, definition := range options.Resources {
-			if definition.ResourceKey() == "cars" {
-				options.Resources[index] = admin.Cars.Live(false)
+			if definition.ResourceKey() == "vehicles" {
+				options.Resources[index] = admin.Vehicles.Live(false)
 			}
 		}
 	})
 	signedIn := actingAsFleetUser(t, client, "admin@fleet.test")
 
-	if page := visitLivePage(t, signedIn, "/admin/resources/cars"); len(page.LiveProps) != 0 {
-		t.Fatalf("cars liveProps = %v, want none", page.LiveProps)
+	if page := visitLivePage(t, signedIn, "/admin/resources/vehicles"); len(page.LiveProps) != 0 {
+		t.Fatalf("vehicles liveProps = %v, want none", page.LiveProps)
 	}
 	assertLiveOn(t, visitLivePage(t, signedIn, "/admin/resources/drivers"), "rows", "panel.drivers")
 }
@@ -237,7 +237,7 @@ func TestChannelAuthAllowsViewers(t *testing.T) {
 	client, _ := liveClient(t)
 	signedIn := actingAsFleetUser(t, client, "coordinator@acme.test")
 
-	for _, channel := range []string{"private-panel", "private-panel.cars"} {
+	for _, channel := range []string{"private-panel", "private-panel.vehicles"} {
 		if status := authorizeChannel(signedIn, channel); status != 200 {
 			t.Fatalf("%s = %d, want 200", channel, status)
 		}

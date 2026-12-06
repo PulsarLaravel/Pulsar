@@ -4,12 +4,12 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use spatie_opening_hours::chrono::DateTime;
 
-use crate::fleet::{car_available, driver_available};
-use crate::models::{Car, Driver, Location, Reservation, User};
+use crate::fleet::{driver_available, vehicle_available};
+use crate::models::{Driver, Location, Reservation, User, Vehicle};
 
 pub struct ReservationInput {
     pub user_id: u64,
-    pub car_id: u64,
+    pub vehicle_id: u64,
     pub driver_id: Option<u64>,
     pub starts_at: Timestamp,
     pub ends_at: Timestamp,
@@ -24,25 +24,25 @@ pub async fn validate_reservation(input: &ReservationInput) -> laravel::Result<(
     }
 
     let user = User::find(input.user_id).await?;
-    let car = Car::find(input.car_id).await?;
+    let vehicle = Vehicle::find(input.vehicle_id).await?;
     if user.is_none() {
         errors.add("user_id", "That executive does not exist.");
     }
-    if car.is_none() {
-        errors.add("car_id", "That car does not exist.");
+    if vehicle.is_none() {
+        errors.add("vehicle_id", "That vehicle does not exist.");
     }
-    let (Some(user), Some(car)) = (user, car) else {
+    let (Some(user), Some(vehicle)) = (user, vehicle) else {
         return Err(errors.into());
     };
 
-    let location = Location::find_or_fail(car.location_id).await?;
+    let location = Location::find_or_fail(vehicle.location_id).await?;
 
     if user.company_id != Some(location.company_id) {
-        errors.add("car_id", "That car does not exist.");
+        errors.add("vehicle_id", "That vehicle does not exist.");
         return Err(errors.into());
     }
-    if !car_available(car.id, input.starts_at, input.ends_at, 0).await? {
-        errors.add("car_id", "That car is not available for those dates.");
+    if !vehicle_available(vehicle.id, input.starts_at, input.ends_at, 0).await? {
+        errors.add("vehicle_id", "That vehicle is not available for those dates.");
     }
     if !open_at(&location, input.starts_at)? {
         errors.add("starts_at", "The pickup is outside the location's opening hours.");
@@ -93,8 +93,8 @@ fn open_at(location: &Location, moment: Timestamp) -> laravel::Result<bool> {
 pub async fn check_out(reservation_id: u64, odometer: i64, fuel: i64, notes: &str) -> laravel::Result<()> {
     db::transaction(async |_| {
         let mut reservation = reservation_in(reservation_id, "pending").await?;
-        let car = Car::find_or_fail(reservation.car_id).await?;
-        check_readings(odometer, car.mileage, "the car's recorded mileage", fuel)?;
+        let vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
+        check_readings(odometer, vehicle.mileage, "the vehicle's recorded mileage", fuel)?;
         update!(reservation {
             status: "active",
             check_out_at: Some(laravel::now()),
@@ -111,8 +111,8 @@ pub async fn check_out(reservation_id: u64, odometer: i64, fuel: i64, notes: &st
 pub async fn check_in(reservation_id: u64, odometer: i64, fuel: i64, notes: &str, damage: &str) -> laravel::Result<()> {
     db::transaction(async |_| {
         let mut reservation = reservation_in(reservation_id, "active").await?;
-        let mut car = Car::find_or_fail(reservation.car_id).await?;
-        let checked_out = reservation.check_out_odometer.unwrap_or(car.mileage);
+        let mut vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
+        let checked_out = reservation.check_out_odometer.unwrap_or(vehicle.mileage);
         check_readings(odometer, checked_out, "the check-out reading", fuel)?;
         let damage_report = (!damage.is_empty()).then(|| damage.to_string());
         update!(reservation {
@@ -124,7 +124,7 @@ pub async fn check_in(reservation_id: u64, odometer: i64, fuel: i64, notes: &str
             damage_report: damage_report,
         })
         .await?;
-        update!(car { mileage: odometer }).await?;
+        update!(vehicle { mileage: odometer }).await?;
         Ok(())
     })
     .await
@@ -159,13 +159,13 @@ fn check_readings(odometer: i64, minimum: i64, minimum_label: &str, fuel: i64) -
 pub async fn assign_driver(reservation_id: u64, driver_id: u64) -> laravel::Result<()> {
     db::transaction(async |_| {
         let mut reservation = reservation_in(reservation_id, "pending").await?;
-        let car = Car::find_or_fail(reservation.car_id).await?;
+        let vehicle = Vehicle::find_or_fail(reservation.vehicle_id).await?;
         let Some(driver) = Driver::find(driver_id).await? else {
             return Err(InvalidInput::new()
                 .with("driver_id", "That driver does not exist.")
                 .into());
         };
-        if driver.location_id != car.location_id {
+        if driver.location_id != vehicle.location_id {
             return Err(InvalidInput::new()
                 .with("driver_id", "That driver is based at another location.")
                 .into());

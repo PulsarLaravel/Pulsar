@@ -1,5 +1,4 @@
 mod activity;
-mod cars;
 mod companies;
 mod dashboards;
 mod drivers;
@@ -10,9 +9,9 @@ mod teams;
 mod tools;
 mod unavailabilities;
 mod users;
+mod vehicles;
 
 pub use activity::{FleetActivity, observe_fleet};
-pub use cars::CarsResource;
 pub use companies::CompaniesResource;
 pub use dashboards::fleet;
 pub use drivers::DriversResource;
@@ -20,6 +19,7 @@ pub use locations::LocationsResource;
 pub use permissions::{FleetPermissions, assign_role};
 pub use reservations::ReservationsResource;
 pub use teams::teams;
-pub use tools::FindAvailableCars;
+pub use tools::FindAvailableVehicles;
 pub use unavailabilities::UnavailabilitiesResource;
 pub use users::UsersResource;
+pub use vehicles::VehiclesResource;

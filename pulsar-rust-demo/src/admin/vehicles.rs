@@ -14,79 +14,79 @@ use serde_json::json;
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, UnavailabilitiesResource};
-use crate::models::{Car, Reservation, Unavailability, User};
-use crate::policies::CarPolicy;
+use crate::models::{Reservation, Unavailability, User, Vehicle};
+use crate::policies::VehiclePolicy;
 
-pub struct CarsResource;
+pub struct VehiclesResource;
 
-impl Resource for CarsResource {
-    type Model = Car;
+impl Resource for VehiclesResource {
+    type Model = Vehicle;
     type User = User;
 
-    const KEY: &'static str = "cars";
-    const LABEL: &'static str = "Cars";
+    const KEY: &'static str = "vehicles";
+    const LABEL: &'static str = "Vehicles";
     const GROUP: Option<&'static str> = Some("Fleet");
     const ICON: Option<&'static str> = Some("car");
-    const NAME: &'static str = "Car";
+    const NAME: &'static str = "Vehicle";
 
-    fn fields() -> Vec<Field<Car, User>> {
+    fn fields() -> Vec<Field<Vehicle, User>> {
         vec![
-            Field::number("Year", Car::year).required().min(1990).max(2100),
-            Field::text("Make", Car::make).required().max(60).searchable(),
-            Field::text("Model", Car::model).required().max(60).searchable(),
-            Field::text("VIN", Car::vin)
+            Field::number("Year", Vehicle::year).required().min(1990).max(2100),
+            Field::text("Make", Vehicle::make).required().max(60).searchable(),
+            Field::text("Model", Vehicle::model).required().max(60).searchable(),
+            Field::text("VIN", Vehicle::vin)
                 .required()
                 .max(17)
                 .unique()
                 .searchable()
                 .hide_from_index(),
-            Field::text("License plate", Car::license_plate)
+            Field::text("License plate", Vehicle::license_plate)
                 .required()
                 .max(12)
                 .unique()
                 .searchable()
                 .messages([
-                    ("required", "Every car needs a license plate."),
-                    ("unique", "That plate is already registered to another car."),
+                    ("required", "Every vehicle needs a license plate."),
+                    ("unique", "That plate is already registered to another vehicle."),
                 ]),
-            Field::belongs_to::<LocationsResource>("Location", Car::location_id)
+            Field::belongs_to::<LocationsResource>("Location", Vehicle::location_id)
                 .required()
                 .filterable(),
-            Field::color("Color", Car::color).hide_from_index(),
-            Field::number("Mileage", Car::mileage)
+            Field::color("Color", Vehicle::color).hide_from_index(),
+            Field::number("Mileage", Vehicle::mileage)
                 .required()
                 .min(0)
                 .suffix("mi")
                 .grouped(),
-            Field::select("Fuel type", Car::fuel_type, fuel_options)
+            Field::select("Fuel type", Vehicle::fuel_type, fuel_options)
                 .required()
                 .filterable(),
-            Field::number("Seats", Car::seats)
+            Field::number("Seats", Vehicle::seats)
                 .required()
                 .min(1)
                 .max(9)
                 .hide_from_index(),
-            Field::badge("Status", Car::status)
+            Field::badge("Status", Vehicle::status)
                 .map([("available", "success"), ("out", "info"), ("maintenance", "warning")])
                 .filterable(),
-            panel::tags::field::<CarsResource>("Features", "features", "features"),
-            Field::markdown("Notes", Car::notes),
+            panel::tags::field::<VehiclesResource>("Features", "features", "features"),
+            Field::markdown("Notes", Vehicle::notes),
             panel::media::images("Photos", "photos").accept(["image/jpeg", "image/png"]),
             panel::media::file("Registration", "registration").accept(["application/pdf"]),
-            Field::datetime("Updated", Car::updated_at),
+            Field::datetime("Updated", Vehicle::updated_at),
             Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable"),
-            panel::activity::field::<super::FleetActivity, Car>(),
+            panel::activity::field::<super::FleetActivity, Vehicle>(),
         ]
     }
 
-    fn filters() -> Vec<Filter<Car, User>> {
+    fn filters() -> Vec<Filter<Vehicle, User>> {
         vec![
             Filter::date_range("available", "Available between", available_between),
-            panel::tags::filter::<CarsResource>("feature", "Feature", "features"),
+            panel::tags::filter::<VehiclesResource>("feature", "Feature", "features"),
         ]
     }
 
-    fn actions() -> Vec<Action<Car, User>> {
+    fn actions() -> Vec<Action<Vehicle, User>> {
         vec![
             Action::new("take-out-of-rotation", "Take out of rotation", take_out_of_rotation)
                 .bulk()
@@ -98,60 +98,65 @@ impl Resource for CarsResource {
         ]
     }
 
-    fn lenses() -> Vec<Lens<Car, User>> {
+    fn lenses() -> Vec<Lens<Vehicle, User>> {
         vec![
             Lens::new("high-mileage", "High mileage", |_user, query| {
-                query.filter(Car::mileage.ge(20_000)).order_by(Car::mileage.desc())
+                query
+                    .filter(Vehicle::mileage.ge(20_000))
+                    .order_by(Vehicle::mileage.desc())
             })
             .fields(vec![
-                Field::number("Year", Car::year),
-                Field::text("Make", Car::make),
-                Field::text("Model", Car::model),
-                Field::text("License plate", Car::license_plate),
-                Field::belongs_to::<LocationsResource>("Location", Car::location_id),
-                Field::number("Mileage", Car::mileage).suffix("mi").grouped(),
+                Field::number("Year", Vehicle::year),
+                Field::text("Make", Vehicle::make),
+                Field::text("Model", Vehicle::model),
+                Field::text("License plate", Vehicle::license_plate),
+                Field::belongs_to::<LocationsResource>("Location", Vehicle::location_id),
+                Field::number("Mileage", Vehicle::mileage).suffix("mi").grouped(),
             ]),
         ]
     }
 
-    fn query() -> Builder<Car> {
-        Car::query()
+    fn query() -> Builder<Vehicle> {
+        Vehicle::query()
     }
 
-    fn record_id(car: &Car) -> u64 {
-        car.id
+    fn record_id(vehicle: &Vehicle) -> u64 {
+        vehicle.id
     }
 
-    fn title(car: &Car) -> String {
-        format!("{} {} {} · {}", car.year, car.make, car.model, car.license_plate)
+    fn title(vehicle: &Vehicle) -> String {
+        format!(
+            "{} {} {} · {}",
+            vehicle.year, vehicle.make, vehicle.model, vehicle.license_plate
+        )
     }
 
-    async fn scope(_user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
+    async fn scope(_user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
         let Some(ids) = company_location_ids().await? else {
             return Ok(query);
         };
 
-        Ok(query.filter(Car::location_id.is_in(ids)))
+        Ok(query.filter(Vehicle::location_id.is_in(ids)))
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        CarPolicy::view_any(user).await
+        VehiclePolicy::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        CarPolicy::create(user).await
+        VehiclePolicy::create(user).await
     }
 
-    async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarPolicy::view(user, car).await
+    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclePolicy::view(user, vehicle).await
     }
 
-    async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarPolicy::update(user, car).await
+    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclePolicy::update(user, vehicle).await
     }
 
-    async fn delete(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarPolicy::delete(user, car).await
+    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclePolicy::delete(user, vehicle).await
     }
 }
 
@@ -172,15 +177,15 @@ fn midnight(date: Date) -> Option<Timestamp> {
         .map(|zoned| zoned.timestamp())
 }
 
-fn available_between(_user: &User, query: Builder<Car>, from: Option<Date>, to: Option<Date>) -> Builder<Car> {
+fn available_between(_user: &User, query: Builder<Vehicle>, from: Option<Date>, to: Option<Date>) -> Builder<Vehicle> {
     let start = from.and_then(midnight);
     let end = to.and_then(|to| to.tomorrow().ok()).and_then(midnight);
     let mut unavailable = Unavailability::query()
-        .filter(Unavailability::unavailable_type.eq(MorphType::of::<Car>()))
-        .filter(col("unavailabilities.unavailable_id").eq(col("cars.id")));
+        .filter(Unavailability::unavailable_type.eq(MorphType::of::<Vehicle>()))
+        .filter(col("unavailabilities.unavailable_id").eq(col("vehicles.id")));
     let mut reserved = Reservation::query()
         .filter(Reservation::status.is_in(vec!["pending", "active"]))
-        .filter(col("reservations.car_id").eq(col("cars.id")));
+        .filter(col("reservations.vehicle_id").eq(col("vehicles.id")));
     if let Some(end) = end {
         unavailable = unavailable.filter(Unavailability::starts_at.lt(end));
         reserved = reserved.filter(Reservation::starts_at.lt(end));
@@ -206,7 +211,7 @@ fn rotation_reasons(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result
     })
 }
 
-async fn take_out_of_rotation(_user: User, car: Car, input: ActionInput) -> laravel::Result<()> {
+async fn take_out_of_rotation(_user: User, vehicle: Vehicle, input: ActionInput) -> laravel::Result<()> {
     let (Some(from), Some(until)) = (input.date("from"), input.date("until")) else {
         return Err(laravel::Error::msg("take out of rotation needs both dates"));
     };
@@ -219,7 +224,7 @@ async fn take_out_of_rotation(_user: User, car: Car, input: ActionInput) -> lara
         return Err(laravel::Error::msg("rotation dates out of range"));
     };
     create!(Unavailability {
-        unavailable: &car,
+        unavailable: &vehicle,
         starts_at: starts_at,
         ends_at: ends_at,
         reason: input.text("reason"),

@@ -85,15 +85,15 @@ func validatePageProps(t *testing.T, schema string, props map[string]any) {
 	}
 }
 
-func TestIndexListsCarsNewestFirst(t *testing.T) {
+func TestIndexListsVehiclesNewestFirst(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 
 	rows := rowsOf(t, page)
 	if len(rows) == 0 || rows[0]["id"] != float64(12) {
-		t.Fatalf("first row = %v, want car 12", rows[0]["id"])
+		t.Fatalf("first row = %v, want vehicle 12", rows[0]["id"])
 	}
 	want := map[string]any{"page": float64(1), "per_page": float64(25), "total": float64(12), "last_page": float64(1)}
 	if !reflect.DeepEqual(page.Props["pagination"], want) {
@@ -106,25 +106,25 @@ func TestIndexListsCarsNewestFirst(t *testing.T) {
 	}
 }
 
-func TestCompanyAdminSeesOnlyTheirCompanysCars(t *testing.T) {
+func TestCompanyAdminSeesOnlyTheirCompanysVehicles(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	ctx := client.Context()
 	coordinator := fleetUser(t, ctx, "coordinator@acme.test")
 	acmeLocations := []int64{1, 2, 3}
 
-	acmeCars, err := model.Query[models.Car]().WhereIn("location_id", acmeLocations).Count(ctx)
+	acmeVehicles, err := model.Query[models.Vehicle]().WhereIn("location_id", acmeLocations).Count(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/cars")
+	page := visitPanelPage(t, client.ActingAs(&coordinator), "/admin/resources/vehicles")
 
-	if got := page.Props["pagination"].(map[string]any)["total"]; got != float64(acmeCars) {
-		t.Fatalf("total = %v, want Acme's %d cars", got, acmeCars)
+	if got := page.Props["pagination"].(map[string]any)["total"]; got != float64(acmeVehicles) {
+		t.Fatalf("total = %v, want Acme's %d vehicles", got, acmeVehicles)
 	}
 	for _, row := range rowsOf(t, page) {
 		location := row["values"].(map[string]any)["location_id"].(map[string]any)["id"].(float64)
 		if location < 1 || location > 3 {
-			t.Fatalf("car %v is at location %v, which is not Acme's", row["id"], location)
+			t.Fatalf("vehicle %v is at location %v, which is not Acme's", row["id"], location)
 		}
 	}
 }
@@ -133,9 +133,9 @@ func TestSearchMatchesPlate(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?search=FLT-0001"))
+	rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?search=FLT-0001"))
 	if len(rows) != 1 || rows[0]["id"] != float64(1) {
-		t.Fatalf("search FLT-0001 gave %d rows, want exactly car 1", len(rows))
+		t.Fatalf("search FLT-0001 gave %d rows, want exactly vehicle 1", len(rows))
 	}
 }
 
@@ -144,7 +144,7 @@ func TestSearchTreatsWildcardsLiterally(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	for _, term := range []string{"%", "_"} {
-		rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?search="+url.QueryEscape(term)))
+		rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?search="+url.QueryEscape(term)))
 		if len(rows) != 0 {
 			t.Fatalf("search %q matched %d rows; it must match literally", term, len(rows))
 		}
@@ -156,23 +156,23 @@ func TestPageParameterIsForgiving(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	for _, query := range []string{"0", "-3", "abc"} {
-		page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page="+query)
+		page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?page="+query)
 		if len(rowsOf(t, page)) != 12 || page.Props["pagination"].(map[string]any)["page"] != float64(1) {
 			t.Fatalf("page=%s did not fall back to page 1 with 12 rows", query)
 		}
 	}
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page=999")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?page=999")
 	if len(rowsOf(t, page)) != 0 || page.Props["pagination"].(map[string]any)["page"] != float64(999) {
 		t.Fatal("page=999 should be an empty page 999")
 	}
 }
 
-func TestDetailShowsCar(t *testing.T) {
+func TestDetailShowsVehicle(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles/1")
 
 	record := page.Props["record"].(map[string]any)
 	values := record["values"].(map[string]any)
@@ -183,15 +183,15 @@ func TestDetailShowsCar(t *testing.T) {
 		t.Fatalf("updated_at = %q, want a UTC timestamp", updated)
 	}
 	if record["can"].(map[string]any)["delete"] != false {
-		t.Fatal("car 1 has reservations, so it must not be deletable")
+		t.Fatal("vehicle 1 has reservations, so it must not be deletable")
 	}
 }
 
-func TestDetailOfAnotherCompanysCarIsNotFound(t *testing.T) {
+func TestDetailOfAnotherCompanysVehicleIsNotFound(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
 
-	client.ActingAs(&coordinator).Get("/admin/resources/cars/6").AssertStatus(http.StatusNotFound)
+	client.ActingAs(&coordinator).Get("/admin/resources/vehicles/6").AssertStatus(http.StatusNotFound)
 }
 
 func TestUnknownResourceIsNotFound(t *testing.T) {
@@ -205,10 +205,10 @@ func TestIndexAndDetailMatchSchemas(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	index := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	index := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 	validatePageProps(t, "resource-index", index.Props)
 
-	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
+	detail := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles/1")
 	validatePageProps(t, "resource-detail", detail.Props)
 }
 
@@ -216,18 +216,18 @@ func TestLongListsSplitIntoPages(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	for index := range 30 {
-		car := models.Car{
+		vehicle := models.Vehicle{
 			LocationID: 1, Year: 2024, Make: "Volvo", Model: "XC90",
 			VIN:          fmt.Sprintf("BULK%013d", index),
 			LicensePlate: fmt.Sprintf("BULK-%04d", index),
 			FuelType:     "gas", Color: "#1e3a8a", Mileage: 1, Seats: 5, Status: "available",
 		}
-		if err := model.Create(client.Context(), &car); err != nil {
+		if err := model.Create(client.Context(), &vehicle); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	first := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars")
+	first := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles")
 	if got := len(rowsOf(t, first)); got != 25 {
 		t.Fatalf("page 1 has %d rows, want 25", got)
 	}
@@ -236,14 +236,14 @@ func TestLongListsSplitIntoPages(t *testing.T) {
 		t.Fatalf("page 1 pagination = %#v, want %#v", first.Props["pagination"], wantFirst)
 	}
 
-	second := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars?page=2")
+	second := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?page=2")
 	if got := len(rowsOf(t, second)); got != 17 {
 		t.Fatalf("page 2 has %d rows, want 17", got)
 	}
 	seen := map[any]bool{}
 	for _, row := range append(rowsOf(t, first), rowsOf(t, second)...) {
 		if seen[row["id"]] {
-			t.Fatalf("car %v appears on two pages", row["id"])
+			t.Fatalf("vehicle %v appears on two pages", row["id"])
 		}
 		seen[row["id"]] = true
 	}

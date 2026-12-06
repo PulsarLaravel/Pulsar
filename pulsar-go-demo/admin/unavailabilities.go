@@ -12,7 +12,7 @@ import (
 	"app/policies"
 )
 
-const companyUnavailabilities = `((unavailable_type = 'car' AND unavailable_id IN (SELECT cars.id FROM cars JOIN locations ON locations.id = cars.location_id WHERE locations.company_id = ?))` +
+const companyUnavailabilities = `((unavailable_type = 'vehicle' AND unavailable_id IN (SELECT vehicles.id FROM vehicles JOIN locations ON locations.id = vehicles.location_id WHERE locations.company_id = ?))` +
 	` OR (unavailable_type = 'driver' AND unavailable_id IN (SELECT drivers.id FROM drivers JOIN locations ON locations.id = drivers.location_id WHERE locations.company_id = ?)))`
 
 var Unavailabilities = panel.Resource[models.Unavailability, models.User]{
@@ -22,7 +22,7 @@ var Unavailabilities = panel.Resource[models.Unavailability, models.User]{
 	Icon:  "calendar-x",
 	Name:  "Unavailability",
 	Fields: []panel.Field{
-		panel.MorphTo("Applies to", "unavailable", panel.MorphType("car", "cars"), panel.MorphType("driver", "drivers")),
+		panel.MorphTo("Applies to", "unavailable", panel.MorphType("vehicle", "vehicles"), panel.MorphType("driver", "drivers")),
 		panel.Badge("Reason", "reason").Map(map[string]string{
 			"maintenance": "warning",
 			"cleaning":    "warning",

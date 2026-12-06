@@ -76,11 +76,11 @@ func TestAReservationOffersCalendarLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	car, err := model.Query[models.Car]().Find(ctx, reservation.CarID)
+	vehicle, err := model.Query[models.Vehicle]().Find(ctx, reservation.VehicleID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	location, err := model.Query[models.Location]().Find(ctx, car.LocationID)
+	location, err := model.Query[models.Location]().Find(ctx, vehicle.LocationID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAReservationOffersCalendarLinks(t *testing.T) {
 	if query.Get("dates") != start+"/"+end || query.Get("ctz") != location.Timezone {
 		t.Fatalf("google dates %q ctz %q, want %s/%s in %s", query.Get("dates"), query.Get("ctz"), start, end, location.Timezone)
 	}
-	if !strings.HasPrefix(query.Get("text"), "Reservation: ") || !strings.Contains(query.Get("text"), car.LicensePlate) {
+	if !strings.HasPrefix(query.Get("text"), "Reservation: ") || !strings.Contains(query.Get("text"), vehicle.LicensePlate) {
 		t.Fatalf("text = %q", query.Get("text"))
 	}
 	if query.Get("location") != location.Name+", "+location.Address+", "+location.City {
@@ -132,15 +132,15 @@ func TestAMistypedTimezoneKeepsTheDetailPagesWorking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	car, err := model.Query[models.Car]().Find(ctx, reservation.CarID)
+	vehicle, err := model.Query[models.Vehicle]().Find(ctx, reservation.VehicleID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := model.Query[models.Location]().WhereEq("id", car.LocationID).Update(ctx, map[string]any{"timezone": "Mars/Base"}); err != nil {
+	if _, err := model.Query[models.Location]().WhereEq("id", vehicle.LocationID).Update(ctx, map[string]any{"timezone": "Mars/Base"}); err != nil {
 		t.Fatal(err)
 	}
 
-	location := visitPanelPage(t, client.ActingAs(&admin), fmt.Sprintf("/admin/resources/locations/%d", car.LocationID)).Props["record"].(map[string]any)["values"].(map[string]any)
+	location := visitPanelPage(t, client.ActingAs(&admin), fmt.Sprintf("/admin/resources/locations/%d", vehicle.LocationID)).Props["record"].(map[string]any)["values"].(map[string]any)
 	values := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/reservations/1").Props["record"].(map[string]any)["values"].(map[string]any)
 
 	if location["opening_hours"] != "Mon–Sun 06:00-23:00" {

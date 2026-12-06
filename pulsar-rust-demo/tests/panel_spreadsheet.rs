@@ -3,7 +3,7 @@ use laravel::testing::prelude::*;
 use panel::Cell;
 use serde_json::{Value, json};
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 async fn user(email: &str) -> laravel::Result<User> {
@@ -37,9 +37,9 @@ fn text_of(cell: &Cell) -> Value {
 }
 
 async fn exported_csv(app: &Application, user: &User) -> (Vec<String>, Vec<Vec<Cell>>, Vec<u8>) {
-    let response = app.get("/admin/resources/cars/export/csv").acting_as(user).await;
+    let response = app.get("/admin/resources/vehicles/export/csv").acting_as(user).await;
     assert_eq!(response.status(), 200, "export: {}", response.text());
-    response.assert_download("cars.csv");
+    response.assert_download("vehicles.csv");
     let content = response.text().into_bytes();
     let (headers, rows) = panel::spreadsheet::simple_excel()
         .read("csv", &content)
@@ -57,13 +57,13 @@ fn comparable(headers: &[String], rows: &[Vec<Cell>]) -> Value {
 
 async fn import_toast(app: &Application, user: &User, file: Attachment) -> String {
     let response = app
-        .post("/admin/resources/cars/import")
+        .post("/admin/resources/vehicles/import")
         .acting_as(user)
         .attach("file", file)
         .await;
     assert_eq!(response.status(), 302, "import didn't redirect: {}", response.text());
     let page = app
-        .get("/admin/resources/cars")
+        .get("/admin/resources/vehicles")
         .acting_as(user)
         .with_cookies_from(&response)
         .header("x-inertia", "true")
@@ -87,7 +87,7 @@ async fn csv_export_matches_the_shared_fixture(app: Application) -> laravel::Res
 
     let fixture = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../conformance/fixtures/cars-export.json"
+        "/../conformance/fixtures/vehicles-export.json"
     ))
     .expect("the shared fixture");
     let want: Value = serde_json::from_str(&fixture).expect("JSON");
@@ -100,9 +100,9 @@ async fn exports_import_back_unchanged(app: Application) -> laravel::Result<()> 
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let xlsx = app.get("/admin/resources/cars/export/xlsx").acting_as(&admin).await;
+    let xlsx = app.get("/admin/resources/vehicles/export/xlsx").acting_as(&admin).await;
     assert_eq!(xlsx.status(), 200);
-    xlsx.assert_download("cars.xlsx");
+    xlsx.assert_download("vehicles.xlsx");
     assert!(xlsx.text().starts_with("PK"));
     let (headers, rows, csv) = exported_csv(&app, &admin).await;
     let workbook = panel::spreadsheet::simple_excel()
@@ -110,10 +110,15 @@ async fn exports_import_back_unchanged(app: Application) -> laravel::Result<()> 
         .expect("an xlsx file");
 
     for (format, content) in [("csv", csv), ("xlsx", workbook)] {
-        let toast = import_toast(&app, &admin, Attachment::from_data(content, format!("cars.{format}"))).await;
+        let toast = import_toast(
+            &app,
+            &admin,
+            Attachment::from_data(content, format!("vehicles.{format}")),
+        )
+        .await;
         let (after_headers, after_rows, _) = exported_csv(&app, &admin).await;
 
-        assert_eq!(toast, "Imported 12 cars.", "{format}");
+        assert_eq!(toast, "Imported 12 vehicles.", "{format}");
         assert_eq!(
             comparable(&headers, &rows),
             comparable(&after_headers, &after_rows),
@@ -124,7 +129,7 @@ async fn exports_import_back_unchanged(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
-async fn xlsx_import_creates_a_car(app: Application) -> laravel::Result<()> {
+async fn xlsx_import_creates_a_vehicle(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let headers: Vec<String> = [
@@ -157,12 +162,12 @@ async fn xlsx_import_creates_a_car(app: Application) -> laravel::Result<()> {
 
     let toast = import_toast(&app, &admin, Attachment::from_data(content, "new.xlsx")).await;
 
-    let car = Car::query()
-        .filter(Car::vin.eq("LPSVSEDEEML000001"))
+    let vehicle = Vehicle::query()
+        .filter(Vehicle::vin.eq("LPSVSEDEEML000001"))
         .first_or_fail()
         .await?;
-    assert_eq!(toast, "Imported 1 car.");
-    assert_eq!((car.year, car.seats), (2025, 5));
+    assert_eq!(toast, "Imported 1 vehicle.");
+    assert_eq!((vehicle.year, vehicle.seats), (2025, 5));
     Ok(())
 }
 

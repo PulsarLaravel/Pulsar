@@ -140,18 +140,18 @@ func TestAnExecutiveWithoutRolesIsKeptOut(t *testing.T) {
 	actingAsFleetUser(t, client, "jane@acme.test").Get("/admin").AssertForbidden()
 }
 
-func TestViewerCanViewCarsButNotChangeThem(t *testing.T) {
+func TestViewerCanViewVehiclesButNotChangeThem(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	viewer := actingAsFleetUser(t, client, "robert@acme.test")
 
-	page := visitPanelPage(t, viewer, "/admin/resources/cars")
+	page := visitPanelPage(t, viewer, "/admin/resources/vehicles")
 
 	if canCreate := page.Props["resource"].(map[string]any)["can_create"]; canCreate != false {
 		t.Fatalf("can_create = %v, want false", canCreate)
 	}
 	rows := rowsOf(t, page)
 	if len(rows) == 0 {
-		t.Fatal("the viewer sees no cars")
+		t.Fatal("the viewer sees no vehicles")
 	}
 	for _, row := range rows {
 		can := row["can"].(map[string]any)
@@ -159,7 +159,7 @@ func TestViewerCanViewCarsButNotChangeThem(t *testing.T) {
 			t.Fatalf("row %v can = %v, want no update or delete", row["id"], can)
 		}
 	}
-	viewer.Get("/admin/resources/cars/new").AssertForbidden()
+	viewer.Get("/admin/resources/vehicles/new").AssertForbidden()
 }
 
 func TestASuperAdminRoleHeldInACompanyGrantsNothing(t *testing.T) {
@@ -175,7 +175,7 @@ func TestASuperAdminRoleHeldInACompanyGrantsNothing(t *testing.T) {
 	if labels := teamOptionsOf(t, page); !slices.Equal(labels, []string{"Acme Holdings"}) {
 		t.Fatalf("team options = %v", labels)
 	}
-	client.ActingAs(&jane).Get("/admin/resources/cars").AssertForbidden()
+	client.ActingAs(&jane).Get("/admin/resources/vehicles").AssertForbidden()
 }
 
 func TestCodeRolesAndGeneratedPermissionsAreLocked(t *testing.T) {
@@ -185,10 +185,10 @@ func TestCodeRolesAndGeneratedPermissionsAreLocked(t *testing.T) {
 
 	admin.PutJSON(fmt.Sprintf("/admin/resources/roles/%d", roleIDOf(t, ctx, "fleet-manager")), map[string]any{"name": "fleet-boss"}).
 		AssertForbidden()
-	admin.WithHeader("Accept", "application/json").Delete(fmt.Sprintf("/admin/resources/permissions/%d", permissionIDOf(t, ctx, "view cars"))).AssertForbidden()
+	admin.WithHeader("Accept", "application/json").Delete(fmt.Sprintf("/admin/resources/permissions/%d", permissionIDOf(t, ctx, "view vehicles"))).AssertForbidden()
 	viewer := fmt.Sprintf("/admin/resources/roles/%d", roleIDOf(t, ctx, "viewer"))
 	admin.From("/admin").PostJSON("/admin/team", map[string]any{"team": "1"}).AssertRedirect("/admin")
-	admin.WithoutRedirects().PutJSON(viewer, map[string]any{"permissions": []any{"view cars", "update cars"}}).AssertRedirect(viewer)
+	admin.WithoutRedirects().PutJSON(viewer, map[string]any{"permissions": []any{"view vehicles", "update vehicles"}}).AssertRedirect(viewer)
 }
 
 func TestRolesShowWhereTheyreManaged(t *testing.T) {
@@ -264,7 +264,7 @@ func TestUserFormOffersAcmeRolesWithoutSuperAdmin(t *testing.T) {
 
 func TestCoordinatorCantAssignARoleCarryingPermissionsTheyLack(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
-	grantAcmeRole(t, client, "", "auditor", "view cars", "delete roles")
+	grantAcmeRole(t, client, "", "auditor", "view vehicles", "delete roles")
 
 	body := actingAsFleetUser(t, client, "coordinator@acme.test").
 		PutJSON("/admin/resources/users/3", map[string]any{"roles": []any{"auditor"}}).
@@ -287,7 +287,7 @@ func TestCoordinatorCantTickAPermissionTheyLack(t *testing.T) {
 	viewer := roleIDOf(t, client.Context(), "viewer")
 
 	body := actingAsFleetUser(t, client, "coordinator@acme.test").
-		PutJSON(fmt.Sprintf("/admin/resources/roles/%d", viewer), map[string]any{"permissions": []any{"view cars", "delete roles"}}).
+		PutJSON(fmt.Sprintf("/admin/resources/roles/%d", viewer), map[string]any{"permissions": []any{"view vehicles", "delete roles"}}).
 		AssertUnprocessable().Body
 
 	assertEscalation(t, body)
@@ -308,7 +308,7 @@ func TestCodeModeLocksRolesAndPermissions(t *testing.T) {
 	superAdmin := actingAsFleetUser(t, client, "admin@fleet.test")
 
 	superAdmin.Get("/admin/resources/roles/new").AssertForbidden()
-	superAdmin.PostJSON("/admin/resources/permissions", map[string]any{"name": "export cars"}).AssertForbidden()
+	superAdmin.PostJSON("/admin/resources/permissions", map[string]any{"name": "export vehicles"}).AssertForbidden()
 	superAdmin.From("/admin").PostJSON("/admin/team", map[string]any{"team": "1"}).AssertRedirect("/admin")
 	superAdmin.PutJSON(fmt.Sprintf("/admin/resources/roles/%d", roleIDOf(t, client.Context(), "viewer")), map[string]any{"name": "watcher"}).
 		AssertForbidden()
@@ -317,7 +317,7 @@ func TestCodeModeLocksRolesAndPermissions(t *testing.T) {
 func TestSyncIsIdempotentAndNeverDeletes(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	ctx := client.Context()
-	if _, err := spatie.From(ctx).FindOrCreatePermission(ctx, "export cars", "web"); err != nil {
+	if _, err := spatie.From(ctx).FindOrCreatePermission(ctx, "export vehicles", "web"); err != nil {
 		t.Fatal(err)
 	}
 	before, err := db.Table("permissions").Count(ctx)
@@ -338,7 +338,7 @@ func TestSyncIsIdempotentAndNeverDeletes(t *testing.T) {
 	if after != before {
 		t.Fatalf("permissions = %d after syncing, want %d", after, before)
 	}
-	permissionIDOf(t, ctx, "export cars")
+	permissionIDOf(t, ctx, "export vehicles")
 }
 
 func TestAUserWithoutACompanyListsAnEmptyCompany(t *testing.T) {
@@ -365,21 +365,21 @@ func TestACompanyCantChangeARoleSharedByEveryTeam(t *testing.T) {
 	auditor := fmt.Sprintf("/admin/resources/roles/%d", roleIDOf(t, ctx, "auditor"))
 	coordinator := actingAsFleetUser(t, client, "coordinator@acme.test")
 
-	coordinator.PutJSON(auditor, map[string]any{"permissions": []any{"view cars"}}).AssertForbidden()
+	coordinator.PutJSON(auditor, map[string]any{"permissions": []any{"view vehicles"}}).AssertForbidden()
 	coordinator.WithHeader("Accept", "application/json").Delete(auditor).AssertForbidden()
 	actingAsFleetUser(t, client, "admin@fleet.test").WithoutRedirects().
-		PutJSON(auditor, map[string]any{"permissions": []any{"view cars"}}).AssertRedirect(auditor)
+		PutJSON(auditor, map[string]any{"permissions": []any{"view vehicles"}}).AssertRedirect(auditor)
 }
 
 func TestACompanyCantChangePermissionsSharedByEveryTeam(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	ctx := client.Context()
-	if _, err := spatie.From(ctx).FindOrCreatePermission(ctx, "export cars", "web"); err != nil {
+	if _, err := spatie.From(ctx).FindOrCreatePermission(ctx, "export vehicles", "web"); err != nil {
 		t.Fatal(err)
 	}
 	grantAcmeRole(t, client, "coordinator@acme.test", "permission-editor", "view permissions", "create permissions", "delete permissions")
 	coordinator := actingAsFleetUser(t, client, "coordinator@acme.test")
 
-	coordinator.WithHeader("Accept", "application/json").Delete(fmt.Sprintf("/admin/resources/permissions/%d", permissionIDOf(t, ctx, "export cars"))).AssertForbidden()
-	coordinator.PostJSON("/admin/resources/permissions", map[string]any{"name": "import cars"}).AssertForbidden()
+	coordinator.WithHeader("Accept", "application/json").Delete(fmt.Sprintf("/admin/resources/permissions/%d", permissionIDOf(t, ctx, "export vehicles"))).AssertForbidden()
+	coordinator.PostJSON("/admin/resources/permissions", map[string]any{"name": "import vehicles"}).AssertForbidden()
 }

@@ -7,7 +7,7 @@ use panel::ai::{Provider, Request, Response, TextSink};
 use serde_json::{Value, json};
 use spatie_activitylog::Activity;
 
-use app::models::{Car, User};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 #[derive(Default)]
@@ -299,7 +299,7 @@ async fn ai_is_off_without_a_provider(app: Application) -> laravel::Result<()> {
     let payload: Value = serde_json::from_str(&page.text()).expect("a page");
 
     assert_eq!(payload["props"]["panel"]["ai_url"], Value::Null);
-    app.get("/admin/ai/conversation?resource=cars")
+    app.get("/admin/ai/conversation?resource=vehicles")
         .acting_as(&admin)
         .await
         .assert_status(404);
@@ -341,7 +341,7 @@ async fn ai_messages_are_validated() -> laravel::Result<()> {
             &json!({ "text": "x".repeat(4001), "context": empty_context("") }),
         )
         .await;
-        provider.load(&tool_turn("cars_update", json!({ "id": 1, "mileage": 5 })));
+        provider.load(&tool_turn("vehicles_update", json!({ "id": 1, "mileage": 5 })));
         send(
             &app,
             &admin,
@@ -410,12 +410,12 @@ async fn ai_conversations_belong_to_their_admin() -> laravel::Result<()> {
     app.scope(async || {
         let admin = user("admin@fleet.test").await?;
         let coordinator = user("coordinator@acme.test").await?;
-        provider.load(&tool_turn("cars_update", json!({ "id": 1, "mileage": 5 })));
+        provider.load(&tool_turn("vehicles_update", json!({ "id": 1, "mileage": 5 })));
         send(
             &app,
             &admin,
             &Value::Null,
-            &json!({ "text": "Hello", "context": empty_context("cars") }),
+            &json!({ "text": "Hello", "context": empty_context("vehicles") }),
         )
         .await
         .assert_status(200);
@@ -424,7 +424,7 @@ async fn ai_conversations_belong_to_their_admin() -> laravel::Result<()> {
             &app,
             &coordinator,
             &json!(1),
-            &json!({ "text": "Hijack", "context": empty_context("cars") }),
+            &json!({ "text": "Hijack", "context": empty_context("vehicles") }),
         )
         .await
         .assert_status(404);
@@ -434,10 +434,10 @@ async fn ai_conversations_belong_to_their_admin() -> laravel::Result<()> {
             .await
             .assert_status(404);
 
-        assert_eq!(conversation_of(&app, &coordinator, "cars").await, Value::Null);
-        assert_eq!(conversation_of(&app, &admin, "cars").await["pending"], true);
-        let car = Car::query().filter(Car::id.eq(1_u64)).first_or_fail().await?;
-        assert_ne!(car.mileage, 5);
+        assert_eq!(conversation_of(&app, &coordinator, "vehicles").await, Value::Null);
+        assert_eq!(conversation_of(&app, &admin, "vehicles").await["pending"], true);
+        let vehicle = Vehicle::query().filter(Vehicle::id.eq(1_u64)).first_or_fail().await?;
+        assert_ne!(vehicle.mileage, 5);
 
         Ok(())
     })
@@ -457,16 +457,16 @@ async fn ai_tools_follow_the_admins_permissions() -> laravel::Result<()> {
             &app,
             &viewer,
             &Value::Null,
-            &json!({ "text": "Hello", "context": empty_context("cars") }),
+            &json!({ "text": "Hello", "context": empty_context("vehicles") }),
         )
         .await
         .assert_status(200);
 
         let request = provider.last();
         let names: Vec<&str> = request.tools.iter().filter_map(|tool| tool["name"].as_str()).collect();
-        assert!(names.contains(&"cars_search"), "{names:?}");
+        assert!(names.contains(&"vehicles_search"), "{names:?}");
         assert!(
-            !names.contains(&"cars_create") && !names.contains(&"find_available_cars"),
+            !names.contains(&"vehicles_create") && !names.contains(&"find_available_vehicles"),
             "{names:?}"
         );
         for tool in &request.tools {
@@ -489,13 +489,13 @@ async fn ai_writes_are_logged_with_the_conversation() -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     app.scope(async || {
         let admin = user("admin@fleet.test").await?;
-        provider.load(&tool_turn("cars_update", json!({ "id": 1, "mileage": 9100 })));
+        provider.load(&tool_turn("vehicles_update", json!({ "id": 1, "mileage": 9100 })));
         provider.load(&reply("Done."));
         send(
             &app,
             &admin,
             &Value::Null,
-            &json!({ "text": "Update", "context": { "resource": "cars", "record": 1, "search": "", "filters": {} } }),
+            &json!({ "text": "Update", "context": { "resource": "vehicles", "record": 1, "search": "", "filters": {} } }),
         )
         .await
         .assert_status(200);
@@ -510,10 +510,10 @@ async fn ai_writes_are_logged_with_the_conversation() -> laravel::Result<()> {
         let last = logged.last().expect("an activity");
         assert_eq!(last.event.as_deref(), Some("updated"));
         assert_eq!(last.properties["source"], "ai");
-        assert_eq!(last.properties["tool"], "cars_update");
+        assert_eq!(last.properties["tool"], "vehicles_update");
         assert_eq!(last.properties["conversation"], 1);
-        let car = Car::query().filter(Car::id.eq(1_u64)).first_or_fail().await?;
-        assert_eq!(car.mileage, 9100);
+        let vehicle = Vehicle::query().filter(Vehicle::id.eq(1_u64)).first_or_fail().await?;
+        assert_eq!(vehicle.mileage, 9100);
 
         Ok(())
     })
@@ -534,7 +534,7 @@ async fn ai_new_conversations_per_resource() -> laravel::Result<()> {
             &app,
             &admin,
             &Value::Null,
-            &json!({ "text": "About cars", "context": empty_context("cars") }),
+            &json!({ "text": "About vehicles", "context": empty_context("vehicles") }),
         )
         .await
         .assert_status(200);
@@ -547,11 +547,11 @@ async fn ai_new_conversations_per_resource() -> laravel::Result<()> {
         .await
         .assert_status(200);
 
-        let cars = conversation_of(&app, &admin, "cars").await;
+        let vehicles = conversation_of(&app, &admin, "vehicles").await;
         let drivers = conversation_of(&app, &admin, "drivers").await;
-        assert_eq!(cars["title"], "About cars");
+        assert_eq!(vehicles["title"], "About vehicles");
         assert_eq!(drivers["title"], "About drivers");
-        assert_ne!(cars["id"], drivers["id"]);
+        assert_ne!(vehicles["id"], drivers["id"]);
         assert_eq!(conversation_of(&app, &admin, "locations").await, Value::Null);
 
         Ok(())

@@ -4,7 +4,7 @@ use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Car, Company, Driver};
+use crate::models::{Company, Driver, Vehicle};
 
 pub type OpeningHours = BTreeMap<String, Vec<String>>;
 
@@ -27,7 +27,7 @@ pub struct Location {
     #[belongs_to]
     pub company: BelongsTo<Company>,
     #[has_many]
-    pub cars: HasMany<Car>,
+    pub vehicles: HasMany<Vehicle>,
     #[has_many]
     pub drivers: HasMany<Driver>,
 }

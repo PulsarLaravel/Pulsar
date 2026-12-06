@@ -33,7 +33,7 @@ var Locations = panel.Resource[models.Location, models.User]{
 			return fleet.HoursSummary(location)
 		}),
 		panel.DateTime("Updated", "updated_at"),
-		panel.HasMany("Cars", "cars", "cars", "location_id"),
+		panel.HasMany("Vehicles", "vehicles", "vehicles", "location_id"),
 		panel.HasMany("Drivers", "drivers", "drivers", "location_id"),
 		activity.Field(),
 	},

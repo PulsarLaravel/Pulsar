@@ -19,7 +19,7 @@ func TestFleetSeedShape(t *testing.T) {
 	counts := map[string]func() (int, error){
 		"companies":        func() (int, error) { return model.Query[models.Company]().Count(ctx) },
 		"locations":        func() (int, error) { return model.Query[models.Location]().Count(ctx) },
-		"cars":             func() (int, error) { return model.Query[models.Car]().Count(ctx) },
+		"vehicles":         func() (int, error) { return model.Query[models.Vehicle]().Count(ctx) },
 		"drivers":          func() (int, error) { return model.Query[models.Driver]().Count(ctx) },
 		"users":            func() (int, error) { return model.Query[models.User]().Count(ctx) },
 		"role assignments": func() (int, error) { return db.Table("model_has_roles").Count(ctx) },
@@ -27,7 +27,7 @@ func TestFleetSeedShape(t *testing.T) {
 		"unavailabilities": func() (int, error) { return model.Query[models.Unavailability]().Count(ctx) },
 	}
 	want := map[string]int{
-		"companies": 3, "locations": 8, "cars": 12, "drivers": 6,
+		"companies": 3, "locations": 8, "vehicles": 12, "drivers": 6,
 		"users": 11, "role assignments": 3, "reservations": 20, "unavailabilities": 5,
 	}
 	for name, count := range counts {
@@ -40,12 +40,12 @@ func TestFleetSeedShape(t *testing.T) {
 		}
 	}
 
-	car, err := model.Find[models.Car](ctx, 1)
+	vehicle, err := model.Find[models.Vehicle](ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if car.VIN != "WDDUG8FB1LA000001" || car.LicensePlate != "FLT-0001" {
-		t.Fatalf("car 1 = %s / %s, want WDDUG8FB1LA000001 / FLT-0001", car.VIN, car.LicensePlate)
+	if vehicle.VIN != "WDDUG8FB1LA000001" || vehicle.LicensePlate != "FLT-0001" {
+		t.Fatalf("vehicle 1 = %s / %s, want WDDUG8FB1LA000001 / FLT-0001", vehicle.VIN, vehicle.LicensePlate)
 	}
 
 	admin, err := model.Query[models.User]().WhereEq("email", "admin@fleet.test").First(ctx)

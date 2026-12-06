@@ -14,7 +14,7 @@ import (
 	"app/policies"
 )
 
-var viewerPermissions = []string{"view cars", "view companies", "view drivers", "view locations", "view reservations", "view unavailabilities"}
+var viewerPermissions = []string{"view vehicles", "view companies", "view drivers", "view locations", "view reservations", "view unavailabilities"}
 
 func seedRoles(ctx context.Context) error {
 	for _, table := range []string{"model_has_roles", "model_has_permissions"} {

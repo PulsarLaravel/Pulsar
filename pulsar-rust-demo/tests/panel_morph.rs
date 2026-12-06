@@ -43,7 +43,7 @@ async fn unavailability_shows_what_it_applies_to(app: Application) -> laravel::R
 
     assert_eq!(
         record["values"]["unavailable"],
-        json!({ "type": "car", "id": 4, "title": "2025 BMW 7 Series · FLT-0004", "href": "/admin/resources/cars/4" })
+        json!({ "type": "vehicle", "id": 4, "title": "2025 BMW 7 Series · FLT-0004", "href": "/admin/resources/vehicles/4" })
     );
     assert_eq!(record["title"], "Maintenance 2026-12-06");
     Ok(())
@@ -64,11 +64,11 @@ async fn unavailability_of_a_driver(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn car_shows_its_unavailabilities(app: Application) -> laravel::Result<()> {
+async fn vehicle_shows_its_unavailabilities(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let unavailabilities = relation(&app, &admin, "/admin/resources/cars/4", "unavailabilities").await;
+    let unavailabilities = relation(&app, &admin, "/admin/resources/vehicles/4", "unavailabilities").await;
 
     let ids: Vec<u64> = unavailabilities["rows"]
         .as_array()

@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-type Car struct {
+type Vehicle struct {
 	ID           int64     `json:"id"`
 	LocationID   int64     `json:"location_id"`
 	Year         int64     `json:"year"`
@@ -24,4 +24,4 @@ type Car struct {
 	Unavailabilities []Unavailability `json:"unavailabilities,omitzero" model:"morph_many,name=unavailable"`
 }
 
-func (*Car) unavailable() {}
+func (*Vehicle) unavailable() {}

@@ -4,41 +4,41 @@ use panel::schema::Object;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::admin::CarsResource;
+use crate::admin::VehiclesResource;
 use crate::models::User;
 
 #[derive(Deserialize)]
-pub struct AvailableCars {
+pub struct AvailableVehicles {
     from: Date,
     to: Date,
     location_id: Option<u64>,
 }
 
-pub struct FindAvailableCars;
+pub struct FindAvailableVehicles;
 
-impl Tool for FindAvailableCars {
+impl Tool for FindAvailableVehicles {
     type User = User;
-    type Input = AvailableCars;
+    type Input = AvailableVehicles;
 
-    const NAME: &'static str = "find_available_cars";
-    const TITLE: &'static str = "Find available cars";
+    const NAME: &'static str = "find_available_vehicles";
+    const TITLE: &'static str = "Find available vehicles";
     const DESCRIPTION: &'static str =
-        "List the cars with no reservation or unavailability between two dates, optionally at one location.";
+        "List the vehicles with no reservation or unavailability between two dates, optionally at one location.";
     const READ_ONLY: bool = true;
 
     fn features() -> Vec<&'static str> {
-        vec!["cars", "reservations"]
+        vec!["vehicles", "reservations"]
     }
 
     fn schema() -> Object {
         panel::schema::object()
-            .date("from", "The first day the car is needed.")
-            .date("to", "The last day the car is needed.")
-            .integer("location_id", "Only cars at this location.")
+            .date("from", "The first day the vehicle is needed.")
+            .date("to", "The last day the vehicle is needed.")
+            .integer("location_id", "Only vehicles at this location.")
             .optional()
     }
 
-    async fn handle(user: User, input: AvailableCars) -> laravel::Result<Vec<Value>> {
+    async fn handle(user: User, input: AvailableVehicles) -> laravel::Result<Vec<Value>> {
         let mut filters = vec![
             ("available_from", input.from.to_string()),
             ("available_to", input.to.to_string()),
@@ -48,7 +48,7 @@ impl Tool for FindAvailableCars {
         }
 
         Ok(vec![
-            panel::search_records::<CarsResource>(&user, "", &filters, 1).await?,
+            panel::search_records::<VehiclesResource>(&user, "", &filters, 1).await?,
         ])
     }
 }

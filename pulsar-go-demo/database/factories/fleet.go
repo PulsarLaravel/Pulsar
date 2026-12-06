@@ -36,8 +36,8 @@ var Location = factory.New(func(fake *factory.Faker) models.Location {
 	}
 }).For("company", Company)
 
-var Car = factory.New(func(fake *factory.Faker) models.Car {
-	return models.Car{
+var Vehicle = factory.New(func(fake *factory.Faker) models.Vehicle {
+	return models.Vehicle{
 		Year:         int64(fake.Number(2022, 2027)),
 		Make:         fake.Pick("Mercedes-Benz", "Cadillac", "Tesla", "BMW", "Audi"),
 		Model:        fake.Pick("S-Class", "Escalade", "Model S", "7 Series", "A8"),
@@ -91,7 +91,7 @@ var Reservation = factory.New(func(fake *factory.Faker) models.Reservation {
 		EndsAt:   starts.Add(48 * time.Hour),
 		Status:   "pending",
 	}
-}).For("user", Executive).For("car", Car)
+}).For("user", Executive).For("vehicle", Vehicle)
 
 var Unavailability = factory.New(func(fake *factory.Faker) models.Unavailability {
 	starts := fake.Future(30 * 24 * time.Hour)
@@ -100,4 +100,4 @@ var Unavailability = factory.New(func(fake *factory.Faker) models.Unavailability
 		EndsAt:   starts.Add(72 * time.Hour),
 		Reason:   fake.Pick("cleaning", "maintenance", "other"),
 	}
-}).For("unavailable", Car)
+}).For("unavailable", Vehicle)

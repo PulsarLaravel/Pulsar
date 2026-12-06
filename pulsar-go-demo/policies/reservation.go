@@ -15,11 +15,11 @@ func ViewAnyReservation() auth.Ability[models.User] {
 
 func ViewReservation(reservation *models.Reservation) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		car, err := model.Find[models.Car](ctx, reservation.CarID)
+		vehicle, err := model.Find[models.Vehicle](ctx, reservation.VehicleID)
 		if err != nil {
 			return err
 		}
 
-		return atLocation(car.LocationID, "view reservations")(ctx, user)
+		return atLocation(vehicle.LocationID, "view reservations")(ctx, user)
 	}
 }

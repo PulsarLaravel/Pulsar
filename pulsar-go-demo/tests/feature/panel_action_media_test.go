@@ -69,7 +69,7 @@ func TestCheckInAppendsToExistingDamagePhotos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := medialibrary.AddMediaFromStream(ctx, &reservation, "before.jpg", bytes.NewReader(fixture(t, "car-1-front.jpg"))).ToMediaCollection(ctx, "damage_photos"); err != nil {
+	if _, err := medialibrary.AddMediaFromStream(ctx, &reservation, "before.jpg", bytes.NewReader(fixture(t, "vehicle-1-front.jpg"))).ToMediaCollection(ctx, "damage_photos"); err != nil {
 		t.Fatal(err)
 	}
 	token := stageForAction(t, client, &admin, "after.png")
@@ -123,7 +123,7 @@ func TestActionUploadsFollowTheActionGateAndTheField(t *testing.T) {
 	client.ActingAs(&viewer).Upload(checkInUploads, nil, image).AssertForbidden()
 	client.ActingAs(&admin).Upload("/admin/uploads/reservations/actions/check-in/notes", nil, image).AssertForbidden()
 	client.ActingAs(&admin).Upload("/admin/uploads/reservations/actions/check-out/damage_photos", nil, image).AssertForbidden()
-	disguised := webtest.File{Field: "file", Name: "photo.png", Content: fixture(t, "car-1-registration.pdf")}
+	disguised := webtest.File{Field: "file", Name: "photo.png", Content: fixture(t, "vehicle-1-registration.pdf")}
 	body := client.ActingAs(&admin).Upload(checkInUploads, nil, disguised).AssertUnprocessable().Body
 	if !strings.Contains(body, "The file field must be a file of type: jpg, png.") {
 		t.Fatalf("body = %s", body)

@@ -57,13 +57,13 @@ func TestSeededMediaShowsOnDetailPages(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	logo := mediaItems(t, client, &admin, "/admin/resources/companies/1", "logo")
-	photos := mediaItems(t, client, &admin, "/admin/resources/cars/1", "photos")
-	registration := mediaItems(t, client, &admin, "/admin/resources/cars/1", "registration")
+	photos := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "photos")
+	registration := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "registration")
 
 	if len(logo) != 1 || logo[0]["name"] != "acme-logo.png" || logo[0]["mime_type"] != "image/png" || logo[0]["size"] != float64(len(fixture(t, "acme-logo.png"))) {
 		t.Fatalf("logo = %v", logo)
 	}
-	if len(photos) != 1 || photos[0]["thumbnail_url"] != "/admin/resources/cars/1/media/2/thumb" {
+	if len(photos) != 1 || photos[0]["thumbnail_url"] != "/admin/resources/vehicles/1/media/2/thumb" {
 		t.Fatalf("photos = %v", photos)
 	}
 	if len(registration) != 1 || registration[0]["mime_type"] != "application/pdf" || registration[0]["thumbnail_url"] != nil {
@@ -75,27 +75,27 @@ func TestThePanelServesOriginalsAndThumbnails(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	original := client.ActingAs(&admin).Get("/admin/resources/cars/1/media/3").AssertOK()
-	thumbnail := client.ActingAs(&admin).Get("/admin/resources/cars/1/media/2/thumb").AssertOK()
+	original := client.ActingAs(&admin).Get("/admin/resources/vehicles/1/media/3").AssertOK()
+	thumbnail := client.ActingAs(&admin).Get("/admin/resources/vehicles/1/media/2/thumb").AssertOK()
 
-	if original.Body != string(fixture(t, "car-1-registration.pdf")) {
+	if original.Body != string(fixture(t, "vehicle-1-registration.pdf")) {
 		t.Fatalf("registration bytes differ (%d bytes)", len(original.Body))
 	}
 	if !strings.HasPrefix(thumbnail.Header.Get("Content-Type"), "image/") || len(thumbnail.Body) == 0 {
 		t.Fatalf("thumbnail %s, %d bytes", thumbnail.Header.Get("Content-Type"), len(thumbnail.Body))
 	}
-	client.ActingAs(&admin).Get("/admin/resources/cars/1/media/3/thumb").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/1/media/3/thumb").AssertNotFound()
 }
 
-func TestUploadingAndSavingCarPhotos(t *testing.T) {
+func TestUploadingAndSavingVehiclePhotos(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	token := stageFor(t, client, &admin, "cars", "photos", webtest.FakeImage("file", "side.png", 32, 20))
+	token := stageFor(t, client, &admin, "vehicles", "photos", webtest.FakeImage("file", "side.png", 32, 20))
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"photos": []any{map[string]any{"upload": token}, map[string]any{"id": 2}}}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"photos": []any{map[string]any{"upload": token}, map[string]any{"id": 2}}}).AssertRedirect("/admin/resources/vehicles/1")
 
-	photos := mediaItems(t, client, &admin, "/admin/resources/cars/1", "photos")
-	if len(photos) != 2 || photos[0]["name"] != "side.png" || photos[1]["name"] != "car-1-front.jpg" {
+	photos := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "photos")
+	if len(photos) != 2 || photos[0]["name"] != "side.png" || photos[1]["name"] != "vehicle-1-front.jpg" {
 		t.Fatalf("photos = %v", photos)
 	}
 	client.ActingAs(&admin).Get(photos[0]["thumbnail_url"].(string)).AssertOK()
@@ -105,12 +105,12 @@ func TestRemovingTheRegistrationDeletesIt(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"registration": []any{}}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"registration": []any{}}).AssertRedirect("/admin/resources/vehicles/1")
 
-	if registration := mediaItems(t, client, &admin, "/admin/resources/cars/1", "registration"); len(registration) != 0 {
+	if registration := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "registration"); len(registration) != 0 {
 		t.Fatalf("registration = %v", registration)
 	}
-	client.ActingAs(&admin).Get("/admin/resources/cars/1/media/3").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/1/media/3").AssertNotFound()
 }
 
 func TestARegistrationMustBeAPDFByItsBytes(t *testing.T) {
@@ -118,7 +118,7 @@ func TestARegistrationMustBeAPDFByItsBytes(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	disguised := webtest.File{Field: "file", Name: "registration.pdf", Content: fixture(t, "acme-logo.png")}
 
-	body := client.ActingAs(&admin).Upload("/admin/uploads/cars/registration", nil, disguised).AssertUnprocessable().Body
+	body := client.ActingAs(&admin).Upload("/admin/uploads/vehicles/registration", nil, disguised).AssertUnprocessable().Body
 
 	if !strings.Contains(body, "The file field must be a file of type: pdf.") {
 		t.Fatalf("body = %s", body)
@@ -129,28 +129,28 @@ func TestAnotherUsersTokenAttachesNothing(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
-	theirs := stageFor(t, client, &coordinator, "cars", "photos", webtest.FakeImage("file", "theirs.png", 8, 8))
+	theirs := stageFor(t, client, &coordinator, "vehicles", "photos", webtest.FakeImage("file", "theirs.png", 8, 8))
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"photos": []any{map[string]any{"upload": theirs}}}).AssertUnprocessable()
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"photos": []any{map[string]any{"upload": theirs}}}).AssertUnprocessable()
 
-	if photos := mediaItems(t, client, &admin, "/admin/resources/cars/1", "photos"); len(photos) != 1 {
+	if photos := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "photos"); len(photos) != 1 {
 		t.Fatalf("photos = %v", photos)
 	}
 }
 
-func TestAFailedCarSaveAttachesNothingAndTheTokenStillWorks(t *testing.T) {
+func TestAFailedVehicleSaveAttachesNothingAndTheTokenStillWorks(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	token := stageFor(t, client, &admin, "cars", "photos", webtest.FakeImage("file", "side.png", 8, 8))
+	token := stageFor(t, client, &admin, "vehicles", "photos", webtest.FakeImage("file", "side.png", 8, 8))
 	photos := []any{map[string]any{"id": 2}, map[string]any{"upload": token}}
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"mileage": "lots", "photos": photos}).AssertUnprocessable()
-	if saved := mediaItems(t, client, &admin, "/admin/resources/cars/1", "photos"); len(saved) != 1 {
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"mileage": "lots", "photos": photos}).AssertUnprocessable()
+	if saved := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "photos"); len(saved) != 1 {
 		t.Fatalf("a failed save attached photos: %v", saved)
 	}
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"photos": photos}).AssertRedirect("/admin/resources/cars/1")
-	if saved := mediaItems(t, client, &admin, "/admin/resources/cars/1", "photos"); len(saved) != 2 {
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"photos": photos}).AssertRedirect("/admin/resources/vehicles/1")
+	if saved := mediaItems(t, client, &admin, "/admin/resources/vehicles/1", "photos"); len(saved) != 2 {
 		t.Fatalf("photos = %v", saved)
 	}
 }
@@ -159,28 +159,28 @@ func TestMediaOutsideTheScopeIsNotServed(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
-	token := stageFor(t, client, &admin, "cars", "photos", webtest.FakeImage("file", "globex.png", 8, 8))
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/6", map[string]any{"photos": []any{map[string]any{"upload": token}}}).AssertRedirect("/admin/resources/cars/6")
+	token := stageFor(t, client, &admin, "vehicles", "photos", webtest.FakeImage("file", "globex.png", 8, 8))
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/6", map[string]any{"photos": []any{map[string]any{"upload": token}}}).AssertRedirect("/admin/resources/vehicles/6")
 
-	client.ActingAs(&coordinator).Get("/admin/resources/cars/6/media/4").AssertNotFound()
-	client.ActingAs(&admin).Get("/admin/resources/cars/2/media/2").AssertNotFound()
-	client.ActingAs(&coordinator).Get("/admin/resources/cars/1/media/2").AssertOK()
+	client.ActingAs(&coordinator).Get("/admin/resources/vehicles/6/media/4").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/2/media/2").AssertNotFound()
+	client.ActingAs(&coordinator).Get("/admin/resources/vehicles/1/media/2").AssertOK()
 }
 
 func TestDeletingACarDropsItsMedia(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	car := newCar("VOLVO000000000004", "NEW-0005", acmeLocation)
-	car["photos"] = []any{map[string]any{"upload": stageFor(t, client, &admin, "cars", "photos", webtest.FakeImage("file", "new.png", 8, 8))}}
-	client.ActingAs(&admin).PostJSON("/admin/resources/cars", car).AssertRedirect("/admin/resources/cars/13")
-	if photos := mediaItems(t, client, &admin, "/admin/resources/cars/13", "photos"); len(photos) != 1 {
+	vehicle := newVehicle("VOLVO000000000004", "NEW-0005", acmeLocation)
+	vehicle["photos"] = []any{map[string]any{"upload": stageFor(t, client, &admin, "vehicles", "photos", webtest.FakeImage("file", "new.png", 8, 8))}}
+	client.ActingAs(&admin).PostJSON("/admin/resources/vehicles", vehicle).AssertRedirect("/admin/resources/vehicles/13")
+	if photos := mediaItems(t, client, &admin, "/admin/resources/vehicles/13", "photos"); len(photos) != 1 {
 		t.Fatalf("photos = %v", photos)
 	}
 
-	client.ActingAs(&admin).Delete("/admin/resources/cars/13").AssertRedirect("/admin/resources/cars")
+	client.ActingAs(&admin).Delete("/admin/resources/vehicles/13").AssertRedirect("/admin/resources/vehicles")
 
-	if remaining := countMedia(t, client, "car", "13"); remaining != 0 {
-		t.Fatalf("deleted car 13 kept %d media", remaining)
+	if remaining := countMedia(t, client, "vehicle", "13"); remaining != 0 {
+		t.Fatalf("deleted vehicle 13 kept %d media", remaining)
 	}
 }
 

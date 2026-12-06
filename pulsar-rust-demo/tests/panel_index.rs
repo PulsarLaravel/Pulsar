@@ -2,12 +2,12 @@ use laravel::testing::prelude::*;
 use panel::Resource;
 use serde_json::Value;
 
-use app::admin::{CarsResource, DriversResource};
-use app::models::{Car, User};
+use app::admin::{DriversResource, VehiclesResource};
+use app::models::{User, Vehicle};
 use app::seeders;
 
 const ACME_LOCATIONS: [u64; 3] = [1, 2, 3];
-const GLOBEX_CAR: u64 = 6;
+const GLOBEX_VEHICLE: u64 = 6;
 
 async fn user(email: &str) -> laravel::Result<User> {
     User::query().filter(User::email.eq(email)).first_or_fail().await
@@ -57,11 +57,11 @@ fn validate_against(schema: &str, props: &Value) {
 }
 
 #[laravel::test]
-async fn index_lists_cars_newest_first(app: Application) -> laravel::Result<()> {
+async fn index_lists_vehicles_newest_first(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
+    let props = page_props(&visit(&app, &admin, "/admin/resources/vehicles").await.text());
 
     assert_eq!(rows_of(&props)[0]["id"], 12);
     assert_eq!(
@@ -79,22 +79,22 @@ async fn index_lists_cars_newest_first(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
-async fn company_admin_sees_only_their_companys_cars(app: Application) -> laravel::Result<()> {
+async fn company_admin_sees_only_their_companys_vehicles(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    let acme_cars = Car::query()
-        .filter(Car::location_id.is_in(ACME_LOCATIONS.to_vec()))
+    let acme_vehicles = Vehicle::query()
+        .filter(Vehicle::location_id.is_in(ACME_LOCATIONS.to_vec()))
         .count()
         .await?;
-    let props = page_props(&visit(&app, &coordinator, "/admin/resources/cars").await.text());
+    let props = page_props(&visit(&app, &coordinator, "/admin/resources/vehicles").await.text());
 
-    assert_eq!(props["pagination"]["total"], acme_cars);
+    assert_eq!(props["pagination"]["total"], acme_vehicles);
     for row in rows_of(&props) {
         let location = row["values"]["location_id"]["id"].as_u64().expect("a location id");
         assert!(
             ACME_LOCATIONS.contains(&location),
-            "car {} is not at an Acme location",
+            "vehicle {} is not at an Acme location",
             row["id"]
         );
     }
@@ -107,7 +107,7 @@ async fn search_matches_plate(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
 
     let props = page_props(
-        &visit(&app, &admin, "/admin/resources/cars?search=FLT-0001")
+        &visit(&app, &admin, "/admin/resources/vehicles?search=FLT-0001")
             .await
             .text(),
     );
@@ -125,7 +125,7 @@ async fn search_treats_wildcards_literally(app: Application) -> laravel::Result<
 
     for term in ["%25", "_"] {
         let props = page_props(
-            &visit(&app, &admin, &format!("/admin/resources/cars?search={term}"))
+            &visit(&app, &admin, &format!("/admin/resources/vehicles?search={term}"))
                 .await
                 .text(),
         );
@@ -144,7 +144,7 @@ async fn page_parameter_is_forgiving(app: Application) -> laravel::Result<()> {
 
     for query in ["0", "-3", "abc"] {
         let props = page_props(
-            &visit(&app, &admin, &format!("/admin/resources/cars?page={query}"))
+            &visit(&app, &admin, &format!("/admin/resources/vehicles?page={query}"))
                 .await
                 .text(),
         );
@@ -152,18 +152,18 @@ async fn page_parameter_is_forgiving(app: Application) -> laravel::Result<()> {
         assert_eq!(props["pagination"]["page"], 1);
     }
 
-    let props = page_props(&visit(&app, &admin, "/admin/resources/cars?page=999").await.text());
+    let props = page_props(&visit(&app, &admin, "/admin/resources/vehicles?page=999").await.text());
     assert!(rows_of(&props).is_empty());
     assert_eq!(props["pagination"]["page"], 999);
     Ok(())
 }
 
 #[laravel::test]
-async fn detail_shows_car(app: Application) -> laravel::Result<()> {
+async fn detail_shows_vehicle(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let props = page_props(&visit(&app, &admin, "/admin/resources/cars/1").await.text());
+    let props = page_props(&visit(&app, &admin, "/admin/resources/vehicles/1").await.text());
 
     let record = &props["record"];
     assert_eq!(record["values"]["license_plate"], "FLT-0001");
@@ -175,18 +175,22 @@ async fn detail_shows_car(app: Application) -> laravel::Result<()> {
         updated.ends_with('Z') && updated.len() == 20,
         "{updated} is not a UTC timestamp"
     );
-    assert_eq!(record["can"]["delete"], false, "car 1 has reservations");
+    assert_eq!(record["can"]["delete"], false, "vehicle 1 has reservations");
     Ok(())
 }
 
 #[laravel::test]
-async fn detail_of_another_companys_car_is_not_found(app: Application) -> laravel::Result<()> {
+async fn detail_of_another_companys_vehicle_is_not_found(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    visit(&app, &coordinator, &format!("/admin/resources/cars/{GLOBEX_CAR}"))
-        .await
-        .assert_not_found();
+    visit(
+        &app,
+        &coordinator,
+        &format!("/admin/resources/vehicles/{GLOBEX_VEHICLE}"),
+    )
+    .await
+    .assert_not_found();
     Ok(())
 }
 
@@ -204,10 +208,10 @@ async fn index_and_detail_match_schemas(app: Application) -> laravel::Result<()>
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let index = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
+    let index = page_props(&visit(&app, &admin, "/admin/resources/vehicles").await.text());
     validate_against("resource-index", &index);
 
-    let detail = page_props(&visit(&app, &admin, "/admin/resources/cars/1").await.text());
+    let detail = page_props(&visit(&app, &admin, "/admin/resources/vehicles/1").await.text());
     validate_against("resource-detail", &detail);
     Ok(())
 }
@@ -216,7 +220,7 @@ async fn index_and_detail_match_schemas(app: Application) -> laravel::Result<()>
 async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    let props = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
+    let props = page_props(&visit(&app, &admin, "/admin/resources/vehicles").await.text());
 
     let keys: Vec<&str> = props["navigation"]
         .as_array()
@@ -229,7 +233,7 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
     assert_eq!(
         keys,
         [
-            CarsResource::KEY,
+            VehiclesResource::KEY,
             "companies",
             DriversResource::KEY,
             "locations",
@@ -249,7 +253,7 @@ async fn long_lists_split_into_pages(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     for index in 0..30 {
-        laravel::model::create!(Car {
+        laravel::model::create!(Vehicle {
             location_id: 1,
             year: 2024,
             make: "Volvo",
@@ -265,14 +269,14 @@ async fn long_lists_split_into_pages(app: Application) -> laravel::Result<()> {
         .await?;
     }
 
-    let first = page_props(&visit(&app, &admin, "/admin/resources/cars").await.text());
+    let first = page_props(&visit(&app, &admin, "/admin/resources/vehicles").await.text());
     assert_eq!(rows_of(&first).len(), 25);
     assert_eq!(
         first["pagination"],
         serde_json::json!({ "page": 1, "per_page": 25, "total": 42, "last_page": 2 })
     );
 
-    let second = page_props(&visit(&app, &admin, "/admin/resources/cars?page=2").await.text());
+    let second = page_props(&visit(&app, &admin, "/admin/resources/vehicles?page=2").await.text());
     assert_eq!(rows_of(&second).len(), 17);
     let mut seen: Vec<Value> = rows_of(&first)
         .iter()
@@ -281,6 +285,10 @@ async fn long_lists_split_into_pages(app: Application) -> laravel::Result<()> {
         .collect();
     seen.sort_by_key(|id| id.as_u64());
     seen.dedup();
-    assert_eq!(seen.len(), 42, "every car appears exactly once across the two pages");
+    assert_eq!(
+        seen.len(),
+        42,
+        "every vehicle appears exactly once across the two pages"
+    );
     Ok(())
 }

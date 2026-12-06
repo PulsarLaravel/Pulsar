@@ -4,10 +4,10 @@ use panel::activity::{Activity, Subject, annotate, options, subject};
 use spatie_activitylog::{ActivityDraft, ActivityModel, LogOptions, observe};
 
 use super::{
-    CarsResource, CompaniesResource, DriversResource, FleetPermissions, LocationsResource, ReservationsResource,
-    UnavailabilitiesResource, UsersResource,
+    CompaniesResource, DriversResource, FleetPermissions, LocationsResource, ReservationsResource,
+    UnavailabilitiesResource, UsersResource, VehiclesResource,
 };
-use crate::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
+use crate::models::{Company, Driver, Location, Reservation, Unavailability, User, Vehicle};
 
 pub struct FleetActivity;
 
@@ -17,7 +17,7 @@ impl Activity for FleetActivity {
 
     fn subjects() -> Vec<Subject<User>> {
         vec![
-            subject::<CarsResource>(),
+            subject::<VehiclesResource>(),
             subject::<CompaniesResource>(),
             subject::<DriversResource>(),
             subject::<LocationsResource>(),
@@ -33,7 +33,7 @@ impl Activity for FleetActivity {
 }
 
 pub fn observe_fleet(events: &mut Dispatcher) {
-    observe::<Car>(events);
+    observe::<Vehicle>(events);
     observe::<Company>(events);
     observe::<Driver>(events);
     observe::<Location>(events);
@@ -48,9 +48,9 @@ fn mark(draft: &mut ActivityDraft) -> spatie_activitylog::Result<()> {
     Ok(())
 }
 
-impl ActivityModel for Car {
+impl ActivityModel for Vehicle {
     fn get_activitylog_options(&self) -> LogOptions {
-        options::<CarsResource>()
+        options::<VehiclesResource>()
     }
 
     fn before_activity_logged(&self, draft: &mut ActivityDraft, _event: &str) -> spatie_activitylog::Result<()> {

@@ -27,13 +27,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the dashboard shows the fleet metrics", async ({ page }) => {
-  for (const title of ["Cars out today", "Completed reservations", "Reservations per day", "Cars by status", "Cars by fuel type", "Utilization per location"]) {
+  for (const title of ["Vehicles out today", "Completed reservations", "Reservations per day", "Vehicles by status", "Vehicles by fuel type", "Utilization per location"]) {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
 });
 
 test("filters open in a popover and narrow the list", async ({ page }) => {
-  await page.goto("/admin/resources/cars");
+  await page.goto("/admin/resources/vehicles");
 
   await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("combobox", { name: "Fuel type" }).selectOption({ label: "EV" });
@@ -49,7 +49,7 @@ test("filters open in a popover and narrow the list", async ({ page }) => {
 });
 
 test("a lens lists its rows", async ({ page }) => {
-  await page.goto("/admin/resources/cars");
+  await page.goto("/admin/resources/vehicles");
   await page.getByRole("link", { name: "High mileage" }).click();
 
   await expect(page).toHaveURL(/\/lenses\/high-mileage/);
@@ -97,8 +97,8 @@ test("assigning a driver from another location is refused, then a free one is as
   await expect(page.getByRole("link", { name: "Tomás Rivera" })).toBeVisible();
 });
 
-test("taking a car out of rotation creates an unavailability", async ({ page }) => {
-  await page.goto("/admin/resources/cars/3");
+test("taking a vehicle out of rotation creates an unavailability", async ({ page }) => {
+  await page.goto("/admin/resources/vehicles/3");
 
   await page.getByRole("button", { name: "Take out of rotation" }).click();
   const dialog = page.getByRole("alertdialog");
@@ -139,7 +139,7 @@ test("a token from the tokens page calls tools over MCP", async ({ page, request
   const call = (method: string, params: object) =>
     request.post("/admin/mcp", { headers: { authorization: `Bearer ${token}` }, data: { jsonrpc: "2.0", id: 1, method, params } });
   const listed = await (await call("tools/list", {})).json();
-  const got = await (await call("tools/call", { name: "cars_get", arguments: { id: 1 } })).json();
+  const got = await (await call("tools/call", { name: "vehicles_get", arguments: { id: 1 } })).json();
 
   expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toContain("reservations_assign_driver");
   expect(JSON.stringify(got.result.content)).toContain("FLT-0001");

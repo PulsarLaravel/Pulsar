@@ -15,7 +15,7 @@ import (
 
 func reservationAt(t *testing.T, client interface{ Context() context.Context }, status string, starts, ends time.Time, flight string) models.Reservation {
 	t.Helper()
-	reservation := models.Reservation{UserID: 1, CarID: 1, StartsAt: starts, EndsAt: ends, Status: status}
+	reservation := models.Reservation{UserID: 1, VehicleID: 1, StartsAt: starts, EndsAt: ends, Status: status}
 	if flight != "" {
 		reservation.FlightNumber = &flight
 	}

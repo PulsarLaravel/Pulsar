@@ -205,17 +205,17 @@ func TestUnknownActionIsNotFound(t *testing.T) {
 func TestTakeOutOfRotationCreatesUnavailabilities(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
-	path := "/admin/resources/cars/actions/take-out-of-rotation"
+	path := "/admin/resources/vehicles/actions/take-out-of-rotation"
 
 	backwards := client.ActingAs(&admin).PostJSON(path, map[string]any{"ids": []int64{1}, "from": "2027-01-10", "until": "2027-01-05", "reason": "cleaning"}).AssertUnprocessable().Body
-	toast := toastAfter(t, client.ActingAs(&admin), "/admin/resources/cars", path,
+	toast := toastAfter(t, client.ActingAs(&admin), "/admin/resources/vehicles", path,
 		map[string]any{"ids": []int64{1, 3}, "from": "2027-01-05", "until": "2027-01-06", "reason": "maintenance"})
 
 	expectInvalid(t, backwards, "until", "The until date must be on or after the from date.")
 	if toast != "Take out of rotation: 2 done." {
 		t.Fatalf("toast = %q", toast)
 	}
-	created, err := model.Query[models.Unavailability]().WhereEq("unavailable_type", "car").WhereIn("unavailable_id", []int64{1, 3}).WhereEq("reason", "maintenance").WhereRaw("date(starts_at) = '2027-01-05'").Count(client.Context())
+	created, err := model.Query[models.Unavailability]().WhereEq("unavailable_type", "vehicle").WhereIn("unavailable_id", []int64{1, 3}).WhereEq("reason", "maintenance").WhereRaw("date(starts_at) = '2027-01-05'").Count(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

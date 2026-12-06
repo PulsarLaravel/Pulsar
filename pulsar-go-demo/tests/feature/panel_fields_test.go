@@ -9,11 +9,11 @@ import (
 	"app/tests"
 )
 
-func TestCarDetailShowsTitleBadgeAndColor(t *testing.T) {
+func TestVehicleDetailShowsTitleBadgeAndColor(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/cars/1")
+	page := visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles/1")
 
 	record := page.Props["record"].(map[string]any)
 	if record["title"] != "2026 Mercedes-Benz S-Class · FLT-0001" {
@@ -52,27 +52,27 @@ func TestDriverRatingIsValidated(t *testing.T) {
 	}
 }
 
-func TestCarColorIsStoredLowercase(t *testing.T) {
+func TestVehicleColorIsStoredLowercase(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"color": "#1E3A8A"}).AssertRedirect("/admin/resources/cars/1")
+	client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"color": "#1E3A8A"}).AssertRedirect("/admin/resources/vehicles/1")
 
-	car, err := model.Find[models.Car](client.Context(), 1)
+	vehicle, err := model.Find[models.Vehicle](client.Context(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if car.Color != "#1e3a8a" {
-		t.Fatalf("color = %q, want #1e3a8a", car.Color)
+	if vehicle.Color != "#1e3a8a" {
+		t.Fatalf("color = %q, want #1e3a8a", vehicle.Color)
 	}
 }
 
-func TestCarColorMustBeHex(t *testing.T) {
+func TestVehicleColorMustBeHex(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	for _, input := range []string{"#FFF", "blue"} {
-		body := client.ActingAs(&admin).PutJSON("/admin/resources/cars/1", map[string]any{"color": input}).AssertUnprocessable().Body
+		body := client.ActingAs(&admin).PutJSON("/admin/resources/vehicles/1", map[string]any{"color": input}).AssertUnprocessable().Body
 		expectInvalid(t, body, "color", "The color field must be a hex color like #1e3a8a.")
 	}
 }

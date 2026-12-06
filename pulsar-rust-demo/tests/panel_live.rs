@@ -6,8 +6,8 @@ use laravel::testing::prelude::*;
 use panel::{Field, Resource};
 use serde_json::{Value, json};
 
-use app::admin::CarsResource;
-use app::models::{Car, Location, User};
+use app::admin::VehiclesResource;
+use app::models::{Location, User, Vehicle};
 use app::seeders;
 
 const REVERB: [(&str, &str); 7] = [
@@ -20,54 +20,54 @@ const REVERB: [(&str, &str); 7] = [
     ("REVERB_SCHEME", "http"),
 ];
 
-struct ParkedCars;
+struct ParkedVehicles;
 
-impl Resource for ParkedCars {
-    type Model = Car;
+impl Resource for ParkedVehicles {
+    type Model = Vehicle;
     type User = User;
 
-    const KEY: &'static str = "parked-cars";
-    const LABEL: &'static str = "Parked cars";
-    const NAME: &'static str = "Parked car";
+    const KEY: &'static str = "parked-vehicles";
+    const LABEL: &'static str = "Parked vehicles";
+    const NAME: &'static str = "Parked vehicle";
     const LIVE: bool = false;
 
-    fn fields() -> Vec<Field<Car, User>> {
-        CarsResource::fields()
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
             .into_iter()
             .filter(|field| !["unavailabilities", "activity"].contains(&field.attribute))
             .collect()
     }
 
-    fn query() -> Builder<Car> {
-        CarsResource::query()
+    fn query() -> Builder<Vehicle> {
+        VehiclesResource::query()
     }
 
-    fn record_id(car: &Car) -> u64 {
-        car.id
+    fn record_id(vehicle: &Vehicle) -> u64 {
+        vehicle.id
     }
 
-    async fn scope(user: &User, query: Builder<Car>) -> laravel::Result<Builder<Car>> {
-        CarsResource::scope(user, query).await
+    async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
+        VehiclesResource::scope(user, query).await
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
-        CarsResource::view_any(user).await
+        VehiclesResource::view_any(user).await
     }
 
     async fn create(user: &User) -> laravel::Result<Access> {
-        CarsResource::create(user).await
+        VehiclesResource::create(user).await
     }
 
-    async fn update(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::update(user, car).await
+    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::update(user, vehicle).await
     }
 
-    async fn delete(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::delete(user, car).await
+    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::delete(user, vehicle).await
     }
 
-    async fn view(user: &User, car: &Car) -> laravel::Result<Access> {
-        CarsResource::view(user, car).await
+    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::view(user, vehicle).await
     }
 }
 
@@ -89,7 +89,7 @@ fn app_with_admin_live_false() -> Application {
 }
 
 fn app_with_a_static_resource() -> Application {
-    app::testing::configure_with(app::panel().dashboard(app::admin::fleet()).resource::<ParkedCars>())
+    app::testing::configure_with(app::panel().dashboard(app::admin::fleet()).resource::<ParkedVehicles>())
         .with_envs(REVERB)
         .create()
 }
@@ -133,10 +133,10 @@ async fn index_props_are_live(app: Application) -> laravel::Result<()> {
     let _broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
-    assert_live_on(&page, "rows", "panel.cars");
-    assert_live_on(&page, "pagination", "panel.cars");
+    assert_live_on(&page, "rows", "panel.vehicles");
+    assert_live_on(&page, "pagination", "panel.vehicles");
     assert_eq!(live_count(&page), 2);
     Ok(())
 }
@@ -158,9 +158,9 @@ async fn detail_record_and_relations_are_live(app: Application) -> laravel::Resu
     let _broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars/1").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles/1").await;
 
-    assert_live_on(&page, "record", "panel.cars");
+    assert_live_on(&page, "record", "panel.vehicles");
     assert_live_on(&page, "relations.unavailabilities", "panel.unavailabilities");
     Ok(())
 }
@@ -181,7 +181,7 @@ async fn shared_live_config(app: Application) -> laravel::Result<()> {
     let _broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
     assert_eq!(
         page["props"]["panel"]["live"],
@@ -194,7 +194,7 @@ async fn shared_live_config(app: Application) -> laravel::Result<()> {
 async fn no_live_props_without_reverb(app: Application) -> laravel::Result<()> {
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
     assert_eq!(live_count(&page), 0);
     assert_eq!(page["props"]["panel"]["live"], Value::Null);
@@ -206,7 +206,7 @@ async fn live_false_on_the_panel_turns_it_off(app: Application) -> laravel::Resu
     let _broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
     assert_eq!(live_count(&page), 0);
     assert_eq!(page["props"]["panel"]["live"], Value::Null);
@@ -218,7 +218,7 @@ async fn admin_live_env_false_turns_it_off(app: Application) -> laravel::Result<
     let broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles").await;
 
     assert_eq!(live_count(&page), 0);
     assert_eq!(page["props"]["panel"]["live"], Value::Null);
@@ -232,7 +232,7 @@ async fn live_false_on_a_resource_turns_it_off(app: Application) -> laravel::Res
     let admin = seeded_admin(&app).await?;
 
     assert_eq!(
-        live_count(&page_at(&app, &admin, "/admin/resources/parked-cars").await),
+        live_count(&page_at(&app, &admin, "/admin/resources/parked-vehicles").await),
         0
     );
     assert_live_on(
@@ -299,7 +299,7 @@ async fn channel_auth_allows_viewers(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;
 
-    for channel in ["private-panel", "private-panel.cars"] {
+    for channel in ["private-panel", "private-panel.vehicles"] {
         let response = authorize_channel(&app, Some(&coordinator), channel).await;
         assert_eq!(response.status(), 200, "{channel}");
         assert!(response.text().contains("pulsar-key:"), "{channel}");

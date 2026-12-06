@@ -55,11 +55,11 @@ async fn values_at(app: &Application, user: &User, path: &str) -> Value {
 }
 
 #[laravel::test]
-async fn car_detail_shows_seeded_features_and_rendered_notes(app: Application) -> laravel::Result<()> {
+async fn vehicle_detail_shows_seeded_features_and_rendered_notes(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars/1").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles/1").await;
     let values = values_of(&page);
 
     assert_eq!(values["features"], json!(["Wi-Fi", "Privacy glass"]));
@@ -74,11 +74,11 @@ async fn car_detail_shows_seeded_features_and_rendered_notes(app: Application) -
 }
 
 #[laravel::test]
-async fn car_form_keeps_the_notes_source_and_suggests_features(app: Application) -> laravel::Result<()> {
+async fn vehicle_form_keeps_the_notes_source_and_suggests_features(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    let page = page_at(&app, &admin, "/admin/resources/cars/1/edit").await;
+    let page = page_at(&app, &admin, "/admin/resources/vehicles/1/edit").await;
 
     assert!(
         values_of(&page)["notes"]
@@ -98,47 +98,47 @@ async fn car_form_keeps_the_notes_source_and_suggests_features(app: Application)
 }
 
 #[laravel::test]
-async fn saving_features_syncs_the_cars_tags(app: Application) -> laravel::Result<()> {
+async fn saving_features_syncs_the_vehicles_tags(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "features": ["Wi-Fi", "Cooler"] }))
         .await
-        .assert_redirect_to("/admin/resources/cars/1");
+        .assert_redirect_to("/admin/resources/vehicles/1");
 
     assert_eq!(
-        values_at(&app, &admin, "/admin/resources/cars/1").await["features"],
+        values_at(&app, &admin, "/admin/resources/vehicles/1").await["features"],
         json!(["Wi-Fi", "Cooler"])
     );
     assert_eq!(
-        values_at(&app, &admin, "/admin/resources/cars/2").await["features"],
+        values_at(&app, &admin, "/admin/resources/vehicles/2").await["features"],
         json!(["Wi-Fi", "Child seat"])
     );
     Ok(())
 }
 
 #[laravel::test]
-async fn a_failed_car_update_keeps_its_features(app: Application) -> laravel::Result<()> {
+async fn a_failed_vehicle_update_keeps_its_features(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "mileage": "lots", "features": ["Cooler"] }))
         .await
         .assert_status(422);
 
     assert_eq!(
-        values_at(&app, &admin, "/admin/resources/cars/1").await["features"],
+        values_at(&app, &admin, "/admin/resources/vehicles/1").await["features"],
         json!(["Wi-Fi", "Privacy glass"])
     );
     Ok(())
 }
 
 #[laravel::test]
-async fn filtering_cars_by_feature_keeps_the_scope(app: Application) -> laravel::Result<()> {
+async fn filtering_vehicles_by_feature_keeps_the_scope(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let coordinator = user("coordinator@acme.test").await?;
@@ -146,7 +146,7 @@ async fn filtering_cars_by_feature_keeps_the_scope(app: Application) -> laravel:
         .find("Wi-Fi", Some("features"))
         .await?
         .expect("Wi-Fi is seeded");
-    let path = format!("/admin/resources/cars?filter_feature={}", wifi.id);
+    let path = format!("/admin/resources/vehicles?filter_feature={}", wifi.id);
 
     let everything = page_at(&app, &admin, &path).await;
     let acme = page_at(&app, &coordinator, &path).await;
@@ -173,13 +173,13 @@ async fn notes_never_render_a_script(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "notes": "<script>alert(1)</script>\n\n[x](javascript:alert(1))" }))
         .await
-        .assert_redirect_to("/admin/resources/cars/1");
+        .assert_redirect_to("/admin/resources/vehicles/1");
 
-    let notes = values_at(&app, &admin, "/admin/resources/cars/1").await["notes"]
+    let notes = values_at(&app, &admin, "/admin/resources/vehicles/1").await["notes"]
         .as_str()
         .unwrap_or_default()
         .to_owned();
@@ -187,7 +187,7 @@ async fn notes_never_render_a_script(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
-fn new_car(vin: &str, plate: &str) -> Value {
+fn new_vehicle(vin: &str, plate: &str) -> Value {
     json!({
         "year": 2024,
         "make": "Volvo",
@@ -204,40 +204,40 @@ fn new_car(vin: &str, plate: &str) -> Value {
 }
 
 #[laravel::test]
-async fn creating_a_car_saves_its_features(app: Application) -> laravel::Result<()> {
+async fn creating_a_vehicle_saves_its_features(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
 
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .json(new_vehicle("VOLVO000000000004", "NEW-0005"))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
+        .assert_redirect_to("/admin/resources/vehicles/13");
 
     assert_eq!(
-        values_at(&app, &admin, "/admin/resources/cars/13").await["features"],
+        values_at(&app, &admin, "/admin/resources/vehicles/13").await["features"],
         json!(["Cooler"])
     );
     Ok(())
 }
 
 #[laravel::test]
-async fn deleting_a_car_drops_its_features(app: Application) -> laravel::Result<()> {
+async fn deleting_a_vehicle_drops_its_features(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
-    app.post("/admin/resources/cars")
+    app.post("/admin/resources/vehicles")
         .acting_as(&admin)
-        .json(new_car("VOLVO000000000004", "NEW-0005"))
+        .json(new_vehicle("VOLVO000000000004", "NEW-0005"))
         .await
-        .assert_redirect_to("/admin/resources/cars/13");
+        .assert_redirect_to("/admin/resources/vehicles/13");
 
-    app.delete("/admin/resources/cars/13")
+    app.delete("/admin/resources/vehicles/13")
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/resources/cars");
+        .assert_redirect_to("/admin/resources/vehicles");
 
-    let left = spatie_tags::Taggable::new("car", 13).tags().get().await?;
-    assert!(left.is_empty(), "deleted car 13 still has {} tags", left.len());
+    let left = spatie_tags::Taggable::new("vehicle", 13).tags().get().await?;
+    assert!(left.is_empty(), "deleted vehicle 13 still has {} tags", left.len());
     Ok(())
 }
 
@@ -247,13 +247,13 @@ async fn too_many_tags_save_nothing(app: Application) -> laravel::Result<()> {
     let admin = user("admin@fleet.test").await?;
     let names: Vec<String> = (0..21).map(|number| format!("feature {number}")).collect();
 
-    app.put("/admin/resources/cars/1")
+    app.put("/admin/resources/vehicles/1")
         .acting_as(&admin)
         .json(json!({ "mileage": 9001, "features": names }))
         .await
         .assert_status(422);
 
-    let values = values_at(&app, &admin, "/admin/resources/cars/1").await;
+    let values = values_at(&app, &admin, "/admin/resources/vehicles/1").await;
     assert_eq!(values["features"], json!(["Wi-Fi", "Privacy glass"]));
     assert_ne!(values["mileage"], 9001);
     Ok(())

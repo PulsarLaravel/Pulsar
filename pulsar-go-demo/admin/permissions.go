@@ -17,8 +17,8 @@ var Permissions = permission.Config{
 	Roles: []permission.Role{
 		{Name: "super-admin"},
 		{Name: "fleet-manager", Permissions: append(
-			permission.Names(Cars, Companies, Drivers, Locations, Reservations, Unavailabilities),
-			"view roles", "view permissions", "view users", "update users", "view activity", "use find_available_cars",
+			permission.Names(Vehicles, Companies, Drivers, Locations, Reservations, Unavailabilities),
+			"view roles", "view permissions", "view users", "update users", "view activity", "use find_available_vehicles",
 		)},
 	},
 	Tools: Tools(),
@@ -33,7 +33,7 @@ var Activity = activity.Config[models.User]{
 
 func ActivityListeners() []laravel.Listener {
 	return slices.Concat(
-		activity.Observe(Cars),
+		activity.Observe(Vehicles),
 		activity.Observe(Companies),
 		activity.Observe(Drivers),
 		activity.Observe(Locations),
@@ -45,7 +45,7 @@ func ActivityListeners() []laravel.Listener {
 
 func MediaListeners() []laravel.Listener {
 	return []laravel.Listener{
-		media.Observe[models.Car](),
+		media.Observe[models.Vehicle](),
 		media.Observe[models.Company](),
 	}
 }
@@ -55,5 +55,5 @@ func PermissionResources() []panel.ResourceDefinition {
 }
 
 func Resources() []panel.ResourceDefinition {
-	return []panel.ResourceDefinition{Cars, Companies, Drivers, Locations, Reservations, Unavailabilities, Users}
+	return []panel.ResourceDefinition{Vehicles, Companies, Drivers, Locations, Reservations, Unavailabilities, Users}
 }

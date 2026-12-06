@@ -1,7 +1,7 @@
 use laravel::auth::Access;
 
 use super::{allowed, in_system_team, of_company};
-use crate::models::{Car, Company, Driver, Location, User};
+use crate::models::{Company, Driver, Location, User, Vehicle};
 
 pub struct CompanyPolicy;
 
@@ -51,14 +51,17 @@ impl LocationPolicy {
         if !access.allowed() {
             return Ok(access);
         }
-        let stocked = Car::query().filter(Car::location_id.eq(location.id)).exists().await?;
+        let stocked = Vehicle::query()
+            .filter(Vehicle::location_id.eq(location.id))
+            .exists()
+            .await?;
         let staffed = Driver::query()
             .filter(Driver::location_id.eq(location.id))
             .exists()
             .await?;
         if stocked || staffed {
             return Ok(Access::deny(
-                "This location still has cars or drivers and can't be deleted.",
+                "This location still has vehicles or drivers and can't be deleted.",
             ));
         }
 

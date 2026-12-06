@@ -178,20 +178,20 @@ async fn an_executive_without_roles_is_kept_out(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn viewer_can_view_cars_but_not_change_them(app: Application) -> laravel::Result<()> {
+async fn viewer_can_view_vehicles_but_not_change_them(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let viewer = user("robert@acme.test").await?;
 
-    let props = page(&app, &viewer, "/admin/resources/cars", None).await;
+    let props = page(&app, &viewer, "/admin/resources/vehicles", None).await;
 
     assert_eq!(props["resource"]["can_create"], false);
     let rows = rows_of(&props);
-    assert!(!rows.is_empty(), "the viewer sees no cars");
+    assert!(!rows.is_empty(), "the viewer sees no vehicles");
     for row in rows {
         assert_eq!(row["can"]["update"], false, "row {}", row["id"]);
         assert_eq!(row["can"]["delete"], false, "row {}", row["id"]);
     }
-    let response = app.get("/admin/resources/cars/new").acting_as(&viewer).await;
+    let response = app.get("/admin/resources/vehicles/new").acting_as(&viewer).await;
     assert_eq!(response.status(), 403);
     Ok(())
 }
@@ -210,7 +210,7 @@ async fn a_super_admin_role_held_in_a_company_grants_nothing(app: Application) -
     let props = page(&app, &jane, "/admin", None).await;
 
     assert_eq!(team_options_of(&props), ["Acme Holdings"]);
-    let response = app.get("/admin/resources/cars").acting_as(&jane).await;
+    let response = app.get("/admin/resources/vehicles").acting_as(&jane).await;
     assert_eq!(response.status(), 403);
     Ok(())
 }
@@ -220,7 +220,7 @@ async fn code_roles_and_generated_permissions_are_locked(app: Application) -> la
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let fleet_manager = id_in("roles", "fleet-manager").await?;
-    let view_cars = id_in("permissions", "view cars").await?;
+    let view_vehicles = id_in("permissions", "view vehicles").await?;
     let viewer = id_in("roles", "viewer").await?;
 
     let renamed = app
@@ -230,7 +230,7 @@ async fn code_roles_and_generated_permissions_are_locked(app: Application) -> la
         .await;
     assert_eq!(renamed.status(), 403);
     let deleted = app
-        .delete(format!("/admin/resources/permissions/{view_cars}"))
+        .delete(format!("/admin/resources/permissions/{view_vehicles}"))
         .acting_as(&admin)
         .header("accept", "application/json")
         .await;
@@ -238,7 +238,7 @@ async fn code_roles_and_generated_permissions_are_locked(app: Application) -> la
     app.put(format!("/admin/resources/roles/{viewer}"))
         .acting_as(&admin)
         .with_session(in_team(Some("1")))
-        .json(json!({ "permissions": ["view cars", "update cars"] }))
+        .json(json!({ "permissions": ["view vehicles", "update vehicles"] }))
         .await
         .assert_redirect_to(format!("/admin/resources/roles/{viewer}"));
     Ok(())
@@ -338,7 +338,7 @@ async fn user_form_offers_acme_roles_without_super_admin(app: Application) -> la
 #[laravel::test]
 async fn coordinator_cant_assign_a_role_carrying_permissions_they_lack(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
-    grant_acme_role(None, "auditor", &["view cars", "delete roles"]).await?;
+    grant_acme_role(None, "auditor", &["view vehicles", "delete roles"]).await?;
 
     app.put("/admin/resources/users/3")
         .acting_as(&user("coordinator@acme.test").await?)
@@ -381,7 +381,7 @@ async fn coordinator_cant_tick_a_permission_they_lack(app: Application) -> larav
 
     app.put(format!("/admin/resources/roles/{viewer}"))
         .acting_as(&user("coordinator@acme.test").await?)
-        .json(json!({ "permissions": ["view cars", "delete roles"] }))
+        .json(json!({ "permissions": ["view vehicles", "delete roles"] }))
         .await
         .assert_invalid_messages(&[("permissions", ESCALATION)]);
     Ok(())
@@ -401,7 +401,7 @@ async fn code_mode_locks_roles_and_permissions(app: Application) -> laravel::Res
     let created = app
         .post("/admin/resources/permissions")
         .acting_as(&admin)
-        .json(json!({ "name": "export cars" }))
+        .json(json!({ "name": "export vehicles" }))
         .await;
     assert_eq!(created.status(), 403);
     let viewer = id_in("roles", "viewer").await?;
@@ -420,7 +420,7 @@ async fn sync_is_idempotent_and_never_deletes(app: Application) -> laravel::Resu
     app.seed(seeders::fleet).await;
     registrar()
         .await?
-        .find_or_create_permission("export cars", "web")
+        .find_or_create_permission("export vehicles", "web")
         .await?;
     let before = laravel::db::table("permissions").count().await?;
     let names = app::panel().permission_names();
@@ -430,7 +430,7 @@ async fn sync_is_idempotent_and_never_deletes(app: Application) -> laravel::Resu
     }
 
     assert_eq!(laravel::db::table("permissions").count().await?, before);
-    id_in("permissions", "export cars").await?;
+    id_in("permissions", "export vehicles").await?;
     Ok(())
 }
 
@@ -465,7 +465,7 @@ async fn a_company_cant_change_a_role_shared_by_every_team(app: Application) -> 
     let updated = app
         .put(format!("/admin/resources/roles/{auditor}"))
         .acting_as(&coordinator)
-        .json(json!({ "permissions": ["view cars"] }))
+        .json(json!({ "permissions": ["view vehicles"] }))
         .await;
     assert_eq!(updated.status(), 403);
     let deleted = app
@@ -476,7 +476,7 @@ async fn a_company_cant_change_a_role_shared_by_every_team(app: Application) -> 
     assert_eq!(deleted.status(), 403);
     app.put(format!("/admin/resources/roles/{auditor}"))
         .acting_as(&user("admin@fleet.test").await?)
-        .json(json!({ "permissions": ["view cars"] }))
+        .json(json!({ "permissions": ["view vehicles"] }))
         .await
         .assert_redirect_to(format!("/admin/resources/roles/{auditor}"));
     Ok(())
@@ -487,7 +487,7 @@ async fn a_company_cant_change_permissions_shared_by_every_team(app: Application
     app.seed(seeders::fleet).await;
     registrar()
         .await?
-        .find_or_create_permission("export cars", "web")
+        .find_or_create_permission("export vehicles", "web")
         .await?;
     grant_acme_role(
         Some("coordinator@acme.test"),
@@ -495,7 +495,7 @@ async fn a_company_cant_change_permissions_shared_by_every_team(app: Application
         &["view permissions", "create permissions", "delete permissions"],
     )
     .await?;
-    let export = id_in("permissions", "export cars").await?;
+    let export = id_in("permissions", "export vehicles").await?;
     let coordinator = user("coordinator@acme.test").await?;
 
     let deleted = app
@@ -507,7 +507,7 @@ async fn a_company_cant_change_permissions_shared_by_every_team(app: Application
     let created = app
         .post("/admin/resources/permissions")
         .acting_as(&coordinator)
-        .json(json!({ "name": "import cars" }))
+        .json(json!({ "name": "import vehicles" }))
         .await;
     assert_eq!(created.status(), 403);
     Ok(())
