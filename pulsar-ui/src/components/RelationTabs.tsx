@@ -18,27 +18,24 @@ export function RelationTabs({ panelPath, resourceKey, name, fields, relations, 
     const tabsId = useId();
     const [first] = fields;
     const activeKey = `pulsar:tabs:${resourceKey}:${name}`;
-    const [active, setActive] = useState(() => {
-        const stored = storedValue(activeKey);
-
-        return fields.find((field) => field.attribute === stored) ?? first;
-    });
+    const [chosen, setChosen] = useState(() => storedValue(activeKey));
+    const active = fields.find((field) => field.attribute === chosen) ?? first;
     const relation = relations[active.attribute];
-    const deferred = active === first && first.collapsed !== true;
+    const deferred = active.attribute === first.attribute && first.collapsed !== true;
     const lazyProp = loaded.includes(active.attribute) || deferred
         ? null
         : relationProp(active.attribute);
     const tabId = (field: FieldDescriptor) => `${tabsId}-${field.attribute}`;
 
     function choose(field: FieldDescriptor) {
-        setActive(field);
+        setChosen(field.attribute);
         window.localStorage.setItem(activeKey, field.attribute);
     }
 
     const tablist = (
         <div role="tablist" aria-label={name} className="flex items-center gap-1">
             {fields.map((field) => {
-                const selected = field === active;
+                const selected = field.attribute === active.attribute;
                 const total = relations[field.attribute]?.pagination.total;
 
                 return (

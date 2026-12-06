@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -90,4 +90,18 @@ test('the tab group collapses as one card', async () => {
 
     expect(window.localStorage.getItem('pulsar:relations:cars:Bookings')).toBe('closed');
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+});
+
+test('the chosen tab stays chosen when the page sends fresh field descriptors', async () => {
+    const props = detail({ reservations: relation(7) });
+    renderPage('Panel/ResourceDetail', ResourceDetail, props);
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+
+    await act(async () => {
+        router.replaceProp('fields', props.fields.map((field) => ({ ...field })));
+    });
+
+    const [reservationsTab] = within(screen.getByRole('region', { name: 'Bookings' })).getAllByRole('tab');
+    expect(reservationsTab).toHaveAttribute('aria-selected', 'true');
+    expect(reload).not.toHaveBeenCalled();
 });
