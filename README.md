@@ -15,4 +15,11 @@ lap/
 └── pulsar-rust-demo/  fleet-manager demo app, `laravel new --rust`, uses ../pulsar-rust
 ```
 
-Design: `docs/superpowers/specs/2026-12-04-pulsar-design.md`
+## Docs
+
+- **Building an app with Pulsar:** `pulsar-go/docs/` or `pulsar-rust/docs/`, starting with `installation.md`. Agents
+  can install a skill that points at the docs for the installed version: `laravel panel:skills`.
+- **Working on Pulsar itself:** `AGENTS.md`. It covers how the pieces fit, the order for adding a feature, commands and
+  rules.
+- **The UI contract:** `docs/protocol/README.md`.
+- **The design:** `docs/superpowers/specs/2026-12-04-pulsar-design.md`.

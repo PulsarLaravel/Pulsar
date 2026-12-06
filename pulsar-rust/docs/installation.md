@@ -86,3 +86,13 @@ Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice
 
 The panel brings its own login at `/admin/login`. Delete any `/login` and `/logout` routes, handlers and login pages
 your app had for the same purpose, or they will conflict with the panel's guest redirect.
+
+## Give your agents the skill
+
+```sh
+laravel panel:skills   # or: cargo run -- panel:skills
+```
+
+This writes the `building-pulsar-panels` skill to `.agents/skills/` and lists it in `AGENTS.md`. The skill points
+agents at the guides for the installed version of Pulsar and gives them the rules for building panels. Run it again
+after you upgrade.

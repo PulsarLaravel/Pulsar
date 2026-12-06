@@ -90,3 +90,13 @@ delete them. Otherwise two login pages will compete for the same users.
 
 Start the app and open `/admin`. A guest is sent to `/admin/login`. After signing in as an admin, the panel
 renders its dashboard.
+
+## Give your agents the skill
+
+```sh
+laravel panel:skills   # or: go run . panel:skills
+```
+
+This writes the `building-pulsar-panels` skill to `.agents/skills/` and lists it in `AGENTS.md`. The skill points
+agents at the guides for the installed version of Pulsar and gives them the rules for building panels. Run it again
+after you upgrade.
