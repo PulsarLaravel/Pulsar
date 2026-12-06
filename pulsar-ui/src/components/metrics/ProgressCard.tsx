@@ -19,10 +19,10 @@ export function ProgressCard({ metric }: { metric: ProgressMetric }) {
                             aria-valuenow={bar.value}
                             aria-valuemin={0}
                             aria-valuemax={bar.target}
-                            className="h-2 rounded-full bg-muted"
+                            className="h-1.5 rounded-[2px] bg-muted"
                         >
                             <div
-                                className="h-2 rounded-full bg-primary"
+                                className="h-1.5 rounded-[2px] bg-primary"
                                 style={{ width: `${Math.min(100, (bar.value / Math.max(bar.target, 1)) * 100)}%` }}
                             />
                         </div>

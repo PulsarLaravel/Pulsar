@@ -17,7 +17,7 @@ export function MetricCard({ label, range = null, ranges = [], onRange, children
     return (
         <section
             aria-labelledby={headingId}
-            className="flex flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-sm"
+            className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-card-foreground"
         >
             <div className="flex items-start justify-between gap-3">
                 <h2 id={headingId} className="text-sm font-medium text-muted-foreground">

@@ -15,9 +15,9 @@ export function PartitionCard({ metric }: { metric: PartitionMetric }) {
                             <span>{slice.label}</span>
                             <span className="tabular-nums text-muted-foreground">{slice.count}</span>
                         </div>
-                        <div className="h-2 rounded-full bg-muted">
+                        <div className="h-1.5 rounded-[2px] bg-muted">
                             <div
-                                className="h-2 rounded-full bg-primary"
+                                className="h-1.5 rounded-[2px] bg-primary"
                                 style={{ width: `${(slice.count / Math.max(total, 1)) * 100}%` }}
                             />
                         </div>

@@ -71,7 +71,7 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
                 <Button type="button" variant="outline" aria-label={label} className="shrink-0">
                     <FunnelIcon aria-hidden="true" className="size-4" />
                     {count > 0 && (
-                        <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">{count}</span>
+                        <span className="rounded-sm bg-primary px-1.5 text-xs font-medium text-primary-foreground">{count}</span>
                     )}
                 </Button>
             </PopoverTrigger>

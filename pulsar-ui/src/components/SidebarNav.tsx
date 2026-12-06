@@ -47,8 +47,8 @@ function NavIcon({ item, active }: { item: NavigationItem; active: boolean }) {
         <span
             aria-hidden="true"
             className={active
-                ? 'grid size-4 shrink-0 place-items-center rounded bg-primary text-[9px] font-bold text-primary-foreground'
-                : 'grid size-4 shrink-0 place-items-center rounded bg-muted text-[9px] font-bold text-muted-foreground'}
+                ? 'grid size-4 shrink-0 place-items-center rounded-sm border border-primary text-[9px] font-bold text-primary'
+                : 'grid size-4 shrink-0 place-items-center rounded-sm border text-[9px] font-bold text-muted-foreground'}
         >
             {item.label.slice(0, 1).toUpperCase()}
         </span>
@@ -65,8 +65,8 @@ function NavLink({ item, url, home }: { item: NavigationItem; url: string; home:
                 ? 'page'
                 : undefined}
             className={active
-                ? 'group flex items-center gap-2.5 rounded-lg bg-sidebar-accent px-2.5 py-1.5 text-sm font-medium text-accent-foreground'
-                : 'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground'}
+                ? 'group flex items-center gap-2.5 border-l-2 border-primary py-1.5 pr-4 pl-[18px] text-[13px] font-semibold text-foreground'
+                : 'group flex items-center gap-2.5 border-l-2 border-transparent py-1.5 pr-4 pl-[18px] text-[13px] text-sidebar-foreground transition-colors hover:text-foreground'}
         >
             <NavIcon item={item} active={active} />
             {item.label}
@@ -75,7 +75,7 @@ function NavLink({ item, url, home }: { item: NavigationItem; url: string; home:
 }
 
 function SectionLabel({ children }: { children: string }) {
-    return <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase first:pt-1">{children}</p>;
+    return <p className="px-5 pt-5 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">{children}</p>;
 }
 
 type Block = { group: string | null; items: NavigationItem[] };
@@ -110,7 +110,7 @@ export function SidebarNav({ items, url, home }: { items: NavigationItem[]; url:
     }
 
     return (
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-6">
+        <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto pb-6">
             {dashboards.length > 0 && <SectionLabel>Dashboards</SectionLabel>}
             {dashboards.map((item) => (
                 <NavLink key={item.key} item={item} url={url} home={home} />
@@ -124,12 +124,12 @@ export function SidebarNav({ items, url, home }: { items: NavigationItem[]; url:
                 const open = !collapsed.includes(group);
 
                 return (
-                    <div key={group} className="grid gap-0.5">
+                    <div key={group} className="grid">
                         <button
                             type="button"
                             aria-expanded={open}
                             onClick={() => toggle(group)}
-                            className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                            className="flex items-center justify-between px-5 pt-3 pb-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                         >
                             {group}
                             <ChevronDown

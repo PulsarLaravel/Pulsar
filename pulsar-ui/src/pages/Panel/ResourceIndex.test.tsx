@@ -137,3 +137,34 @@ test('the index links to the resource lenses', () => {
     );
 });
 
+
+test('clicking a row opens its detail page', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    await userEvent.click(within(screen.getByRole('row', { name: /FLT-0001/ })).getByText('8,250 mi'));
+
+    expect(visits).toHaveBeenCalledTimes(1);
+    expect(visits.mock.calls[0][0]).toBe('/admin/resources/cars/1');
+});
+
+test('clicking a link or checkbox in a row does only that', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, props());
+    const row = screen.getByRole('row', { name: /FLT-0001/ });
+
+    await userEvent.click(within(row).getByRole('checkbox'));
+    expect(visits).not.toHaveBeenCalled();
+
+    await userEvent.click(within(row).getByRole('link', { name: "Acme O'Hare Garage" }));
+    expect(visits).toHaveBeenCalledTimes(1);
+    expect(visits).toHaveBeenCalledWith('/admin/resources/locations/1', expect.anything());
+});
+
+test('a row the user cannot view is not clickable', async () => {
+    const hidden = props();
+    hidden.rows[0].can.view = false;
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, hidden);
+
+    await userEvent.click(within(screen.getByRole('row', { name: /FLT-0001/ })).getByText('8,250 mi'));
+
+    expect(visits).not.toHaveBeenCalled();
+});

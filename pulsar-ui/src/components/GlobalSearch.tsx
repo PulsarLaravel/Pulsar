@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
+import { Search } from 'lucide-react';
+
 import { Input } from '@/components/ui/input';
 
 type SearchResult = { id: number; title: string; href: string };
@@ -94,7 +96,8 @@ export function GlobalSearch({ panelPath }: { panelPath: string }) {
     let position = -1;
 
     return (
-        <div className="relative mb-4">
+        <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
                 ref={box}
                 role="combobox"
@@ -104,12 +107,14 @@ export function GlobalSearch({ panelPath }: { panelPath: string }) {
                 aria-activedescendant={active >= 0
                     ? `global-search-${active}`
                     : undefined}
-                placeholder="Search  /"
+                placeholder="Search everything…"
+                className="h-8 bg-muted/60 pr-8 pl-8 text-[13px]"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={keys}
                 onBlur={() => window.setTimeout(() => setOpen(false), 150)}
             />
+            <kbd aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-sm border bg-background px-1.5 text-[11px] text-muted-foreground">/</kbd>
             {open && (
                 <div id="global-search-results" role="listbox" className="absolute z-50 mt-1 w-80 rounded-md border bg-popover p-2 text-sm shadow-md">
                     {groups.length === 0 && <p className="px-2 py-1 text-muted-foreground">No results</p>}

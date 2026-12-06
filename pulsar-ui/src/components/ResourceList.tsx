@@ -58,18 +58,18 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
     }
 
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="border-t">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b py-2.5">
                 <div className="flex flex-1 flex-wrap items-center gap-2">
                     <form onSubmit={submitSearch} className="relative w-full max-w-xs">
                         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input type="search" name="search" defaultValue={search} aria-label={`Search ${resource.label}`} placeholder={`Search ${resource.label.toLowerCase()}`} className="pl-9" />
+                        <Input type="search" name="search" defaultValue={search} aria-label={`Search ${resource.label}`} placeholder={`Search ${resource.label.toLowerCase()}`} className="h-8 pl-9 text-[13px]" />
                     </form>
                     <FilterMenu filters={filters} onChange={changeFilters} />
                     {lenses.length > 0 && (
-                        <nav aria-label="Lenses" className="flex flex-wrap gap-1.5 text-sm">
+                        <nav aria-label="Lenses" className="ml-2 flex flex-wrap gap-4 border-l pl-4 text-[13px]">
                             {lenses.map((lens) => (
-                                <Link key={lens.key} href={lens.href} className="rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary">
+                                <Link key={lens.key} href={lens.href} className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
                                     {lens.label}
                                 </Link>
                             ))}

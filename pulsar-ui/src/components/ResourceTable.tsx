@@ -1,5 +1,6 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Eye, Pencil } from 'lucide-react';
+import type { MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -60,6 +61,14 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
     const columns = selection
         ? fields.length + 2
         : fields.length + 1;
+    function openRow(event: MouseEvent<HTMLTableRowElement>, row: ResourceRow) {
+        const interactive = (event.target as HTMLElement).closest('a, button, input, label, select, textarea');
+        if (!row.can.view || interactive) {
+            return;
+        }
+        router.visit(`${base}/${row.id}`);
+    }
+
     const allSelected = rows.length > 0 && rows.every((row) => selection?.selected.includes(row.id));
 
     return (
@@ -89,7 +98,13 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                         </TableRow>
                     )}
                     {rows.map((row) => (
-                        <TableRow key={row.id}>
+                        <TableRow
+                            key={row.id}
+                            className={row.can.view
+                                ? 'cursor-pointer'
+                                : undefined}
+                            onClick={(event) => openRow(event, row)}
+                        >
                             {selection && (
                                 <TableCell>
                                     <input
@@ -113,14 +128,14 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                             <TableCell className="w-px text-right">
                                 <div className="flex justify-end gap-1">
                                     {row.can.view && (
-                                        <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                                        <Button asChild variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground">
                                             <Link href={`${base}/${row.id}`} aria-label="View" title="View">
                                                 <Eye aria-hidden="true" className="size-4" />
                                             </Link>
                                         </Button>
                                     )}
                                     {row.can.update && (
-                                        <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                                        <Button asChild variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground">
                                             <Link href={`${base}/${row.id}/edit`} aria-label="Edit" title="Edit">
                                                 <Pencil aria-hidden="true" className="size-4" />
                                             </Link>
@@ -133,7 +148,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 </TableBody>
             </Table>
             {rows.length > 0 && (
-                <nav aria-label="Pagination" className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+                <nav aria-label="Pagination" className="flex items-center justify-between border-t py-3 text-[13px] text-muted-foreground">
                     <span>
                         {shownRange(pagination, rows.length)}
                         {pagination.last_page > 1 && (

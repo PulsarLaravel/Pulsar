@@ -15,13 +15,13 @@ import type { Filter, SharedProps, TeamContext } from '@/protocol';
 
 function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
     if (team.options.length < 2) {
-        return <span className="block truncate rounded-lg bg-muted px-3 py-2 text-sm font-medium text-muted-foreground">{team.current?.label}</span>;
+        return <span className="truncate text-[13px] font-medium">{team.current?.label}</span>;
     }
 
     return (
         <NativeSelect
             aria-label="Team"
-            className="bg-background font-medium"
+            className="h-7 w-auto [field-sizing:content] border-0 bg-transparent pr-7 pl-1.5 text-[13px] font-medium shadow-none hover:bg-muted"
             value={team.current?.id ?? ''}
             onChange={(event) => router.post(`${path}/team`, { team: event.target.value })}
         >
@@ -65,15 +65,15 @@ function UserMenu({ name, email, tokensUrl, logout }: { name?: string; email?: s
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <button type="button" aria-label="Account" className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm hover:bg-muted">
-                    <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                <button type="button" aria-label="Account" className="flex items-center gap-2 rounded-md py-1 pr-2 pl-1 text-[13px] hover:bg-muted">
+                    <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-foreground text-[11px] font-semibold text-background">
                         {initials(name ?? '?')}
                     </span>
                     {name && <span className="hidden font-medium sm:inline">{name}</span>}
                     <ChevronsUpDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
                 </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-60 p-1.5">
+            <PopoverContent align="end" className="w-60 rounded-md p-1">
                 {(name || email) && (
                     <div className="border-b px-2.5 pt-1.5 pb-2.5">
                         {name && <p className="text-sm font-medium">{name}</p>}
@@ -82,12 +82,12 @@ function UserMenu({ name, email, tokensUrl, logout }: { name?: string; email?: s
                 )}
                 <div className="grid pt-1.5">
                     {tokensUrl && (
-                        <Link href={tokensUrl} className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted">
+                        <Link href={tokensUrl} className="flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-[13px] hover:bg-muted">
                             <KeyRound aria-hidden="true" className="size-4 text-muted-foreground" />
                             API tokens
                         </Link>
                     )}
-                    <button type="button" onClick={logout} className="flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted">
+                    <button type="button" onClick={logout} className="flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-[13px] hover:bg-muted">
                         <LogOut aria-hidden="true" className="size-4 text-muted-foreground" />
                         Sign out
                     </button>
@@ -112,31 +112,35 @@ export default function PanelLayout({ title, children }: { title: string; childr
     return (
         <div className="flex min-h-screen bg-canvas">
             <Head title={`${title} · ${panel.name}`} />
-            <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
-                <div className="flex h-16 items-center px-5">
-                    <Link href={panel.path} className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
-                        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/30">
+            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
+                <div className="flex h-14 items-center px-5">
+                    <Link href={panel.path} className="flex items-center gap-2.5 text-[14px] font-semibold tracking-tight">
+                        <span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-primary text-[12px] font-bold text-primary-foreground">
                             {initials(panel.name).slice(0, 1)}
                         </span>
                         {panel.name}
                     </Link>
                 </div>
-                {team && (
-                    <div className="px-4 pb-4">
-                        <TeamSwitcher team={team} path={panel.path} />
-                    </div>
-                )}
                 <SidebarNav items={navigation} url={page.url} home={panel.path} />
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-8 backdrop-blur">
-                    <div className="w-full max-w-md">
-                        <GlobalSearch panelPath={panel.path} />
-                    </div>
+                <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/90 px-8 backdrop-blur">
+                    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                        {team && (
+                            <>
+                                <TeamSwitcher team={team} path={panel.path} />
+                                <span aria-hidden="true" className="text-border">/</span>
+                            </>
+                        )}
+                        <span aria-current="page" className="truncate text-muted-foreground">{title}</span>
+                    </nav>
                     <div className="ml-auto flex items-center gap-2">
+                        <div className="w-72">
+                            <GlobalSearch panelPath={panel.path} />
+                        </div>
                         {panel.ai_url && (
                             <Button type="button" variant="outline" size="sm" onClick={() => setAssisting((open) => !open)}>
-                                <Sparkles aria-hidden="true" className="size-4 text-primary" />
+                                <Sparkles aria-hidden="true" className="size-4" />
                                 Assistant
                             </Button>
                         )}
@@ -149,9 +153,9 @@ export default function PanelLayout({ title, children }: { title: string; childr
                     </div>
                 </header>
                 <div className="flex min-w-0 flex-1">
-                    <main className="min-w-0 flex-1 px-8 py-8">
-                        <div className="mx-auto max-w-7xl">
-                            <h1 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h1>
+                    <main className="min-w-0 flex-1 px-8 py-7">
+                        <div className="max-w-7xl">
+                            <h1 className="mb-5 text-[22px] font-semibold tracking-tight">{title}</h1>
                             {children}
                         </div>
                     </main>
