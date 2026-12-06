@@ -31,7 +31,7 @@ Panel pages should refresh on their own when the data behind them changes, from 
 
 **When live is on.** Live is on for a page when all of these hold:
 
-- the panel isn't `live(false)`;
+- the panel isn't `live(false)`, and `ADMIN_LIVE` isn't `false` (the user asked for a global off switch so that no one has to pay for a Reverb resource on Laravel Cloud);
 - the resource or dashboard isn't `live(false)`;
 - `BROADCAST_CONNECTION` is `reverb` and `REVERB_APP_KEY` is set.
 

@@ -23,6 +23,8 @@ type Dashboard struct {
 	Label   string
 	Icon    string
 	Metrics []Metric
+
+	static bool
 }
 
 type Metric interface {

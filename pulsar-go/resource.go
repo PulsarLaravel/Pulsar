@@ -44,6 +44,8 @@ type Resource[M, U any] struct {
 	Defaults func(ctx context.Context, as *U) (map[string]any, error)
 
 	HideFromGlobalSearch bool
+
+	static bool
 }
 
 func (res Resource[M, U]) title(record M) string {

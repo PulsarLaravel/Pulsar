@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"reflect"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
@@ -53,6 +54,8 @@ type ResourceDefinition interface {
 	tools(singular func(key string) string) []tool
 	recordTitle(ctx context.Context, id int64) (string, bool, error)
 	globalSearch(ctx context.Context, term string) ([]map[string]any, error)
+	isLive() bool
+	changeListeners(changed func(ctx context.Context, key string) error) []laravel.Listener
 }
 
 func validateResources(definitions []ResourceDefinition) error {

@@ -43,6 +43,8 @@ type Options struct {
 	AI             AIProvider
 	Env            *config.Env
 	ToolGate       func(ctx context.Context, name string) (bool, error)
+
+	static bool
 }
 
 type Panel struct {
@@ -84,6 +86,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		p.registry[definition.ResourceKey()] = definition
 	}
 	app.Services(p)
+	app.Listeners(p.liveListeners()...)
 
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {
@@ -110,6 +113,7 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		signedIn.Post("/logout", p.logout).Name("panel.logout")
 
 		admin := signedIn.Middleware(gate{allows: p.options.Gate})
+		admin.Post("/broadcasting/auth", p.liveChannels().Authorize)
 		admin.Get("/", p.dashboard).Name("panel.home")
 		admin.Get("/dashboards/{key}", p.dashboard)
 		admin.Get("/resources/{key}", p.index).Name("panel.index")
@@ -171,6 +175,9 @@ func (p *Panel) dashboard(r *web.Request) *web.Response {
 	}
 	props["dashboard"] = map[string]any{"key": shown.Key, "label": shown.Label}
 	props["metrics"] = metrics
+	if p.liveOn() && !shown.static {
+		markLive(props, liveChannel, "metrics")
+	}
 
 	return p.Render(r, "Panel/Dashboard", props)
 }

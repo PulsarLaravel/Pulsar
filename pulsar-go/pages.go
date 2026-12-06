@@ -36,6 +36,9 @@ func (p *Panel) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if p.resourceLive(definition) {
+		markLive(props, resourceChannel(definition.ResourceKey()), "rows", "pagination")
+	}
 
 	return p.Render(r, "Panel/ResourceIndex", props)
 }
@@ -66,6 +69,9 @@ func (p *Panel) lens(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(http.StatusNotFound)
 	}
+	if p.resourceLive(definition) {
+		markLive(props, resourceChannel(definition.ResourceKey()), "rows", "pagination")
+	}
 
 	return p.Render(r, "Panel/Lens", props)
 }
@@ -84,6 +90,12 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+	if p.resourceLive(definition) {
+		markLive(props, resourceChannel(definition.ResourceKey()), "record")
+	}
+	if p.liveOn() {
+		p.markRelationsLive(definition, props)
 	}
 
 	return p.Render(r, "Panel/ResourceDetail", props)
