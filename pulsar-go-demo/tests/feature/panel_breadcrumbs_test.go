@@ -151,3 +151,10 @@ func TestTrailStopsAtNullParent(t *testing.T) {
 
 	assertTrail(t, trail, linked("Users", "/admin/resources/users"), current("Ada Admin"))
 }
+
+func TestDetailBreadcrumbsNameTheRecordWithLiveOn(t *testing.T) {
+	client, _ := liveClient(t)
+	trail, _ := breadcrumbsAt(t, actingAsFleetUser(t, client, "admin@fleet.test"), "/admin/resources/users/1")
+
+	assertTrail(t, trail, linked("Users", "/admin/resources/users"), current("Ada Admin"))
+}

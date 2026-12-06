@@ -243,3 +243,31 @@ fn two_parent_fields_fail_boot() {
 fn parent_on_another_field_panics() {
     let _ = Field::<Vehicle, User>::text("Make", Vehicle::make).parent();
 }
+
+fn live_app() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "pulsar"),
+            ("REVERB_APP_KEY", "pulsar-key"),
+            ("REVERB_APP_SECRET", "pulsar-secret"),
+            ("REVERB_HOST", "localhost"),
+            ("REVERB_PORT", "8080"),
+            ("REVERB_SCHEME", "http"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = live_app)]
+async fn detail_breadcrumbs_name_the_record_with_live_on(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    let trail = breadcrumbs_at(&app, &admin, "/admin/resources/users/1").await;
+
+    assert_eq!(
+        trail,
+        json!([linked("Users", "/admin/resources/users"), current("Ada Admin")])
+    );
+    Ok(())
+}

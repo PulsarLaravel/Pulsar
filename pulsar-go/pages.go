@@ -99,17 +99,17 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if p.resourceLive(definition) {
-		markLive(props, resourceChannel(definition.ResourceKey()), "record")
-	}
-	if p.liveOn() {
-		p.markRelationsLive(definition, props)
-	}
 	record, _ := props["record"].(map[string]any)
 	title, _ := record["title"].(string)
 	props["breadcrumbs"], err = p.detailCrumbs(r.Context(), definition, id, title)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if p.resourceLive(definition) {
+		markLive(props, resourceChannel(definition.ResourceKey()), "record")
+	}
+	if p.liveOn() {
+		p.markRelationsLive(definition, props)
 	}
 
 	return p.Render(r, "Panel/ResourceDetail", props)
