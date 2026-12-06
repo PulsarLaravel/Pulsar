@@ -29,6 +29,7 @@ pub struct Shared<U> {
     pub share: Option<Share>,
     pub resources: Registry<U>,
     pub dashboards: Vec<(&'static str, &'static str, Option<&'static str>)>,
+    pub live: Option<Value>,
 }
 
 impl<U: Authenticatable> Shared<U> {
@@ -59,7 +60,7 @@ impl<U: Authenticatable> Shared<U> {
         };
         props.insert(
             "panel",
-            json!({ "name": self.name, "path": self.path, "tokens_url": tokens_url, "ai_url": ai_url }),
+            json!({ "name": self.name, "path": self.path, "tokens_url": tokens_url, "ai_url": ai_url, "live": self.live }),
         );
         props.insert("auth", json!({ "user": user }));
         props.insert("navigation", Value::Array(navigation));

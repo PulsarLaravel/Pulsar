@@ -48,6 +48,7 @@ pub trait Resource: Send + Sync + 'static {
     const GROUP: Option<&'static str> = None;
     const ICON: Option<&'static str> = None;
     const ADMIN: bool = false;
+    const LIVE: bool = true;
 
     fn fields() -> Vec<Field<Self::Model, Self::User>>;
 
@@ -117,6 +118,12 @@ pub trait ErasedResource<U>: Send + Sync {
     fn icon(&self) -> Option<&'static str>;
 
     fn admin(&self) -> bool;
+
+    fn live(&self) -> bool;
+
+    fn listen(&self, events: &mut laravel::event::Dispatcher);
+
+    fn relation_keys(&self) -> Vec<(&'static str, &'static str)>;
 
     fn action_list(&self) -> Vec<(&'static str, &'static str)>;
 
@@ -283,6 +290,25 @@ where
 
     fn admin(&self) -> bool {
         R::ADMIN
+    }
+
+    fn live(&self) -> bool {
+        R::LIVE
+    }
+
+    fn listen(&self, events: &mut laravel::event::Dispatcher) {
+        crate::live::listen::<R>(events);
+    }
+
+    fn relation_keys(&self) -> Vec<(&'static str, &'static str)> {
+        R::fields()
+            .iter()
+            .filter_map(|field| {
+                field
+                    .children()
+                    .map(|children| (field.attribute, children.key))
+            })
+            .collect()
     }
 
     fn action_list(&self) -> Vec<(&'static str, &'static str)> {

@@ -7,6 +7,7 @@ mod field;
 mod filter;
 mod inertia;
 mod lens;
+mod live;
 mod login;
 #[cfg(feature = "spatie-markdown")]
 mod markdown;
@@ -76,6 +77,18 @@ pub const NAMESPACE: &str = "panel";
 pub struct PanelConfig {
     #[env("ADMIN_PATH", default = "/admin")]
     pub path: String,
+    #[env("ADMIN_LIVE", default = true)]
+    pub live: bool,
+    #[env("BROADCAST_CONNECTION")]
+    pub broadcast_connection: String,
+    #[env("REVERB_APP_KEY")]
+    pub reverb_app_key: String,
+    #[env("REVERB_HOST", default = "localhost")]
+    pub reverb_host: String,
+    #[env("REVERB_PORT", default = 8080)]
+    pub reverb_port: u16,
+    #[env("REVERB_SCHEME", default = "http")]
+    pub reverb_scheme: String,
 }
 
 type Check<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
@@ -107,6 +120,7 @@ pub struct PanelServiceProvider<U> {
     permission_names: Vec<String>,
     permission_error: Option<String>,
     registrations: Vec<Registration>,
+    live: bool,
     user: PhantomData<fn() -> U>,
 }
 
@@ -142,6 +156,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             permission_names: Vec::new(),
             permission_error: None,
             registrations: Vec::new(),
+            live: true,
             user: PhantomData,
         }
     }
@@ -177,6 +192,11 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             + 'static,
     {
         self.share = Some(Arc::new(share));
+        self
+    }
+
+    pub fn live(mut self, on: bool) -> Self {
+        self.live = on;
         self
     }
 
@@ -392,6 +412,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         });
         let path = normalize_path(&app.config().section::<PanelConfig>().path);
         let registry = Registry::new(self.resources.clone());
+        let live = live::Live::new(&app.config().section::<PanelConfig>(), self.live, &path);
         let name = self.name.clone().unwrap_or_else(|| "Admin".to_owned());
         let shared = Arc::new(Shared {
             name: name.clone(),
@@ -401,6 +422,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             describe: self.describe.clone(),
             share: self.share.clone(),
             resources: registry.clone(),
+            live: live.config.clone(),
             dashboards: self
                 .dashboards
                 .iter()
@@ -432,6 +454,12 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             .namespace(NAMESPACE, laravel::embed!("resources/views"));
         app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(registry);
+        if live.on() {
+            for resource in self.resources.iter().filter(|resource| resource.live()) {
+                resource.listen(app.events());
+            }
+        }
+        app.instance(live);
         app.instance(hooks);
         app.instance(teams::Markdown(self.markdown.clone()));
         app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
@@ -474,6 +502,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                         .middleware(Authenticate)
                         .middleware(gate.clone())
                         .group(|route| {
+                            route.post("/broadcasting/auth", live::channels::<U>());
                             route.get("/", dashboard::home::<U>);
                             route.get("/dashboards/{key}", dashboard::show::<U>);
                             route.get("/resources/{key}", pages::index::<U>);

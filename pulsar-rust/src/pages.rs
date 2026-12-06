@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use std::collections::HashMap;
 
+use crate::live::{self, Live};
 use crate::relations::{RelationParams, Via, page_number};
 use crate::resource::Registry;
 use serde_json::{Map, Value};
@@ -60,6 +61,7 @@ pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
 pub async fn index<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
+    live: Inject<Live>,
     Params(params): Params<ResourceParams>,
     Query(query): Query<IndexQuery>,
     request: Request,
@@ -71,9 +73,18 @@ pub async fn index<U: Authenticatable>(
     let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
     let search = query.search.unwrap_or_default();
 
-    let props = resource
-        .index(&user, &search, page, &query_params(&request))
-        .await?;
+    let mut props = live::props_of(
+        resource
+            .index(&user, &search, page, &query_params(&request))
+            .await?,
+    );
+    if live.on() && resource.live() {
+        live::mark(
+            &mut props,
+            &live::channel_of(resource.key()),
+            &["rows", "pagination"],
+        );
+    }
 
     Ok(inertia::render("Panel/ResourceIndex", props))
 }
@@ -81,6 +92,7 @@ pub async fn index<U: Authenticatable>(
 pub async fn lens<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
+    live: Inject<Live>,
     Params(params): Params<LensParams>,
     Query(query): Query<IndexQuery>,
     request: Request,
@@ -98,6 +110,14 @@ pub async fn lens<U: Authenticatable>(
     else {
         laravel::abort!(404);
     };
+    let mut props = live::props_of(props);
+    if live.on() && resource.live() {
+        live::mark(
+            &mut props,
+            &live::channel_of(resource.key()),
+            &["rows", "pagination"],
+        );
+    }
 
     Ok(inertia::render("Panel/Lens", props))
 }
@@ -105,6 +125,7 @@ pub async fn lens<U: Authenticatable>(
 pub async fn show<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
+    live: Inject<Live>,
     Params(params): Params<RecordParams>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -116,9 +137,27 @@ pub async fn show<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let props = resource
+    let mut props = resource
         .show(&user, id, RelationParams::new(query_params(&request)))
         .await?;
+    if live.on() && resource.live() {
+        live::mark(&mut props, &live::channel_of(resource.key()), &["record"]);
+    }
+    if live.on() {
+        for (attribute, related) in resource.relation_keys() {
+            let Some(target) = resources.find(related) else {
+                continue;
+            };
+            if !target.live() {
+                continue;
+            }
+            live::mark(
+                &mut props,
+                &live::channel_of(related),
+                &[&format!("relations.{attribute}")],
+            );
+        }
+    }
 
     Ok(inertia::render("Panel/ResourceDetail", props))
 }

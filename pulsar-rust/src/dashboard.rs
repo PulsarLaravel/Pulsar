@@ -14,6 +14,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use crate::live::{self, Live};
 use crate::pages::{query_params, signed_in};
 
 use crate::resource::{BoxFuture, Resource, valid_key};
@@ -380,6 +381,7 @@ pub struct Dashboard<U> {
     pub(crate) label: &'static str,
     pub(crate) icon: Option<&'static str>,
     metrics: Vec<Metric<U>>,
+    live: bool,
 }
 
 impl<U> Clone for Dashboard<U> {
@@ -389,6 +391,7 @@ impl<U> Clone for Dashboard<U> {
             label: self.label,
             icon: self.icon,
             metrics: self.metrics.clone(),
+            live: self.live,
         }
     }
 }
@@ -400,7 +403,14 @@ impl<U: Clone + Send + Sync + 'static> Dashboard<U> {
             label,
             icon: None,
             metrics: Vec::new(),
+            live: true,
         }
+    }
+
+    pub fn live(mut self, on: bool) -> Self {
+        self.live = on;
+
+        self
     }
 
     pub fn icon(mut self, icon: &'static str) -> Self {
@@ -531,11 +541,17 @@ impl<U: Clone + Send + Sync + 'static> Dashboards<U> {
         user: &U,
         shown: Option<&Dashboard<U>>,
         params: &HashMap<String, String>,
+        live: &Live,
     ) -> laravel::Result<Page> {
         let mut props = json!({ "dashboard": null, "dashboards": self.links(), "metrics": [] });
-        if let Some(dashboard) = shown {
-            props["dashboard"] = json!({ "key": dashboard.key, "label": dashboard.label });
-            props["metrics"] = Value::Array(dashboard.metrics(user, params).await?);
+        let Some(dashboard) = shown else {
+            return Ok(inertia::render("Panel/Dashboard", props));
+        };
+        props["dashboard"] = json!({ "key": dashboard.key, "label": dashboard.label });
+        props["metrics"] = Value::Array(dashboard.metrics(user, params).await?);
+        let mut props = live::props_of(props);
+        if live.on() && dashboard.live {
+            live::mark(&mut props, live::CHANNEL, &["metrics"]);
         }
 
         Ok(inertia::render("Panel/Dashboard", props))
@@ -550,6 +566,7 @@ pub struct DashboardParams {
 pub async fn home<U: Authenticatable>(
     auth: Auth<U>,
     dashboards: Inject<Dashboards<U>>,
+    live: Inject<Live>,
     request: Request,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
@@ -559,6 +576,7 @@ pub async fn home<U: Authenticatable>(
             &user,
             dashboards.dashboards.first(),
             &query_params(&request),
+            &live,
         )
         .await
 }
@@ -566,6 +584,7 @@ pub async fn home<U: Authenticatable>(
 pub async fn show<U: Authenticatable>(
     auth: Auth<U>,
     dashboards: Inject<Dashboards<U>>,
+    live: Inject<Live>,
     Params(params): Params<DashboardParams>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -579,6 +598,6 @@ pub async fn show<U: Authenticatable>(
     };
 
     dashboards
-        .render(&user, Some(shown), &query_params(&request))
+        .render(&user, Some(shown), &query_params(&request), &live)
         .await
 }
