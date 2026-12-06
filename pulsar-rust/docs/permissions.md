@@ -8,6 +8,7 @@ With it installed:
 
 - Every resource gets four permissions: `view cars`, `create cars`, `update cars` and `delete cars`.
 - Every action gets one more: `run check-in on reservations`.
+- Every custom [tool](tools.md) gets `use {name}`, and needs it to run.
 - Roles and Permissions resources appear in the panel.
 - Actions are allowed only with their `run …` permission.
 - A user's roles can be edited with a checklist field.
@@ -50,7 +51,7 @@ Then, in `src/app.rs`:
 
 1. Register spatie-laravel-permission's provider before the panel.
 2. Turn its teams on.
-3. Call `.permissions::<C>()` after your resources.
+3. Call `.permissions::<C>()` after your resources and tools.
 
 ```rust
 Application::configure()

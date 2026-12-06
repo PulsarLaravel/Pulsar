@@ -18,14 +18,16 @@ The panel signs admins in on its own page, at `{path}/login` (`/admin/login` by 
 
 Every panel page receives these props, and none of your app's shared props:
 
-- `panel`: `{ name, path }`. `name` comes from `.name(...)`, and defaults to `Admin`.
+- `panel`: `{ name, path, tokens_url, ai_url, live }`. `name` comes from `.name(...)`, and defaults to `Admin`.
+  `tokens_url`, `ai_url` and `live` are `null` unless MCP, the assistant or [live pages](live.md) are on.
 - `auth`: `{ user }`. `user` is `null` for guests, and otherwise what `.user(...)` returns.
-- `navigation`: the resources the admin may open. It is empty until resources are registered.
+- `navigation`: the dashboards and resources the admin may open. It is empty for guests.
+- `team`: the current team and the teams on offer, or `null` without [teams](permissions.md#teams).
 
 ## Adding your own props
 
 Use `.share(...)` to add props to every panel page. Return a map from the closure, and the panel adds its own
-`panel`, `auth` and `navigation` keys on top. Pulsar's keys win if your map uses the same names.
+`panel`, `auth`, `navigation` and `team` keys on top. Pulsar's keys win if your map uses the same names.
 
 ```rust
 panel::PanelServiceProvider::new()

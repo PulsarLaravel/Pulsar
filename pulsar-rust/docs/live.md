@@ -22,6 +22,8 @@ REVERB_PORT=8080
 REVERB_SCHEME=http
 ```
 
+Live pages stay off while `BROADCAST_CONNECTION` isn't `reverb` or `REVERB_APP_KEY` is empty.
+
 Then run `laravel reverb:start` next to your app and a queue worker. In production, add a Reverb resource on Laravel
 Cloud. The panel sends the browser `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME`, and never the
 secret.

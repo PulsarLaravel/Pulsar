@@ -15,7 +15,7 @@ func Integrate(options *panel.Options) {
 }
 ```
 
-To use another library, set `Options.Spreadsheets` to your own `panel.Spreadsheets{Write, Read}`. `Write` gets the
+To use another library, set `Options.Spreadsheets` to your own `&panel.Spreadsheets{Write, Read}`. `Write` gets the
 format (`csv` or `xlsx`), the headers and the rows; cells are `nil`, `int64` or `string`. `Read` returns the first row
 as headers and the rest as rows; cells may be `nil`, `int64`, `float64`, `string`, `bool` or `time.Time`.
 

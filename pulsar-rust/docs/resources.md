@@ -56,6 +56,7 @@ impl Resource for CarsResource {
 | `GROUP` | Optional, `Some("Fleet")`. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
 | `ICON` | Optional, `Some("car")`. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
 | `ADMIN` | Optional, `true`. Lists the resource in the sidebar's Admin section, below the app's resources, for the panel's own housekeeping. The roles, permissions and activity integrations set it. |
+| `LIVE` | Optional, `false`. Stops this resource's pages refreshing on changes. See [Live pages](live.md). |
 | `NAME` | The singular name used in error messages, such as `Car has no editable field "status".` |
 | `fields()` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `view_any`, `create`, `view`, `update`, `delete` | Who may see the list, add a record, and open, change or delete one. |
@@ -75,30 +76,9 @@ stop the app with an error that names the problem.
 
 ## Fields
 
-| Constructor | Component | Notes |
-| --- | --- | --- |
-| `Field::text(label, column)` | text | `max` limits the length. |
-| `Field::number(label, column)` | number | `min` and `max` limit the value. |
-| `Field::select(label, column, lookup)` | select | `lookup` is an async function returning `SelectOption`s, so it can depend on the user. Use it for fixed lists; for another resource's records, use `belongs_to`. |
-| `Field::belongs_to::<R>(label, column)` | belongs_to | The column holds the id of a record of resource `R`. See [Relationships](#relationships). |
-| `Field::has_many::<R>(label, back)` | has_many | Lists the records of resource `R` whose `back` column holds this record's id. Detail page only. |
-| `Field::morph_to(label, type_column, id_column).type_of::<R>(value)` | morph_to | One type and id column pair pointing at several resources. Lists and detail pages only. |
-| `Field::morph_many::<R>(label, name)` | morph_many | Like `has_many`, for the other side of a `morph_to`. Detail page only, with no "Create" button. |
-| `Field::date(label, column)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Binds a `civil::Date` column. |
-| `Field::datetime(label, column)` | datetime | Read-only. Values are UTC timestamps. Bind a `Timestamp` or an `Option<Timestamp>` column; a missing value shows "—". |
-| `Field::decimal(label, column)` | decimal | Binds a `numeric::Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. `places(2)`, `min_decimal("0")` and `max_decimal("5")` limit it. |
-| `Field::color(label, column)` | color | A `#rrggbb` hex color, stored lowercase. |
-| `Field::url(label, column)` | url | An absolute `http` or `https` address. Lists and detail pages show a link that opens in a new tab; `.link_text(text)` shows that text instead of the address. `max` limits the length. `Field::url_input(label, name)` is the same without a column. |
-| `Field::badge(label, column)` | badge | Display-only. `.map([("out", "info")])` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
-| `Field::markdown(label, column)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). To translate a text or Markdown field, see [Translatable fields](translatable.md). |
-| `Field::tags(label, name, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
-| `Field::image(label, name, hooks)` | image | One uploaded image, shown as a thumbnail. Not a column: `MediaHooks` load, sync and serve it. Chain `.accept([...])` and `.max_size(bytes)`. The [media integration](media.md) supplies the hooks with `panel::media::image`. |
-| `Field::images(label, name, hooks)` | images | Several uploaded images in order, up to 10 (`.max_files(n)`). Hidden on the list. See [Media](media.md). |
-| `Field::file(label, name, hooks)` | file | One uploaded file, shown as a link with its size. Hidden on the list. See [Media](media.md). |
-
-Chainable settings: `required()`, `min(n)`, `max(n)`, `suffix("mi")`, `grouped()`, `unique()`, `searchable()`,
-`hide_from_index()`, `hide_from_detail()`, `hide_from_form()`. A hidden form field can't be written, even by a
-crafted request.
+Each field has a constructor that names its component, plus chainable settings such as
+`required()`, `max(n)`, `unique()` and `searchable()`. [Fields](fields.md) lists every constructor and setting, and what each
+applies to.
 
 ## Relationships
 

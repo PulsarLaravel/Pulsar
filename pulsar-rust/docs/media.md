@@ -97,7 +97,7 @@ Action::new("check-in", "Check in", check_in)
 ```
 
 - The resource field shows and serves the files; the action field adds to the same collection.
-- The dialog uploads each file at once to `{panel}/uploads/{key}/actions/{action}/{field}`. That needs the list's
+- The dialog uploads each file at once to `{path}/uploads/{key}/actions/{action}/{field}`. That needs the list's
   `view_any` and the action's permission; the checks and messages are the same as a form upload.
 - After the run succeeds, the uploads are **appended** to the record's collection in the same transaction. Files
   already there stay. If the run fails, nothing is attached and the uploads stay staged, so the admin can submit again.

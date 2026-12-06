@@ -86,7 +86,7 @@ Actions: []panel.Action[models.Reservation, models.User]{{
 ```
 
 - The resource field shows and serves the files; the action field adds to the same collection.
-- The dialog uploads each file at once to `{panel}/uploads/{key}/actions/{action}/{field}`. That needs the list's
+- The dialog uploads each file at once to `{path}/uploads/{resource}/actions/{action}/{field}`. That needs the list's
   `ViewAny` and the action's permission; the checks and messages are the same as a form upload.
 - After `Run` succeeds, the uploads are **appended** to the record's collection in the same transaction. Files
   already there stay. If the run fails, nothing is attached and the uploads stay staged, so the admin can submit again.

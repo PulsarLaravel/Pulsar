@@ -80,7 +80,8 @@ pub fn configure() -> ApplicationBuilder {
   supplies `panel::spreadsheet::simple_excel()`. See [Export and import](spreadsheets.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
-Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`.
+Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`, or call `.path("backoffice")`,
+which wins over the env.
 
 ## Remove the app's own login
 

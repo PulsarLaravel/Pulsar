@@ -7,8 +7,9 @@ before.
 With it installed:
 
 - Every create, update and delete made through the panel is logged with the signed-in admin as the causer and
-  `source: "ui"` in its properties. Only the fields the resource declares are logged, never passwords or
-  remember tokens, and only the ones that changed. An update that changes none of them isn't logged.
+  `source: "ui"` in its properties (`mcp` or `ai`, plus the tool's name, when an agent made the change). Only the
+  fields the resource declares are logged, never passwords or remember tokens, and only the ones that changed.
+  An update that changes none of them isn't logged.
 - Every action logs one `run` entry per record it ran on, with the action's key in its properties.
 - An Activity resource lists the log, newest first. It's read-only, filters by event and causer, and shows a
   readable summary of each change, such as `Mileage: 8250 → 99001`.

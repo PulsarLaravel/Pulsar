@@ -56,39 +56,9 @@ uppercase letters or spaces, or two resources with the same key stop the app wit
 
 ## Fields
 
-Each field has a constructor that names the component the form and list use:
-
-| Constructor | Component | Notes |
-| --- | --- | --- |
-| `panel.Text(label, attribute)` | text | `Max` limits the length. |
-| `panel.Number(label, attribute)` | number | `Min` and `Max` limit the value. |
-| `panel.Select(label, attribute, options)` | select | `options` returns `[]panel.Option`. It runs for each request, so it can depend on the user. Use it for fixed lists; for another resource's records, use `BelongsTo`. |
-| `panel.BelongsTo(label, attribute, resourceKey)` | belongs_to | The column holds another resource's id. See [Relationships](#relationships). |
-| `panel.HasMany(label, name, resourceKey, foreignKey)` | has_many | Lists the other resource's records whose `foreignKey` holds this record's id. Detail page only. |
-| `panel.MorphTo(label, name, panel.MorphType(value, resourceKey)...)` | morph_to | Reads `<name>_type` and `<name>_id`, so one column pair can point at several resources. Lists and detail pages only. |
-| `panel.MorphMany(label, name, resourceKey, morphName)` | morph_many | Like `HasMany`, for the other side of a `MorphTo`. Detail page only, with no "Create" button. |
-| `panel.Date(label, attribute)` | date | A calendar day, sent and received as `YYYY-MM-DD`. Bind it to a `date.Date` column. |
-| `panel.DateTime(label, attribute)` | datetime | Read-only. Values are UTC timestamps. |
-| `panel.Decimal(label, attribute)` | decimal | Bind it to a `numeric.Decimal` column. Values travel as strings, such as `"4.92"`, so no precision is lost. |
-| `panel.Color(label, attribute)` | color | A `#rrggbb` hex color, stored lowercase. Anything else is refused with `The color field must be a hex color like #1e3a8a.` |
-| `panel.URL(label, attribute)` | url | An absolute `http` or `https` address. Lists and detail pages show a link that opens in a new tab; `.LinkText(text)` shows that text instead of the address. `Max` limits the length. Anything else is refused with `The website field must be a valid URL.` |
-| `panel.Badge(label, attribute)` | badge | Display-only. `.Map(map[string]string{"out": "info"})` picks each value's style: `success`, `info`, `warning`, `danger` or `neutral` (the default). |
-| `panel.Markdown(label, attribute)` | markdown | The column holds Markdown. The form edits the source; the detail page shows it rendered when a renderer is installed, and as plain text otherwise. Hidden on the list. See [Markdown](markdown.md). To translate a text or Markdown field, see [Translatable fields](translatable.md). |
-| `panel.Tags[M](label, attribute, suggest, load, save)` | tags | A list of names that isn't a column: `load` and `save` read and write it, inside the record's transaction. Names are trimmed and deduplicated; more than 20, or one longer than 50 characters, is a `422`. Hidden on the list. The [tags integration](tags.md) supplies all three functions. |
-| `panel.Image[M](label, attribute, hooks)` | image | One uploaded image, shown as a thumbnail. Not a column: `hooks` load, sync and serve it. Chain `Accept(mimeTypes...)` and `MaxSize(bytes)`. The [media integration](media.md) supplies the hooks with `media.Image`. |
-| `panel.Images[M](label, attribute, hooks)` | images | Several uploaded images in order, up to 10 (`MaxFiles(n)`). Hidden on the list. See [Media](media.md). |
-| `panel.File[M](label, attribute, hooks)` | file | One uploaded file, shown as a link with its size. Hidden on the list. See [Media](media.md). |
-
-Chainable settings:
-
-- `.Required()`: the form requires a value.
-- `.Min(n)`, `.Max(n)`: limits. On text fields, `Max` is the length.
-- `.Suffix("mi")`: a unit shown after the value.
-- `.Places(2)`, `.MinDecimal("0")`, `.MaxDecimal("5")`: decimal limits. `Places` is the most digits after the point.
-- `.Grouped()`: adds thousands separators to numbers, so `8250` shows as `8,250`.
-- `.Unique()`: the value must not match another record. The create and edit forms check it, so a duplicate gets a `422` on that field.
-- `.Searchable()`: the list's search box matches this field (see [The list page](#the-list-page)).
-- `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()`: hide the field on that page. A hidden form field can't be written, even by a crafted request.
+Each field has a constructor that names its component, plus chainable settings such as
+`Required()`, `Max(n)`, `Unique()` and `Searchable()`. [Fields](fields.md) lists every constructor and setting, and what each
+applies to.
 
 ## Relationships
 
@@ -315,7 +285,7 @@ func checkIn(ctx context.Context, as *models.User, reservation models.Reservatio
 - Keys follow the resource-key rules. A bad key, two actions with one key, an action without `Run`, and an action
   field of another kind all fail at boot.
 
-### Breadcrumbs
+## Breadcrumbs
 
 Mark the BelongsTo that links a record to where it lives with `Parent()`, and resource pages show a trail from it:
 
@@ -336,7 +306,7 @@ panel: "cars" has two parent fields, "location_id" and "depot_id"
 panel: the parent fields of "cars" loop back to it
 ```
 
-### Collapsing and tabs
+## Collapsing and tabs
 
 Every relation card can be collapsed, and the browser remembers it. To start a card collapsed, call `Collapsed()`.
 A collapsed card doesn't load until it's opened, which keeps busy pages fast:
@@ -420,7 +390,7 @@ The override applies to the create and edit forms, the list and detail pages sta
 
 ## Reading and writing through code
 
-`Read`, `Update` and `Validate` are available for code outside the panel. They use the same fields, policies and scope
+`Read`, `Store`, `Update` and `Delete` are available for code outside the panel. They use the same fields, policies and scope
 as the panel, so custom code can't do what the panel refuses:
 
 ```go

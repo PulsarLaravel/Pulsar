@@ -24,6 +24,7 @@ task:
 | Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia` | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages, global search | `resources.md` |
+| Every field constructor and setting, and which fields each setting applies to | `fields.md` |
 | Breadcrumbs from parent links, collapsing relation cards, grouping them into tabs, creating from a card | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |

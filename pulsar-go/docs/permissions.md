@@ -14,7 +14,7 @@ With it installed:
 ## Install
 
 Register laravel-permission with teams turned on, and pass it the panel's resolver. Then install the integration
-after your resources are listed:
+after your resources, tools and `Gate` are set. It wraps the gate, and without one nobody may enter:
 
 ```go
 import (
@@ -141,7 +141,7 @@ exempt.
 
 ## Fields used by the integration
 
-Two field types the integration needs are available to any resource:
+Three field types the integration needs are available to any resource:
 
 - `panel.Checklist[M](label, attribute, options, load, save)` is a group of checkboxes stored outside the record's
   columns. Give options a `Group` to group them.
