@@ -21,6 +21,9 @@ func TestNavigationListsDashboardsThenGroupedResources(t *testing.T) {
 	resource := func(key, group, icon string) map[string]any {
 		return map[string]any{"key": key, "section": "resources", "group": group, "icon": icon, "href": "/admin/resources/" + key}
 	}
+	adminItem := func(key, icon string) map[string]any {
+		return map[string]any{"key": key, "section": "admin", "group": nil, "icon": icon, "href": "/admin/resources/" + key}
+	}
 	want := []map[string]any{
 		{"key": "dashboard-fleet", "section": "dashboards", "group": nil, "icon": "layout-dashboard", "href": "/admin"},
 		resource("cars", "Fleet", "car"),
@@ -30,9 +33,9 @@ func TestNavigationListsDashboardsThenGroupedResources(t *testing.T) {
 		resource("reservations", "Fleet", "calendar-check"),
 		resource("unavailabilities", "Fleet", "calendar-x"),
 		resource("users", "Customers", "users"),
-		resource("activity", "Admin", "history"),
-		resource("roles", "Admin", "shield"),
-		resource("permissions", "Admin", "key-round"),
+		adminItem("activity", "history"),
+		adminItem("roles", "shield"),
+		adminItem("permissions", "key-round"),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("navigation =\n%v\nwant\n%v", got, want)

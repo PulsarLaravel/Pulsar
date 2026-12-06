@@ -87,7 +87,7 @@ func (p *Panel) navigation(r *web.Request) ([]map[string]any, error) {
 			"key":     key,
 			"label":   definition.navLabel(),
 			"href":    p.options.Path + "/resources/" + key,
-			"section": "resources",
+			"section": definition.navSection(),
 			"group":   orNil(definition.navGroup()),
 			"icon":    orNil(definition.navIcon()),
 		})

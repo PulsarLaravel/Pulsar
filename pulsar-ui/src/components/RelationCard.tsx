@@ -29,21 +29,23 @@ export function RelationCard({ panelPath, attribute, label, relation }: Relation
     }
 
     return (
-        <section aria-labelledby={headingId} className="mt-8 max-w-5xl">
-            <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 id={headingId} className="text-lg font-semibold">
-                    {label}
+        <section aria-labelledby={headingId} className="mt-6 rounded-lg border">
+            <div className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-5 py-2">
+                <h2 className="text-[13px] font-medium">
+                    <span id={headingId}>{label}</span>
+                    <span className="ml-2 text-muted-foreground">{relation.pagination.total}</span>
                 </h2>
-                <form onSubmit={submitSearch} className="w-full max-w-xs">
-                    <Input type="search" name="search" defaultValue={relation.search} aria-label={`Search ${label}`} placeholder="Search" />
+                <form onSubmit={submitSearch} className="ml-auto w-56">
+                    <Input type="search" name="search" defaultValue={relation.search} aria-label={`Search ${label}`} placeholder="Search" className="h-7 bg-background text-[13px]" />
                 </form>
                 {relation.create_href && (
-                    <Button asChild variant="outline">
+                    <Button asChild variant="outline" size="sm">
                         <Link href={relation.create_href}>Create {relation.resource.singular_label.toLowerCase()}</Link>
                     </Button>
                 )}
             </div>
             <ResourceTable
+                framed={false}
                 panelPath={panelPath}
                 resource={relation.resource}
                 fields={relation.fields}
@@ -57,9 +59,9 @@ export function RelationCard({ panelPath, attribute, label, relation }: Relation
 
 export function RelationSkeleton({ label }: { label: string }) {
     return (
-        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-8 max-w-5xl animate-pulse space-y-3">
-            <div className="h-6 w-40 rounded bg-muted" />
-            <div className="h-32 rounded bg-muted" />
+        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-6 animate-pulse rounded-lg border">
+            <div className="h-10 border-b bg-muted/40" />
+            <div className="h-28" />
         </div>
     );
 }

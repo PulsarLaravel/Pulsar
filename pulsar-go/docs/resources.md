@@ -38,6 +38,7 @@ var Cars = panel.Resource[models.Car, models.User]{
 | `Label` | The name in the navigation. |
 | `Group` | Optional. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
 | `Icon` | Optional. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
+| `Admin` | Optional. `true` lists the resource in the sidebar's Admin section, below the app's resources, for the panel's own housekeeping. The roles, permissions and activity integrations set it. |
 | `Name` | The singular name used in error messages, such as `Car has no editable field "status".` |
 | `Fields` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
 | `Policy` | Who may see the list, open a record, create, change, or delete one. |

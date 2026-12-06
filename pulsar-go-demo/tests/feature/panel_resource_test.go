@@ -88,7 +88,7 @@ func TestNavigationListsResourcesForAdmin(t *testing.T) {
 	got := []string{}
 	for _, item := range page.Props["navigation"].([]any) {
 		described := item.(map[string]any)
-		if described["section"] != "resources" {
+		if described["section"] == "dashboards" {
 			continue
 		}
 		key := described["key"].(string)

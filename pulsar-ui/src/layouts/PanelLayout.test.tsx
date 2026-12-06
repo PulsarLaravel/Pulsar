@@ -53,7 +53,8 @@ const navigation: DashboardProps['navigation'] = [
     { key: 'dashboard-fleet', label: 'Fleet overview', href: '/admin', section: 'dashboards', group: null, icon: 'layout-dashboard' },
     { key: 'cars', label: 'Cars', href: '/admin/resources/cars', section: 'resources', group: 'Fleet', icon: 'car' },
     { key: 'drivers', label: 'Drivers', href: '/admin/resources/drivers', section: 'resources', group: 'Fleet', icon: 'not-an-icon' },
-    { key: 'roles', label: 'Roles', href: '/admin/resources/roles', section: 'resources', group: 'Access', icon: null },
+    { key: 'roles', label: 'Roles', href: '/admin/resources/roles', section: 'admin', group: null, icon: 'shield' },
+    { key: 'reports', label: 'Reports', href: '/admin/resources/reports', section: 'resources', group: 'Access', icon: null },
     { key: 'notes', label: 'Notes', href: '/admin/resources/notes', section: 'resources', group: null, icon: null },
 ];
 
@@ -71,6 +72,11 @@ test('the sidebar lists dashboards, then resources under their groups', () => {
     expect(within(sidebar).getByRole('button', { name: 'Access' })).toBeInTheDocument();
     expect(within(sidebar).getByRole('link', { name: 'Notes' })).toBeInTheDocument();
     expect(within(sidebar).getByRole('link', { name: 'Fleet overview' })).toHaveAttribute('aria-current', 'page');
+    const labels = within(sidebar)
+        .getAllByText(/^(Dashboards|Resources|Admin)$/)
+        .map((label) => label.textContent);
+    expect(labels).toEqual(['Dashboards', 'Resources', 'Admin']);
+    expect(within(sidebar).getAllByRole('link').at(-1)).toHaveAccessibleName('Roles');
 });
 
 test('known icons draw, others fall back to a monogram', () => {
@@ -92,4 +98,22 @@ test('a group collapses and expands', async () => {
     expect(within(sidebar).getByRole('button', { name: 'Fleet' })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(within(sidebar).getByRole('button', { name: 'Fleet' }));
     expect(within(sidebar).getByRole('link', { name: 'Cars' })).toBeInTheDocument();
+});
+
+test('the sidebar collapses to icons and remembers it', async () => {
+    window.localStorage.clear();
+    const { unmount } = withNavigation();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(sidebar).getByRole('link', { name: 'Cars' })).toBeInTheDocument();
+    expect(within(sidebar).queryByText('Resources')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    unmount();
+
+    withNavigation();
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Resources')).toBeInTheDocument();
 });

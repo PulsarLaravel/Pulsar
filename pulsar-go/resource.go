@@ -33,6 +33,7 @@ type Resource[M, U any] struct {
 	Name     string
 	Group    string
 	Icon     string
+	Admin    bool
 	Fields   []Field
 	Policy   Policy[M, U]
 	Scope    func(ctx context.Context, as *U, query *model.Builder[M]) (*model.Builder[M], error)
@@ -80,6 +81,14 @@ func (res Resource[M, U]) navGroup() string {
 
 func (res Resource[M, U]) navIcon() string {
 	return res.Icon
+}
+
+func (res Resource[M, U]) navSection() string {
+	if res.Admin {
+		return "admin"
+	}
+
+	return "resources"
 }
 
 func (res Resource[M, U]) listed(ctx context.Context) (bool, error) {

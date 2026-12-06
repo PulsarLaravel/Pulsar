@@ -62,7 +62,7 @@ test('pagination shows the page and links to its neighbours, keeping the search'
     renderPage('Panel/ResourceIndex', ResourceIndex, paged);
 
     const navigation = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(navigation).getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(within(navigation).getByText('2')).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Previous' })).toHaveAttribute(
         'href',
         '/admin/resources/cars?search=FLT&page=1',
@@ -93,7 +93,7 @@ test('a single page shows its range without page controls', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
 
     const footer = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(footer).toHaveTextContent(/^1–\d+ of \d+$/);
+    expect(footer).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
     expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
 });
@@ -167,4 +167,29 @@ test('a row the user cannot view is not clickable', async () => {
     await userEvent.click(within(screen.getByRole('row', { name: /FLT-0001/ })).getByText('8,250 mi'));
 
     expect(visits).not.toHaveBeenCalled();
+});
+
+test('the table pages itself with numbered links around the current page', () => {
+    const paged = props();
+    paged.search = '';
+    paged.pagination = { page: 5, per_page: 25, total: 320, last_page: 13 };
+    renderPage('Panel/ResourceIndex', ResourceIndex, paged);
+
+    const navigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(navigation).getByText('Showing 101–101 of 320')).toBeInTheDocument();
+    const pages = within(navigation)
+        .getAllByRole('link', { name: /^Page \d+$/ })
+        .map((link) => link.textContent);
+    expect(pages).toEqual(['1', '4', '6', '13']);
+    expect(within(navigation).getByText('5')).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: 'Page 6' })).toHaveAttribute('href', '/admin/resources/cars?page=6');
+    expect(within(navigation).getAllByText('…')).toHaveLength(2);
+});
+
+test('the table frames its rows and its footer together', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    const table = screen.getByRole('table');
+    const footer = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(table.closest('[data-slot="resource-table"]')).toContainElement(footer);
 });

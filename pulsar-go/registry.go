@@ -28,6 +28,7 @@ type ResourceDefinition interface {
 	navLabel() string
 	navGroup() string
 	navIcon() string
+	navSection() string
 	listed(ctx context.Context) (bool, error)
 	index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error)
 	lens(ctx context.Context, key, search string, page pagination.Page, params url.Values) (map[string]any, bool, error)

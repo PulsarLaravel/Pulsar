@@ -222,7 +222,7 @@ async fn navigation_lists_resources_for_admins(app: Application) -> laravel::Res
         .as_array()
         .expect("navigation")
         .iter()
-        .filter(|item| item["section"] == "resources")
+        .filter(|item| item["section"] != "dashboards")
         .map(|item| item["key"].as_str().unwrap_or_default())
         .collect();
 

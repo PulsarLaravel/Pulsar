@@ -110,7 +110,7 @@ func roles[U any](built catalog) panel.Resource[roleRecord, U] {
 		Key:   "roles",
 		Label: "Roles",
 		Name:  "Role",
-		Group: "Admin",
+		Admin: true,
 		Icon:  "shield",
 		Fields: []panel.Field{
 			panel.Text("Name", "name").Required().Max(191).Unique().Searchable(),
@@ -145,7 +145,7 @@ func permissions[U any](built catalog) panel.Resource[permissionRecord, U] {
 		Key:   "permissions",
 		Label: "Permissions",
 		Name:  "Permission",
-		Group: "Admin",
+		Admin: true,
 		Icon:  "key-round",
 		Fields: []panel.Field{
 			panel.Text("Name", "name").Required().Max(191).Unique().Searchable(),

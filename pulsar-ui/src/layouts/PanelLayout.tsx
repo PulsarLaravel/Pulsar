@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDown, KeyRound, LogOut, Sparkles } from 'lucide-react';
+import { ChevronsUpDown, KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -97,11 +97,22 @@ function UserMenu({ name, email, tokensUrl, logout }: { name?: string; email?: s
     );
 }
 
-export default function PanelLayout({ title, children }: { title: string; children: ReactNode }) {
+const sidebarKey = 'panel.sidebar';
+
+export default function PanelLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
     const page = usePage<SharedProps>();
     const { panel, auth, navigation, team } = page.props;
     const flashed = page.flash?.toast;
     const [assisting, setAssisting] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(sidebarKey) === 'collapsed');
+
+    function toggleSidebar() {
+        const next = !collapsed;
+        setCollapsed(next);
+        window.localStorage.setItem(sidebarKey, next
+            ? 'collapsed'
+            : 'expanded');
+    }
 
     useEffect(() => {
         if (typeof flashed === 'string') {
@@ -112,19 +123,44 @@ export default function PanelLayout({ title, children }: { title: string; childr
     return (
         <div className="flex min-h-screen bg-canvas">
             <Head title={`${title} · ${panel.name}`} />
-            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
-                <div className="flex h-14 items-center px-5">
-                    <Link href={panel.path} className="flex items-center gap-2.5 text-[14px] font-semibold tracking-tight">
+            <aside
+                className={collapsed
+                    ? 'sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width]'
+                    : 'sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width]'}
+            >
+                <div className={collapsed
+                    ? 'flex h-14 items-center justify-center'
+                    : 'flex h-14 items-center px-5'}>
+                    <Link href={panel.path} title={panel.name} className="flex items-center gap-2.5 text-[14px] font-semibold tracking-tight">
                         <span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-primary text-[12px] font-bold text-primary-foreground">
                             {initials(panel.name).slice(0, 1)}
                         </span>
-                        {panel.name}
+                        <span className={collapsed
+                            ? 'sr-only'
+                            : undefined}>{panel.name}</span>
                     </Link>
                 </div>
-                <SidebarNav items={navigation} url={page.url} home={panel.path} />
+                <SidebarNav items={navigation} url={page.url} home={panel.path} collapsed={collapsed} />
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/90 px-8 backdrop-blur">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="-ml-3 size-8 text-muted-foreground"
+                        aria-label={collapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'}
+                        title={collapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'}
+                        onClick={toggleSidebar}
+                    >
+                        {collapsed
+                            ? <PanelLeftOpen aria-hidden="true" className="size-4" />
+                            : <PanelLeftClose aria-hidden="true" className="size-4" />}
+                    </Button>
                     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
                         {team && (
                             <>
@@ -155,7 +191,10 @@ export default function PanelLayout({ title, children }: { title: string; childr
                 <div className="flex min-w-0 flex-1">
                     <main className="min-w-0 flex-1 px-8 py-7">
                         <div className="max-w-7xl">
-                            <h1 className="mb-5 text-[22px] font-semibold tracking-tight">{title}</h1>
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                                <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+                                {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+                            </div>
                             {children}
                         </div>
                     </main>

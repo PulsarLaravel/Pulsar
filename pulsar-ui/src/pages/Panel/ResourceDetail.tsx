@@ -27,49 +27,57 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
     const singular = resource.singular_label.toLowerCase();
     const runnable = actions.filter((action) => record.can.actions.includes(action.key));
 
-    return (
-        <PanelLayout title={record.title}>
-            <div className="mb-6 flex gap-2">
-                {record.can.update && (
-                    <Button asChild variant="outline">
-                        <Link href={`${url}/edit`}>Edit</Link>
-                    </Button>
-                )}
-                {runnable.map((action) => (
-                    <ActionButton key={action.key} action={action} url={actionUrl(panel.path, resource.key, action.key)} ids={[record.id]} />
-                ))}
-                {record.can.delete && (
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="destructive">Delete</Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Delete this {singular}?</AlertDialogTitle>
-                                <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => router.delete(url)}>Delete {singular}</AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                )}
-            </div>
-            <dl className="grid max-w-3xl grid-cols-[12rem_1fr] gap-x-6 gap-y-3 rounded-lg border p-6">
-                {values.map((field) => {
-                    const Detail = componentsFor(field).Detail;
+    const toolbar = (
+        <>
+            {runnable.map((action) => (
+                <ActionButton key={action.key} action={action} url={actionUrl(panel.path, resource.key, action.key)} ids={[record.id]} size="sm" />
+            ))}
+            {record.can.delete && (
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+                            Delete
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this {singular}?</AlertDialogTitle>
+                            <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => router.delete(url)}>Delete {singular}</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            )}
+            {record.can.update && (
+                <Button asChild size="sm">
+                    <Link href={`${url}/edit`}>Edit</Link>
+                </Button>
+            )}
+        </>
+    );
 
-                    return (
-                        <div key={field.attribute} className="contents">
-                            <dt className="text-sm font-medium text-muted-foreground">{field.label}</dt>
-                            <dd className="text-sm">
-                                <Detail field={field} value={record.values[field.attribute]} />
-                            </dd>
-                        </div>
-                    );
-                })}
-            </dl>
+    return (
+        <PanelLayout title={record.title} actions={toolbar}>
+            <section aria-label={`${resource.singular_label} details`} className="rounded-lg border">
+                <h2 className="border-b bg-muted/40 px-5 py-2.5 text-[13px] font-medium">Details</h2>
+                <dl className="divide-y">
+                    {values.map((field) => {
+                        const Detail = componentsFor(field).Detail;
+
+                        return (
+                            <div key={field.attribute} className="grid gap-1 px-5 py-3 text-[13px] sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
+                                <dt className="text-muted-foreground">{field.label}</dt>
+                                <dd>
+                                    <Detail field={field} value={record.values[field.attribute]} />
+                                </dd>
+                            </div>
+                        );
+                    })}
+                </dl>
+            </section>
             {relationFields.map((field) => (
                 <Deferred key={field.attribute} data={`relations.${field.attribute}`} fallback={<RelationSkeleton label={field.label} />}>
                     {relations?.[field.attribute] && (

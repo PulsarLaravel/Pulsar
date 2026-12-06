@@ -151,9 +151,9 @@ export interface NavigationItem {
     label: string;
     href: string;
     /**
-     * Dashboards are listed first, then resources.
+     * Dashboards first, then the app's resources, then the panel's own admin resources (roles, permissions, activity).
      */
-    section: 'dashboards' | 'resources';
+    section: 'dashboards' | 'resources' | 'admin';
     /**
      * Resources sharing a group are listed under its name; null lists the resource on its own.
      */

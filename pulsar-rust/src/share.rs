@@ -97,7 +97,7 @@ impl<U: Authenticatable> Shared<U> {
                 "key": key,
                 "label": resource.label(),
                 "href": format!("{}/resources/{key}", self.path),
-                "section": "resources",
+                "section": if resource.admin() { "admin" } else { "resources" },
                 "group": resource.group(),
                 "icon": resource.icon(),
             }));

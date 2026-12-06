@@ -183,7 +183,7 @@ where
 
     const KEY: &'static str = "activity";
     const LABEL: &'static str = "Activity";
-    const GROUP: Option<&'static str> = Some("Admin");
+    const ADMIN: bool = true;
     const ICON: Option<&'static str> = Some("history");
     const NAME: &'static str = "Activity";
 

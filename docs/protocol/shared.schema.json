@@ -111,9 +111,10 @@
                     "section": {
                         "enum": [
                             "dashboards",
-                            "resources"
+                            "resources",
+                            "admin"
                         ],
-                        "description": "Dashboards are listed first, then resources."
+                        "description": "Dashboards first, then the app's resources, then the panel's own admin resources (roles, permissions, activity)."
                     },
                     "group": {
                         "type": [

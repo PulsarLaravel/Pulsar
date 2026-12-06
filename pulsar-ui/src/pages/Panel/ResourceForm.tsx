@@ -21,7 +21,7 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                 method={action.method}
                 transform={(submitted) => typedValues(fields, submitted)}
                 noValidate
-                className="grid max-w-xl gap-5"
+                className="panel-form max-w-4xl rounded-lg border"
             >
                 {({ processing }) => (
                     <>
@@ -41,12 +41,12 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                                 />
                             );
                         })}
-                        <div className="flex gap-2">
-                            <Button type="submit" disabled={processing}>
-                                {verb} {resource.singular_label}
-                            </Button>
-                            <Button asChild variant="ghost">
+                        <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-lg border-t bg-background/95 px-6 py-3 backdrop-blur">
+                            <Button asChild variant="ghost" size="sm">
                                 <Link href={cancelUrl}>Cancel</Link>
+                            </Button>
+                            <Button type="submit" size="sm" disabled={processing}>
+                                {verb} {resource.singular_label}
                             </Button>
                         </div>
                     </>

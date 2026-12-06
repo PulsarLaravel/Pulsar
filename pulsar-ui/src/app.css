@@ -104,6 +104,22 @@
 }
 
 @layer components {
+    .panel-form .field-row {
+        @apply border-b px-6 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-8;
+    }
+
+    .panel-form .field-label {
+        @apply sm:pt-2;
+    }
+
+    .panel-form .field-row .field-row {
+        @apply border-0 p-0 sm:grid-cols-1;
+    }
+
+    input[type="file"] {
+        @apply text-[13px] text-muted-foreground file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-foreground hover:file:bg-muted;
+    }
+
     .panel-markdown {
         @apply grid gap-3 leading-relaxed;
     }

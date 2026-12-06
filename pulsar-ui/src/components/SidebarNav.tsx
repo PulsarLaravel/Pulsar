@@ -55,21 +55,29 @@ function NavIcon({ item, active }: { item: NavigationItem; active: boolean }) {
     );
 }
 
-function NavLink({ item, url, home }: { item: NavigationItem; url: string; home: string }) {
+function NavLink({ item, url, home, collapsed }: { item: NavigationItem; url: string; home: string; collapsed: boolean }) {
     const active = current(url, item.href, home);
+    const spacing = collapsed
+        ? 'justify-center px-0 py-2'
+        : 'py-1.5 pr-4 pl-[18px]';
 
     return (
         <Link
             href={item.href}
+            title={collapsed
+                ? item.label
+                : undefined}
             aria-current={active
                 ? 'page'
                 : undefined}
             className={active
-                ? 'group flex items-center gap-2.5 border-l-2 border-primary py-1.5 pr-4 pl-[18px] text-[13px] font-semibold text-foreground'
-                : 'group flex items-center gap-2.5 border-l-2 border-transparent py-1.5 pr-4 pl-[18px] text-[13px] text-sidebar-foreground transition-colors hover:text-foreground'}
+                ? `group flex items-center gap-2.5 border-l-2 border-primary text-[13px] font-semibold text-foreground ${spacing}`
+                : `group flex items-center gap-2.5 border-l-2 border-transparent text-[13px] text-sidebar-foreground transition-colors hover:text-foreground ${spacing}`}
         >
             <NavIcon item={item} active={active} />
-            {item.label}
+            <span className={collapsed
+                ? 'sr-only'
+                : undefined}>{item.label}</span>
         </Link>
     );
 }
@@ -96,32 +104,34 @@ function blocksOf(items: NavigationItem[]): Block[] {
     return blocks;
 }
 
-export function SidebarNav({ items, url, home }: { items: NavigationItem[]; url: string; home: string }) {
-    const [collapsed, setCollapsed] = useState<string[]>(storedCollapsed);
+export function SidebarNav({ items, url, home, collapsed = false }: { items: NavigationItem[]; url: string; home: string; collapsed?: boolean }) {
+    const [closedGroups, setClosedGroups] = useState<string[]>(storedCollapsed);
     const dashboards = items.filter((item) => item.section === 'dashboards');
     const resources = items.filter((item) => item.section === 'resources');
+    const admin = items.filter((item) => item.section === 'admin');
 
     function toggle(group: string) {
-        const next = collapsed.includes(group)
-            ? collapsed.filter((name) => name !== group)
-            : [...collapsed, group];
-        setCollapsed(next);
+        const next = closedGroups.includes(group)
+            ? closedGroups.filter((name) => name !== group)
+            : [...closedGroups, group];
+        setClosedGroups(next);
         window.localStorage.setItem(collapsedKey, JSON.stringify(next));
     }
 
     return (
         <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto pb-6">
-            {dashboards.length > 0 && <SectionLabel>Dashboards</SectionLabel>}
+            {dashboards.length > 0 && !collapsed && <SectionLabel>Dashboards</SectionLabel>}
             {dashboards.map((item) => (
-                <NavLink key={item.key} item={item} url={url} home={home} />
+                <NavLink key={item.key} item={item} url={url} home={home} collapsed={collapsed} />
             ))}
-            {resources.length > 0 && <SectionLabel>Resources</SectionLabel>}
+            {resources.length > 0 && !collapsed && <SectionLabel>Resources</SectionLabel>}
+            {collapsed && resources.length > 0 && <hr aria-hidden="true" className="mx-3 my-2" />}
             {blocksOf(resources).map((block) => {
-                if (block.group === null) {
-                    return block.items.map((item) => <NavLink key={item.key} item={item} url={url} home={home} />);
+                if (block.group === null || collapsed) {
+                    return block.items.map((item) => <NavLink key={item.key} item={item} url={url} home={home} collapsed={collapsed} />);
                 }
                 const group = block.group;
-                const open = !collapsed.includes(group);
+                const open = !closedGroups.includes(group);
 
                 return (
                     <div key={group} className="grid">
@@ -139,10 +149,15 @@ export function SidebarNav({ items, url, home }: { items: NavigationItem[]; url:
                                     : 'size-3.5 -rotate-90 transition-transform'}
                             />
                         </button>
-                        {open && block.items.map((item) => <NavLink key={item.key} item={item} url={url} home={home} />)}
+                        {open && block.items.map((item) => <NavLink key={item.key} item={item} url={url} home={home} collapsed={false} />)}
                     </div>
                 );
             })}
+            {admin.length > 0 && !collapsed && <SectionLabel>Admin</SectionLabel>}
+            {collapsed && admin.length > 0 && <hr aria-hidden="true" className="mx-3 my-2" />}
+            {admin.map((item) => (
+                <NavLink key={item.key} item={item} url={url} home={home} collapsed={collapsed} />
+            ))}
         </nav>
     );
 }

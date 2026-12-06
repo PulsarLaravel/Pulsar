@@ -233,7 +233,7 @@ impl<C: Permissions> Resource for RolesResource<C> {
 
     const KEY: &'static str = "roles";
     const LABEL: &'static str = "Roles";
-    const GROUP: Option<&'static str> = Some("Admin");
+    const ADMIN: bool = true;
     const ICON: Option<&'static str> = Some("shield");
     const NAME: &'static str = "Role";
 
@@ -328,7 +328,7 @@ impl<C: Permissions> Resource for PermissionsResource<C> {
 
     const KEY: &'static str = "permissions";
     const LABEL: &'static str = "Permissions";
-    const GROUP: Option<&'static str> = Some("Admin");
+    const ADMIN: bool = true;
     const ICON: Option<&'static str> = Some("key-round");
     const NAME: &'static str = "Permission";
 
