@@ -23,7 +23,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 	Name:  "Driver",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(80).Searchable(),
-		panel.BelongsTo("Location", "location_id", "locations").Required().Filterable(),
+		panel.BelongsTo("Location", "location_id", "locations").Required().Filterable().Parent(),
 		panel.Text("Phone", "phone").Max(30).HideFromIndex(),
 		panel.Text("Email", "email").Max(120).Searchable(),
 		panel.Text("License number", "license_number").Required().Max(20).Unique().Searchable().Messages(map[string]string{
@@ -33,6 +33,7 @@ var Drivers = panel.Resource[models.Driver, models.User]{
 		panel.Decimal("Rating", "rating").Places(2).MinDecimal("0").MaxDecimal("5"),
 		panel.Badge("Status", "status").Map(map[string]string{"active": "success", "inactive": "neutral"}).Filterable(),
 		panel.DateTime("Updated", "updated_at"),
+		panel.HasMany("Reservations", "reservations", "reservations", "driver_id"),
 		panel.MorphMany("Unavailabilities", "unavailabilities", "unavailabilities", "unavailable"),
 		tags.Field[models.Driver]("Languages", "languages", "languages"),
 		activity.Field(),

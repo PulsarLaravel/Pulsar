@@ -23,7 +23,7 @@ var Locations = panel.Resource[models.Location, models.User]{
 	Name:  "Location",
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(120).Searchable(),
-		panel.BelongsTo("Company", "company_id", "companies").Required(),
+		panel.BelongsTo("Company", "company_id", "companies").Required().Parent(),
 		panel.Text("Address", "address").Required().Max(200).HideFromIndex(),
 		panel.Text("City", "city").Required().Max(80).Searchable(),
 		panel.Text("Timezone", "timezone").Required().Max(64).HideFromIndex().Rule(knownTimezone),

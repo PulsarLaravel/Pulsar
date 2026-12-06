@@ -27,6 +27,7 @@ var Companies = panel.Resource[models.Company, models.User]{
 		media.Image[models.Company]("Logo", "logo").Accept("image/png", "image/jpeg").MaxSize(2 * 1024 * 1024),
 		panel.DateTime("Updated", "updated_at"),
 		panel.HasMany("Locations", "locations", "locations", "company_id"),
+		panel.HasMany("Users", "users", "users", "company_id").Collapsed(),
 		activity.Field(),
 	},
 	Policy: panel.Policy[models.Company, models.User]{

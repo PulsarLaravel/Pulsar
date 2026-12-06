@@ -22,7 +22,7 @@ var Users = panel.Resource[models.User, models.User]{
 	Fields: []panel.Field{
 		panel.Text("Name", "name").Required().Max(120).Searchable(),
 		panel.Text("Email", "email").Required().Max(191).Unique().Searchable(),
-		panel.BelongsTo("Company", "company_id", "companies"),
+		panel.BelongsTo("Company", "company_id", "companies").Parent(),
 		panel.Text("Title", "title").Max(120),
 		panel.Markdown("Preferences", "preferences"),
 		permission.RolesField[models.User, models.User](Permissions),

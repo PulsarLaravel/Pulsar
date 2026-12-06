@@ -39,6 +39,7 @@ func (p *Panel) index(r *web.Request) *web.Response {
 	if p.resourceLive(definition) {
 		markLive(props, resourceChannel(definition.ResourceKey()), "rows", "pagination")
 	}
+	props["breadcrumbs"] = []map[string]any{currentCrumb(definition.ResourceLabel())}
 
 	return p.Render(r, "Panel/ResourceIndex", props)
 }
@@ -72,6 +73,13 @@ func (p *Panel) lens(r *web.Request) *web.Response {
 	if p.resourceLive(definition) {
 		markLive(props, resourceChannel(definition.ResourceKey()), "rows", "pagination")
 	}
+	root, err := p.indexCrumb(r.Context(), definition)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lens, _ := props["lens"].(map[string]any)
+	label, _ := lens["label"].(string)
+	props["breadcrumbs"] = []map[string]any{root, currentCrumb(label)}
 
 	return p.Render(r, "Panel/Lens", props)
 }
@@ -97,6 +105,12 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	if p.liveOn() {
 		p.markRelationsLive(definition, props)
 	}
+	record, _ := props["record"].(map[string]any)
+	title, _ := record["title"].(string)
+	props["breadcrumbs"], err = p.detailCrumbs(r.Context(), definition, id, title)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return p.Render(r, "Panel/ResourceDetail", props)
 }
@@ -106,7 +120,12 @@ func (p *Panel) createForm(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.form(r.Context(), p.options.Path, nil, viaOf(r))
+	via := viaOf(r)
+	props, err := definition.form(r.Context(), p.options.Path, nil, via)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["breadcrumbs"], err = p.createCrumbs(r.Context(), definition, via)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -124,6 +143,10 @@ func (p *Panel) editForm(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	props, err := definition.form(r.Context(), p.options.Path, &id, viaParent{})
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["breadcrumbs"], err = p.editCrumbs(r.Context(), definition, id)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -145,6 +168,9 @@ func (p *Panel) store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Created.")
+	if target, accepted := p.returnPath(r.URL.Query().Get("return")); accepted {
+		return web.Redirect(target)
+	}
 
 	return web.Redirect(p.resourceURL(r.PathValue("key"), id))
 }

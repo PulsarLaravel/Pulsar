@@ -28,7 +28,7 @@ var Reservations = panel.Resource[models.Reservation, models.User]{
 	Icon:  "calendar-check",
 	Name:  "Reservation",
 	Fields: []panel.Field{
-		panel.BelongsTo("Vehicle", "vehicle_id", "vehicles"),
+		panel.BelongsTo("Vehicle", "vehicle_id", "vehicles").Parent(),
 		panel.BelongsTo("Executive", "user_id", "users"),
 		panel.BelongsTo("Driver", "driver_id", "drivers"),
 		panel.DateTime("Starts", "starts_at"),

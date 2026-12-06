@@ -55,6 +55,8 @@ type ResourceDefinition interface {
 	recordTitle(ctx context.Context, id int64) (string, bool, error)
 	globalSearch(ctx context.Context, term string) ([]map[string]any, error)
 	isLive() bool
+	parentField() (Field, bool)
+	parentID(ctx context.Context, id int64) (int64, bool, error)
 	changeListeners(changed func(ctx context.Context, key string) error) []laravel.Listener
 }
 

@@ -73,6 +73,9 @@ func validateRelations(definitions []ResourceDefinition) error {
 		byKey[definition.ResourceKey()] = definition
 	}
 	for _, definition := range definitions {
+		if err := validateParents(definition, byKey); err != nil {
+			return err
+		}
 		for _, field := range definition.fieldList() {
 			if field.morphTo() {
 				if err := validateMorphTypes(definition, field, byKey); err != nil {
@@ -100,6 +103,35 @@ func validateRelations(definitions []ResourceDefinition) error {
 	}
 
 	return nil
+}
+
+func validateParents(definition ResourceDefinition, byKey map[string]ResourceDefinition) error {
+	parents := []string{}
+	for _, field := range definition.fieldList() {
+		if field.parent {
+			parents = append(parents, field.attribute)
+		}
+	}
+	if len(parents) > 1 {
+		return fmt.Errorf("panel: %q has two parent fields, %q and %q", definition.ResourceKey(), parents[0], parents[1])
+	}
+	seen := map[string]bool{definition.ResourceKey(): true}
+	current := definition
+	for {
+		field, found := current.parentField()
+		if !found {
+			return nil
+		}
+		if seen[field.related] {
+			return fmt.Errorf("panel: the parent fields of %q loop back to it", definition.ResourceKey())
+		}
+		next, known := byKey[field.related]
+		if !known {
+			return nil
+		}
+		seen[field.related] = true
+		current = next
+	}
 }
 
 func pointsBack(target ResourceDefinition, foreignKey, parentKey string) bool {
@@ -303,6 +335,7 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params relationParams) (map[string]any, map[string]bool, error) {
 	props := map[string]any{}
 	hidden := map[string]bool{}
+	tabsSeen := map[string]bool{}
 	for _, field := range res.Fields {
 		if !field.hasMany() && !field.morphMany() {
 			continue
@@ -325,9 +358,19 @@ func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params re
 			continue
 		}
 		search, page := params(field.attribute)
-		props["relations."+field.attribute] = inertia.Defer(func(ctx context.Context) (map[string]any, error) {
+		load := func(ctx context.Context) (map[string]any, error) {
 			return target.relationIndex(ctx, link, id, search, page)
-		})
+		}
+		closed := field.collapsed
+		if field.tab != "" {
+			closed = closed || tabsSeen[field.tab]
+			tabsSeen[field.tab] = true
+		}
+		if closed {
+			props["relations."+field.attribute] = inertia.Optional(load)
+			continue
+		}
+		props["relations."+field.attribute] = inertia.Defer(load)
 	}
 
 	return props, hidden, nil

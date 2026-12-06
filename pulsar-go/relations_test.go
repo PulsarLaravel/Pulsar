@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"reflect"
 	"testing"
 )
@@ -16,6 +17,17 @@ type vehicle struct {
 }
 
 type outsider struct{ ID int64 }
+
+type depotVehicle struct {
+	ID         int64
+	LocationID int64 `db:"location_id"`
+	DepotID    int64 `db:"depot_id"`
+}
+
+type ownedGarage struct {
+	ID    int64
+	CarID int64 `db:"car_id"`
+}
 
 func TestUnknownRelatedResourceFailsBoot(t *testing.T) {
 	resources := []ResourceDefinition{
@@ -177,5 +189,60 @@ func TestMorphToIsNeverOnAForm(t *testing.T) {
 
 	if field.visibleIn("form") || !field.visibleIn("index") || !field.visibleIn("detail") {
 		t.Fatal("a MorphTo shows on index and detail only")
+	}
+}
+
+func TestTwoParentFieldsFailBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[depotVehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{
+			BelongsTo("Location", "location_id", "locations").Parent(),
+			BelongsTo("Depot", "depot_id", "locations").Parent(),
+		}},
+		Resource[garage, inspector]{Key: "locations", Name: "Location"},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: "cars" has two parent fields, "location_id" and "depot_id"` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestParentLoopFailsBoot(t *testing.T) {
+	resources := []ResourceDefinition{
+		Resource[vehicle, inspector]{Key: "cars", Name: "Car", Fields: []Field{BelongsTo("Location", "location_id", "locations").Parent()}},
+		Resource[ownedGarage, inspector]{Key: "locations", Name: "Location", Fields: []Field{BelongsTo("Car", "car_id", "cars").Parent()}},
+	}
+
+	err := validateResources(resources)
+	if err == nil || err.Error() != `panel: the parent fields of "cars" loop back to it` {
+		t.Fatalf("validateResources = %v", err)
+	}
+}
+
+func TestParentOnAnotherFieldPanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Parent() on a text field must panic")
+		}
+	}()
+
+	Text("Name", "name").Parent()
+}
+
+func TestRelationCardDescriptorsSayCollapsedAndTab(t *testing.T) {
+	plain, err := HasMany("Cars", "cars", "cars", "location_id").Descriptor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	grouped, err := HasMany("Cars", "cars", "cars", "location_id").Collapsed().Tab("Fleet").Descriptor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plain["collapsed"] != false || plain["tab"] != nil {
+		t.Fatalf("plain descriptor = %v", plain)
+	}
+	if grouped["collapsed"] != true || grouped["tab"] != "Fleet" {
+		t.Fatalf("grouped descriptor = %v", grouped)
 	}
 }

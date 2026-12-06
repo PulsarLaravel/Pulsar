@@ -58,6 +58,9 @@ type Field struct {
 	accept     []string
 	maxSize    int64
 	maxFiles   int
+	parent     bool
+	collapsed  bool
+	tab        string
 }
 
 func Text(label, attribute string) Field {
@@ -403,6 +406,27 @@ func (f Field) HideFromIndex() Field {
 	return f
 }
 
+func (f Field) Parent() Field {
+	if !f.belongsTo() {
+		panic(fmt.Sprintf("panel: Parent() needs a BelongsTo field, and %q is %s", f.attribute, f.component))
+	}
+	f.parent = true
+
+	return f
+}
+
+func (f Field) Collapsed() Field {
+	f.collapsed = true
+
+	return f
+}
+
+func (f Field) Tab(name string) Field {
+	f.tab = name
+
+	return f
+}
+
 func (f Field) HideFromDetail() Field {
 	f.hideDetail = true
 
@@ -450,6 +474,16 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 	}
 	if f.related != "" {
 		descriptor["resource"] = f.related
+	}
+	if f.parent {
+		descriptor["parent"] = true
+	}
+	if f.hasMany() || f.morphMany() {
+		descriptor["collapsed"] = f.collapsed
+		descriptor["tab"] = nil
+		if f.tab != "" {
+			descriptor["tab"] = f.tab
+		}
 	}
 	if f.variants != nil {
 		descriptor["map"] = f.variants
