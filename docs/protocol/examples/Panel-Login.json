@@ -3,7 +3,8 @@
         "name": "Admin",
         "path": "/admin",
         "tokens_url": null,
-        "ai_url": null
+        "ai_url": null,
+        "live": null
     },
     "auth": {
         "user": null
