@@ -17,6 +17,10 @@ func seedDemoAdmin(ctx context.Context) error {
 		return err
 	}
 
+	return createDemoAdmin(ctx)
+}
+
+func createDemoAdmin(ctx context.Context) error {
 	password, err := hash.Make(ctx, "password")
 	if err != nil {
 		return err

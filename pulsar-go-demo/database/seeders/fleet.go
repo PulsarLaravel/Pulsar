@@ -68,7 +68,14 @@ func seedFleet(ctx context.Context) error {
 	if err := clearFleet(ctx); err != nil {
 		return err
 	}
+	if err := seedDataset(ctx, seed, true); err != nil {
+		return err
+	}
 
+	return seedRoles(ctx)
+}
+
+func seedDataset(ctx context.Context, seed fleetSeed, validate bool) error {
 	password, err := hash.Make(ctx, "password")
 	if err != nil {
 		return err
@@ -102,7 +109,7 @@ func seedFleet(ctx context.Context) error {
 	}
 
 	for _, reservation := range seed.Reservations {
-		if err := seedReservation(ctx, reservation); err != nil {
+		if err := seedReservation(ctx, reservation, validate); err != nil {
 			return err
 		}
 	}
@@ -119,7 +126,7 @@ func seedFleet(ctx context.Context) error {
 		}
 	}
 
-	return seedRoles(ctx)
+	return nil
 }
 
 func seedMediaFile(ctx context.Context, attached seedMedia) error {
@@ -143,16 +150,18 @@ func clearFleet(ctx context.Context) error {
 	return nil
 }
 
-func seedReservation(ctx context.Context, reservation models.Reservation) error {
-	err := fleet.ValidateReservation(ctx, fleet.ReservationInput{
-		UserID:   reservation.UserID,
-		CarID:    reservation.CarID,
-		DriverID: reservation.DriverID,
-		StartsAt: reservation.StartsAt,
-		EndsAt:   reservation.EndsAt,
-	})
-	if err != nil {
-		return err
+func seedReservation(ctx context.Context, reservation models.Reservation, validate bool) error {
+	if validate {
+		err := fleet.ValidateReservation(ctx, fleet.ReservationInput{
+			UserID:   reservation.UserID,
+			CarID:    reservation.CarID,
+			DriverID: reservation.DriverID,
+			StartsAt: reservation.StartsAt,
+			EndsAt:   reservation.EndsAt,
+		})
+		if err != nil {
+			return err
+		}
 	}
 
 	fullTank, returnedFuel := int64(100), int64(85)

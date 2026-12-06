@@ -1,8 +1,9 @@
 use laravel::db::{self, Json, seeder};
+use laravel::hash;
 use laravel::model::create;
 use laravel::numeric::Decimal;
-use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::time::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use spatie_medialibrary::{MediaLibrary, ModelRef};
 use spatie_tags::{Taggable, Tags};
@@ -11,6 +12,10 @@ use crate::fleet::{ReservationInput, validate_reservation};
 use crate::models::{Car, Company, Driver, Location, Reservation, Unavailability, User};
 
 const FLEET_SEED: &str = include_str!("../../../docs/fleet-seed.json");
+
+const SHOWCASE_SEED: &str = include_str!("../../../docs/showcase-seed.json");
+
+const DAY: i64 = 86_400;
 
 #[derive(Deserialize)]
 struct FleetSeed {
@@ -169,7 +174,37 @@ pub async fn fleet() -> laravel::Result<()> {
     let seed: FleetSeed = serde_json::from_str(FLEET_SEED)?;
 
     clear_fleet().await?;
+    seed_dataset(seed, true).await?;
+    super::roles::seed_roles().await?;
 
+    Ok(())
+}
+
+pub(super) async fn seed_showcase_data(now: Timestamp) -> laravel::Result<()> {
+    let seed: FleetSeed = serde_json::from_str(SHOWCASE_SEED)?;
+
+    seed_dataset(seed.shifted_to(now)?, false).await
+}
+
+impl FleetSeed {
+    fn shifted_to(mut self, now: Timestamp) -> laravel::Result<Self> {
+        let days = now.as_second().div_euclid(DAY) - self.seed_now.as_second().div_euclid(DAY);
+        let shift = SignedDuration::from_secs(days * DAY);
+        self.seed_now = self.seed_now.checked_add(shift)?;
+        for reservation in &mut self.reservations {
+            reservation.starts_at = reservation.starts_at.checked_add(shift)?;
+            reservation.ends_at = reservation.ends_at.checked_add(shift)?;
+        }
+        for unavailability in &mut self.unavailabilities {
+            unavailability.starts_at = unavailability.starts_at.checked_add(shift)?;
+            unavailability.ends_at = unavailability.ends_at.checked_add(shift)?;
+        }
+
+        Ok(self)
+    }
+}
+
+async fn seed_dataset(seed: FleetSeed, validate: bool) -> laravel::Result<()> {
     for company in seed.companies {
         create!(Company {
             id: company.id,
@@ -232,6 +267,7 @@ pub async fn fleet() -> laravel::Result<()> {
         .await?;
     }
 
+    let password = hash::make("password").await?;
     for user in seed.users {
         create!(User {
             id: user.id,
@@ -239,7 +275,7 @@ pub async fn fleet() -> laravel::Result<()> {
             name: user.name,
             email: user.email,
             email_verified_at: Some(seed.seed_now),
-            password: "password",
+            password: password.clone(),
             title: user.title,
             phone: user.phone,
         })
@@ -251,7 +287,7 @@ pub async fn fleet() -> laravel::Result<()> {
     }
 
     for reservation in seed.reservations {
-        seed_reservation(reservation).await?;
+        seed_reservation(reservation, validate).await?;
     }
     let tags = Tags::new("en")?;
     for assigned in seed.tags {
@@ -263,7 +299,6 @@ pub async fn fleet() -> laravel::Result<()> {
     for media in seed.media {
         seed_media(media).await?;
     }
-    super::roles::seed_roles().await?;
 
     Ok(())
 }
@@ -313,15 +348,17 @@ async fn seed_unavailability(row: SeedUnavailability) -> laravel::Result<()> {
     Ok(())
 }
 
-async fn seed_reservation(row: SeedReservation) -> laravel::Result<()> {
-    validate_reservation(&ReservationInput {
-        user_id: row.user_id,
-        car_id: row.car_id,
-        driver_id: row.driver_id,
-        starts_at: row.starts_at,
-        ends_at: row.ends_at,
-    })
-    .await?;
+async fn seed_reservation(row: SeedReservation, validate: bool) -> laravel::Result<()> {
+    if validate {
+        validate_reservation(&ReservationInput {
+            user_id: row.user_id,
+            car_id: row.car_id,
+            driver_id: row.driver_id,
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+        })
+        .await?;
+    }
 
     let checked_out = row.status == "active" || row.status == "completed";
     let checked_in = row.status == "completed";

@@ -27,9 +27,7 @@ async fn navigation_lists_dashboards_then_grouped_resources(app: Application) ->
         .map(|item| json!({ "key": item["key"], "section": item["section"], "group": item["group"], "icon": item["icon"], "href": item["href"] }))
         .collect();
     let resource = |key: &str, group: &str, icon: &str| json!({ "key": key, "section": "resources", "group": group, "icon": icon, "href": format!("/admin/resources/{key}") });
-    let admin_item = |key: &str, icon: &str| {
-        json!({ "key": key, "section": "admin", "group": null, "icon": icon, "href": format!("/admin/resources/{key}") })
-    };
+    let admin_item = |key: &str, icon: &str| json!({ "key": key, "section": "admin", "group": null, "icon": icon, "href": format!("/admin/resources/{key}") });
     assert_eq!(
         got,
         [

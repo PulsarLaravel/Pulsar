@@ -15,3 +15,5 @@ writeFileSync(
 )
 
 cpSync(join(root, 'docs/fleet-media'), join(root, 'pulsar-go-demo/database/seeders/media'), { recursive: true })
+
+cpSync(join(root, 'docs/showcase-seed.json'), join(root, 'pulsar-go-demo/database/seeders/showcase-seed.json'))

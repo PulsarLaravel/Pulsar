@@ -3,10 +3,14 @@ use laravel::model::create;
 
 use crate::models::User;
 
-#[seeder(default, without_events)]
+#[seeder(without_events)]
 pub async fn demo_admin() -> laravel::Result<()> {
     super::fleet().await?;
 
+    create_demo_admin().await
+}
+
+pub(super) async fn create_demo_admin() -> laravel::Result<()> {
     let admin = create!(User {
         name: "Example Admin",
         email: "admin@example.com",
