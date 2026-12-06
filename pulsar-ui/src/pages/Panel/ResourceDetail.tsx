@@ -62,13 +62,13 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
     return (
         <PanelLayout title={record.title} actions={toolbar}>
             <section aria-label={`${resource.singular_label} details`} className="rounded-lg border">
-                <h2 className="border-b bg-muted/40 px-5 py-2.5 text-[13px] font-medium">Details</h2>
+                <h2 className="border-b bg-muted/40 px-4 py-2 text-[13px] font-medium">Details</h2>
                 <dl className="divide-y">
                     {values.map((field) => {
                         const Detail = componentsFor(field).Detail;
 
                         return (
-                            <div key={field.attribute} className="grid gap-1 px-5 py-3 text-[13px] sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
+                            <div key={field.attribute} className="grid gap-1 px-4 py-2 text-[13px] sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
                                 <dt className="text-muted-foreground">{field.label}</dt>
                                 <dd>
                                     <Detail field={field} value={record.values[field.attribute]} />

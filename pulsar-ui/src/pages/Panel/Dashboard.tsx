@@ -42,6 +42,9 @@ export default function Dashboard({ navigation, dashboard, dashboards, metrics }
         );
     }
 
+    const headline = metrics.filter((metric) => metric.kind === 'value' || metric.kind === 'trend');
+    const lists = metrics.filter((metric) => metric.kind === 'partition' || metric.kind === 'progress');
+
     return (
         <PanelLayout title={dashboard.label}>
             {dashboards.length > 1 && (
@@ -66,21 +69,29 @@ export default function Dashboard({ navigation, dashboard, dashboards, metrics }
                 </nav>
             )}
             {metrics.length === 0 && <p className="text-muted-foreground">There is nothing here for you yet.</p>}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {metrics.map((metric) => {
-                    const onRange = (days: number) => pickRange(metric.key, days);
-                    switch (metric.kind) {
-                        case 'value':
-                            return <ValueCard key={metric.key} metric={metric} onRange={onRange} />;
-                        case 'trend':
+            {headline.length > 0 && (
+                <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {headline.map((metric) => {
+                        const onRange = (days: number) => pickRange(metric.key, days);
+                        if (metric.kind === 'trend') {
                             return <TrendCard key={metric.key} metric={metric} onRange={onRange} />;
-                        case 'partition':
+                        }
+
+                        return metric.kind === 'value' && <ValueCard key={metric.key} metric={metric} onRange={onRange} />;
+                    })}
+                </div>
+            )}
+            {lists.length > 0 && (
+                <div className="gap-3 sm:columns-2 xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
+                    {lists.map((metric) => {
+                        if (metric.kind === 'partition') {
                             return <PartitionCard key={metric.key} metric={metric} />;
-                        case 'progress':
-                            return <ProgressCard key={metric.key} metric={metric} />;
-                    }
-                })}
-            </div>
+                        }
+
+                        return metric.kind === 'progress' && <ProgressCard key={metric.key} metric={metric} />;
+                    })}
+                </div>
+            )}
         </PanelLayout>
     );
 }

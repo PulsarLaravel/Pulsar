@@ -22,13 +22,14 @@ export function TrendCard({ metric, onRange }: { metric: TrendMetric; onRange: (
 
     return (
         <MetricCard label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
-            <span className="text-3xl font-semibold tabular-nums">{metric.total.toLocaleString()}</span>
+            <div className="flex items-end gap-4">
+            <span className="text-2xl font-semibold tabular-nums">{metric.total.toLocaleString()}</span>
             <svg
                 role="img"
                 aria-label={`${metric.label}, ${metric.points.length} days`}
                 viewBox={`0 -4 ${WIDTH} ${HEIGHT + 8}`}
                 preserveAspectRatio="none"
-                className="h-20 w-full text-primary"
+                className="h-9 min-w-0 flex-1 text-primary"
             >
                 <title>{metric.points.map((point) => `${point.date}: ${point.value}`).join(', ')}</title>
                 <polyline
@@ -39,7 +40,8 @@ export function TrendCard({ metric, onRange }: { metric: TrendMetric; onRange: (
                     vectorEffect="non-scaling-stroke"
                 />
             </svg>
-            <div className="flex justify-between text-xs text-muted-foreground">
+            </div>
+            <div className="flex justify-between text-[11px] text-muted-foreground">
                 <span>{first}</span>
                 <span>{last}</span>
             </div>

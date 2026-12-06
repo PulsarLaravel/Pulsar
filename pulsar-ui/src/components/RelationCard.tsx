@@ -29,8 +29,8 @@ export function RelationCard({ panelPath, attribute, label, relation }: Relation
     }
 
     return (
-        <section aria-labelledby={headingId} className="mt-6 rounded-lg border">
-            <div className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-5 py-2">
+        <section aria-labelledby={headingId} className="mt-4 rounded-lg border">
+            <div className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-4 py-1.5">
                 <h2 className="text-[13px] font-medium">
                     <span id={headingId}>{label}</span>
                     <span className="ml-2 text-muted-foreground">{relation.pagination.total}</span>
@@ -59,7 +59,7 @@ export function RelationCard({ panelPath, attribute, label, relation }: Relation
 
 export function RelationSkeleton({ label }: { label: string }) {
     return (
-        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-6 animate-pulse rounded-lg border">
+        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-4 animate-pulse rounded-lg border">
             <div className="h-10 border-b bg-muted/40" />
             <div className="h-28" />
         </div>

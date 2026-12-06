@@ -26,14 +26,14 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     return (
         <th
             data-slot="table-head"
-            className={cn('h-9 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground', className)}
+            className={cn('h-8 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground', className)}
             {...props}
         />
     );
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
-    return <td data-slot="table-cell" className={cn('h-10 px-3 py-1.5 align-middle text-[13px] whitespace-nowrap', className)} {...props} />;
+    return <td data-slot="table-cell" className={cn('h-9 px-3 py-1 align-middle text-[13px] whitespace-nowrap', className)} {...props} />;
 }
 
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow };

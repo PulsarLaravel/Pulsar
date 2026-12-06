@@ -17,7 +17,7 @@ export function MetricCard({ label, range = null, ranges = [], onRange, children
     return (
         <section
             aria-labelledby={headingId}
-            className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-card-foreground"
+            className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
         >
             <div className="flex items-start justify-between gap-3">
                 <h2 id={headingId} className="text-sm font-medium text-muted-foreground">
@@ -26,7 +26,7 @@ export function MetricCard({ label, range = null, ranges = [], onRange, children
                 {ranges.length > 0 && range !== null && (
                     <NativeSelect
                         aria-label={`Range for ${label}`}
-                        className="h-8 w-auto text-xs"
+                        className="-my-1 h-7 w-auto [field-sizing:content] border-0 bg-transparent pr-6 pl-1 text-xs text-muted-foreground shadow-none hover:text-foreground"
                         value={String(range)}
                         onChange={(event) => onRange?.(Number(event.currentTarget.value))}
                     >

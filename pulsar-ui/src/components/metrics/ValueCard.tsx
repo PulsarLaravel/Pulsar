@@ -17,7 +17,7 @@ export function ValueCard({ metric, onRange }: { metric: ValueMetric; onRange: (
     return (
         <MetricCard label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
             <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-semibold tabular-nums">{metric.value.toLocaleString()}</span>
+                <span className="text-2xl font-semibold tabular-nums">{metric.value.toLocaleString()}</span>
                 {metric.previous !== null && (
                     <span className="text-sm text-muted-foreground" title={`Previous period: ${metric.previous}`}>
                         {change(metric.value, metric.previous)}

@@ -129,8 +129,8 @@ export default function PanelLayout({ title, actions, children }: { title: strin
                     : 'sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width]'}
             >
                 <div className={collapsed
-                    ? 'flex h-14 items-center justify-center'
-                    : 'flex h-14 items-center px-5'}>
+                    ? 'flex h-12 items-center justify-center'
+                    : 'flex h-12 items-center px-5'}>
                     <Link href={panel.path} title={panel.name} className="flex items-center gap-2.5 text-[14px] font-semibold tracking-tight">
                         <span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-primary text-[12px] font-bold text-primary-foreground">
                             {initials(panel.name).slice(0, 1)}
@@ -143,7 +143,7 @@ export default function PanelLayout({ title, actions, children }: { title: strin
                 <SidebarNav items={navigation} url={page.url} home={panel.path} collapsed={collapsed} />
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/90 px-8 backdrop-blur">
+                <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b bg-background/90 px-6 backdrop-blur">
                     <Button
                         type="button"
                         variant="ghost"
@@ -189,10 +189,10 @@ export default function PanelLayout({ title, actions, children }: { title: strin
                     </div>
                 </header>
                 <div className="flex min-w-0 flex-1">
-                    <main className="min-w-0 flex-1 px-8 py-7">
-                        <div className="max-w-7xl">
-                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                                <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+                    <main className="min-w-0 flex-1 px-6 py-5">
+                        <div>
+                            <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
+                                <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
                                 {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
                             </div>
                             {children}

@@ -41,7 +41,7 @@ export default function ResourceForm({ panel, resource, mode, fields, values, ac
                                 />
                             );
                         })}
-                        <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-lg border-t bg-background/95 px-6 py-3 backdrop-blur">
+                        <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-lg border-t bg-background/95 px-4 py-2.5 backdrop-blur">
                             <Button asChild variant="ghost" size="sm">
                                 <Link href={cancelUrl}>Cancel</Link>
                             </Button>

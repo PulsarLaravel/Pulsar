@@ -131,7 +131,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 <TableBody>
                     {rows.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={columns} className="py-16 text-center text-muted-foreground">
+                            <TableCell colSpan={columns} className="py-8 text-center text-muted-foreground">
                                 No {resource.label.toLowerCase()} found.
                             </TableCell>
                         </TableRow>
