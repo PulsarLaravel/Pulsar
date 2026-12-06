@@ -231,14 +231,24 @@ async fn live_false_on_a_resource_turns_it_off(app: Application) -> laravel::Res
     let _broadcasts = broadcast::fake();
     let admin = seeded_admin(&app).await?;
 
-    assert_eq!(live_count(&page_at(&app, &admin, "/admin/resources/parked-cars").await), 0);
-    assert_live_on(&page_at(&app, &admin, "/admin/resources/drivers").await, "rows", "panel.drivers");
+    assert_eq!(
+        live_count(&page_at(&app, &admin, "/admin/resources/parked-cars").await),
+        0
+    );
+    assert_live_on(
+        &page_at(&app, &admin, "/admin/resources/drivers").await,
+        "rows",
+        "panel.drivers",
+    );
     Ok(())
 }
 
 async fn rename_location() -> laravel::Result<()> {
     let mut location = Location::find(1_u64).await?.expect("the seeded depot");
-    update!(location { name: "Renamed Depot".to_owned() }).await?;
+    update!(location {
+        name: "Renamed Depot".to_owned()
+    })
+    .await?;
 
     Ok(())
 }
@@ -311,7 +321,11 @@ async fn channel_auth_refuses_users_without_view_any(app: Application) -> larave
     assert_eq!(roles.status(), 403);
 
     for channel in ["private-panel.roles", "private-panel.missing", "private-elsewhere"] {
-        assert_eq!(authorize_channel(&app, Some(&robert), channel).await.status(), 403, "{channel}");
+        assert_eq!(
+            authorize_channel(&app, Some(&robert), channel).await.status(),
+            403,
+            "{channel}"
+        );
     }
     Ok(())
 }
