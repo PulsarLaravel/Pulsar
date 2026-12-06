@@ -28,18 +28,34 @@ func (res Resource[M, U]) parentField() (Field, bool) {
 	return Field{}, false
 }
 
-func (res Resource[M, U]) parentID(ctx context.Context, id int64) (int64, bool, error) {
+type recordCrumb struct {
+	title     string
+	parent    int64
+	hasParent bool
+}
+
+func (res Resource[M, U]) crumbOf(record M) recordCrumb {
+	crumb := recordCrumb{title: res.title(record)}
 	field, found := res.parentField()
 	if !found {
-		return 0, false, nil
+		return crumb
 	}
+	crumb.parent, crumb.hasParent = foreignKey(reflect.ValueOf(record).FieldByIndex(columnsOf[M]()[field.attribute]))
+
+	return crumb
+}
+
+func (res Resource[M, U]) loadCrumb(ctx context.Context, id int64) (recordCrumb, bool, error) {
 	record, err := res.find(ctx, auth.User[U](ctx), id)
 	if err != nil {
-		return 0, false, nil
+		return recordCrumb{}, false, nil
 	}
-	parent, present := foreignKey(reflect.ValueOf(record).FieldByIndex(columnsOf[M]()[field.attribute]))
+	visible, err := res.allows(ctx, res.Policy.View, &record)
+	if err != nil || !visible {
+		return recordCrumb{}, false, err
+	}
 
-	return parent, present, nil
+	return res.crumbOf(record), true, nil
 }
 
 func (p *Panel) definitionNamed(key string) (ResourceDefinition, bool) {
@@ -64,34 +80,27 @@ func (p *Panel) indexCrumb(ctx context.Context, definition ResourceDefinition) (
 	return linkedCrumb(definition.ResourceLabel(), p.options.Path+"/resources/"+definition.ResourceKey()), nil
 }
 
-func (p *Panel) recordTrail(ctx context.Context, definition ResourceDefinition, id int64, title string) ([]map[string]any, error) {
-	trail := []map[string]any{linkedCrumb(title, p.resourceURL(definition.ResourceKey(), id))}
-	top := definition
+func (p *Panel) recordTrail(ctx context.Context, definition ResourceDefinition, id int64, start recordCrumb) ([]map[string]any, error) {
+	trail := []map[string]any{linkedCrumb(start.title, p.resourceURL(definition.ResourceKey(), id))}
+	top, source := definition, start
 	for range breadcrumbDepth {
-		field, found := top.parentField()
-		if !found {
+		if !source.hasParent {
 			break
 		}
-		parentID, present, err := top.parentID(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !present {
-			break
-		}
+		field, _ := top.parentField()
 		parent, found := p.definitionNamed(field.related)
 		if !found {
 			break
 		}
-		parentTitle, visible, err := parent.recordTitle(ctx, parentID)
+		loaded, visible, err := parent.loadCrumb(ctx, source.parent)
 		if err != nil {
 			return nil, err
 		}
 		if !visible {
 			break
 		}
-		trail = append([]map[string]any{linkedCrumb(parentTitle, p.resourceURL(parent.ResourceKey(), parentID))}, trail...)
-		top, id = parent, parentID
+		trail = append([]map[string]any{linkedCrumb(loaded.title, p.resourceURL(parent.ResourceKey(), source.parent))}, trail...)
+		top, source = parent, loaded
 	}
 	root, err := p.indexCrumb(ctx, top)
 	if err != nil {
@@ -101,22 +110,18 @@ func (p *Panel) recordTrail(ctx context.Context, definition ResourceDefinition, 
 	return append([]map[string]any{root}, trail...), nil
 }
 
-func (p *Panel) detailCrumbs(ctx context.Context, definition ResourceDefinition, id int64, title string) ([]map[string]any, error) {
-	trail, err := p.recordTrail(ctx, definition, id, title)
+func (p *Panel) detailCrumbs(ctx context.Context, definition ResourceDefinition, id int64, crumb recordCrumb) ([]map[string]any, error) {
+	trail, err := p.recordTrail(ctx, definition, id, crumb)
 	if err != nil {
 		return nil, err
 	}
-	trail[len(trail)-1] = currentCrumb(title)
+	trail[len(trail)-1] = currentCrumb(crumb.title)
 
 	return trail, nil
 }
 
-func (p *Panel) editCrumbs(ctx context.Context, definition ResourceDefinition, id int64) ([]map[string]any, error) {
-	title, _, err := definition.recordTitle(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	trail, err := p.recordTrail(ctx, definition, id, title)
+func (p *Panel) editCrumbs(ctx context.Context, definition ResourceDefinition, id int64, crumb recordCrumb) ([]map[string]any, error) {
+	trail, err := p.recordTrail(ctx, definition, id, crumb)
 	if err != nil {
 		return nil, err
 	}
@@ -128,12 +133,12 @@ func (p *Panel) createCrumbs(ctx context.Context, definition ResourceDefinition,
 	label := currentCrumb("New " + strings.ToLower(definition.singularLabel()))
 	parent, found := p.definitionNamed(via.key)
 	if found {
-		title, visible, err := parent.recordTitle(ctx, via.id)
+		crumb, visible, err := parent.loadCrumb(ctx, via.id)
 		if err != nil {
 			return nil, err
 		}
 		if visible {
-			trail, err := p.recordTrail(ctx, parent, via.id, title)
+			trail, err := p.recordTrail(ctx, parent, via.id, crumb)
 			if err != nil {
 				return nil, err
 			}

@@ -152,12 +152,12 @@ pub async fn show<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let (mut props, title) = resource
+    let (mut props, crumb) = resource
         .show(&user, id, RelationParams::new(query_params(&request)))
         .await?;
     props.insert(
         "breadcrumbs",
-        breadcrumbs::detail(&resources, resource.clone(), &user, id, &title).await?,
+        breadcrumbs::detail(&resources, resource.clone(), &user, id, crumb).await?,
     );
     if live.on() && resource.live() {
         live::mark(&mut props, &live::channel_of(resource.key()), &["record"]);
@@ -196,7 +196,7 @@ pub async fn create_form<U: Authenticatable>(
         .zip(query.via_id.and_then(|id| id.parse::<u64>().ok()))
         .map(|(key, id)| Via { key, id });
 
-    let mut props = resource.form(&user, None, via.clone()).await?;
+    let (mut props, _) = resource.form(&user, None, via.clone()).await?;
     props["breadcrumbs"] =
         json!(breadcrumbs::create(&resources, resource, &user, via.as_ref()).await?);
 
@@ -216,8 +216,8 @@ pub async fn edit_form<U: Authenticatable>(
         laravel::abort!(404);
     };
 
-    let mut props = resource.form(&user, Some(id), None).await?;
-    props["breadcrumbs"] = json!(breadcrumbs::edit(&resources, resource, &user, id).await?);
+    let (mut props, crumb) = resource.form(&user, Some(id), None).await?;
+    props["breadcrumbs"] = json!(breadcrumbs::edit(&resources, resource, &user, id, crumb).await?);
 
     Ok(inertia::render("Panel/ResourceForm", props))
 }

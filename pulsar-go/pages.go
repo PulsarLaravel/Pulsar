@@ -93,15 +93,13 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.show(r.Context(), id, func(attribute string) (string, pagination.Page) {
+	props, crumb, err := definition.show(r.Context(), id, func(attribute string) (string, pagination.Page) {
 		return r.URL.Query().Get(attribute + "_search"), r.PageNamed(attribute+"_page", relationPerPage)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	record, _ := props["record"].(map[string]any)
-	title, _ := record["title"].(string)
-	props["breadcrumbs"], err = p.detailCrumbs(r.Context(), definition, id, title)
+	props["breadcrumbs"], err = p.detailCrumbs(r.Context(), definition, id, crumb)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,7 +119,7 @@ func (p *Panel) createForm(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	via := viaOf(r)
-	props, err := definition.form(r.Context(), p.options.Path, nil, via)
+	props, _, err := definition.form(r.Context(), p.options.Path, nil, via)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,11 +140,11 @@ func (p *Panel) editForm(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, err := definition.form(r.Context(), p.options.Path, &id, viaParent{})
+	props, crumb, err := definition.form(r.Context(), p.options.Path, &id, viaParent{})
 	if err != nil {
 		return web.Fail(err)
 	}
-	props["breadcrumbs"], err = p.editCrumbs(r.Context(), definition, id)
+	props["breadcrumbs"], err = p.editCrumbs(r.Context(), definition, id, crumb)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -351,42 +349,42 @@ func (res Resource[M, U]) rows(ctx context.Context, records []M) ([]map[string]a
 	return rows, nil
 }
 
-func (res Resource[M, U]) show(ctx context.Context, id int64, params relationParams) (map[string]any, error) {
+func (res Resource[M, U]) show(ctx context.Context, id int64, params relationParams) (map[string]any, recordCrumb, error) {
 	if err := res.Validate(); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	as := auth.User[U](ctx)
 	record, err := res.find(ctx, as, id)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	if err := res.authorize(ctx, as, res.Policy.View, &record); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	fields, err := res.describe(ctx, "detail")
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	resource, err := res.describeResource(ctx)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	update, err := res.allows(ctx, res.Policy.Update, &record)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	deletable, err := res.allows(ctx, res.Policy.Delete, &record)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	related, err := res.relatedValues(ctx, []M{record}, "detail")
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	relations, hidden, err := res.relationProps(ctx, id, params)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	fields = slices.DeleteFunc(fields, func(descriptor map[string]any) bool {
 		return hidden[descriptor["attribute"].(string)]
@@ -394,19 +392,19 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 
 	actions, err := res.describeActions(ctx)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	runnable, err := res.runnableActions(ctx, record, true)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	values := res.values(record, "detail", related)
 	if err := res.loadChecklists(ctx, record, "detail", values); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	if err := res.renderMarkdown(ctx, values); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	props := map[string]any{
@@ -422,26 +420,26 @@ func (res Resource[M, U]) show(ctx context.Context, id int64, params relationPar
 	}
 	maps.Copy(props, relations)
 
-	return props, nil
+	return props, res.crumbOf(record), nil
 }
 
-func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, error) {
+func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, recordCrumb, error) {
 	if err := res.Validate(); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	as := auth.User[U](ctx)
 	fields, err := res.describe(ctx, "form")
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	resource, err := res.describeResource(ctx)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	if id == nil {
 		if err := authorizeAbility(ctx, res.Policy.Create); err != nil {
-			return nil, err
+			return nil, recordCrumb{}, err
 		}
 		values := map[string]any{}
 		for _, field := range res.Fields {
@@ -453,7 +451,7 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 			}
 		}
 		if err := res.lockVia(ctx, via, fields, values); err != nil {
-			return nil, err
+			return nil, recordCrumb{}, err
 		}
 
 		return map[string]any{
@@ -462,20 +460,20 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 			"fields":   fields,
 			"values":   values,
 			"action":   map[string]any{"method": "post", "url": formURL(path, res.Key, nil)},
-		}, nil
+		}, recordCrumb{}, nil
 	}
 
 	record, err := res.find(ctx, as, *id)
 	if err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 	if err := res.authorize(ctx, as, res.Policy.Update, &record); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	values := res.values(record, "form", nil)
 	if err := res.loadChecklists(ctx, record, "form", values); err != nil {
-		return nil, err
+		return nil, recordCrumb{}, err
 	}
 
 	return map[string]any{
@@ -484,7 +482,7 @@ func (res Resource[M, U]) form(ctx context.Context, path string, id *int64, via 
 		"fields":   fields,
 		"values":   values,
 		"action":   map[string]any{"method": "put", "url": formURL(path, res.Key, id)},
-	}, nil
+	}, res.crumbOf(record), nil
 }
 
 func (res Resource[M, U]) store(ctx context.Context, values map[string]any) (int64, error) {

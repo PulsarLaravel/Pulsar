@@ -211,7 +211,7 @@ func (res Resource[M, U]) searchTool(ctx context.Context, arguments map[string]a
 }
 
 func (res Resource[M, U]) recordBlock(ctx context.Context, id int64) (map[string]any, error) {
-	props, err := res.show(ctx, id, firstRelationPages)
+	props, _, err := res.show(ctx, id, firstRelationPages)
 	if err != nil {
 		return nil, toolErrorOf(err, strings.ToLower(res.Name), id)
 	}

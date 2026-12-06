@@ -11,6 +11,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::action::{Action, ActionInput, Failure, MAX_ACTION_RECORDS, summary};
+use crate::breadcrumbs::RecordCrumb;
 use crate::field::{Field, SelectOption, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
@@ -155,19 +156,22 @@ pub trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         id: u64,
         params: RelationParams,
-    ) -> BoxFuture<'a, laravel::Result<(Props, String)>>;
+    ) -> BoxFuture<'a, laravel::Result<(Props, RecordCrumb)>>;
 
     fn parent_key(&self) -> Option<&'static str>;
 
-    fn parent_id<'a>(&'a self, user: &'a U, id: u64)
-    -> BoxFuture<'a, laravel::Result<Option<u64>>>;
+    fn load_crumb<'a>(
+        &'a self,
+        user: &'a U,
+        id: u64,
+    ) -> BoxFuture<'a, laravel::Result<Option<RecordCrumb>>>;
 
     fn form<'a>(
         &'a self,
         user: &'a U,
         record: Option<u64>,
         via: Option<Via>,
-    ) -> BoxFuture<'a, laravel::Result<Value>>;
+    ) -> BoxFuture<'a, laravel::Result<(Value, RecordCrumb)>>;
 
     fn store<'a>(
         &'a self,
@@ -392,7 +396,7 @@ where
         user: &'a R::User,
         id: u64,
         params: RelationParams,
-    ) -> BoxFuture<'a, laravel::Result<(Props, String)>> {
+    ) -> BoxFuture<'a, laravel::Result<(Props, RecordCrumb)>> {
         Box::pin(show_record::<R>(user, id, params))
     }
 
@@ -403,21 +407,20 @@ where
             .and_then(|field| field.relation().map(|relation| relation.key))
     }
 
-    fn parent_id<'a>(
+    fn load_crumb<'a>(
         &'a self,
         user: &'a R::User,
         id: u64,
-    ) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
+    ) -> BoxFuture<'a, laravel::Result<Option<RecordCrumb>>> {
         Box::pin(async move {
-            let fields = R::fields();
-            let Some(field) = fields.iter().find(|field| field.is_parent()) else {
-                return Ok(None);
-            };
             let Ok(record) = find_scoped::<R>(user, id).await else {
                 return Ok(None);
             };
+            if !R::view(user, &record).await?.allowed() {
+                return Ok(None);
+            }
 
-            Ok(field.value(&record).as_u64())
+            Ok(Some(crumb_of::<R>(&record)))
         })
     }
 
@@ -555,7 +558,7 @@ where
         user: &'a R::User,
         record: Option<u64>,
         via: Option<Via>,
-    ) -> BoxFuture<'a, laravel::Result<Value>> {
+    ) -> BoxFuture<'a, laravel::Result<(Value, RecordCrumb)>> {
         Box::pin(form_props::<R>(user, record, via))
     }
 
@@ -1144,11 +1147,23 @@ async fn index_row<R: Resource>(
     }))
 }
 
+fn crumb_of<R: Resource>(record: &R::Model) -> RecordCrumb {
+    let parent = R::fields()
+        .iter()
+        .find(|field| field.is_parent())
+        .and_then(|field| field.value(record).as_u64());
+
+    RecordCrumb {
+        title: R::title(record),
+        parent,
+    }
+}
+
 async fn show_record<R: Resource>(
     user: &R::User,
     id: u64,
     params: RelationParams,
-) -> laravel::Result<(Props, String)>
+) -> laravel::Result<(Props, RecordCrumb)>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
@@ -1217,7 +1232,7 @@ where
     );
     props.extend(relations);
 
-    Ok((props, R::title(&record)))
+    Ok((props, crumb_of::<R>(&record)))
 }
 
 fn validate_parents<R: Resource>() -> Result<(), String> {
@@ -2109,12 +2124,12 @@ async fn form_props<R: Resource>(
     user: &R::User,
     record: Option<u64>,
     via: Option<Via>,
-) -> laravel::Result<Value>
+) -> laravel::Result<(Value, RecordCrumb)>
 where
     u64: ComparableTo<<R::Model as Model>::Key>,
 {
     let fields = R::fields();
-    let (mode, values, action) = match record {
+    let (mode, values, action, crumb) = match record {
         None => {
             R::create(user).await?.authorize()?;
             let values: Map<String, Value> = fields
@@ -2135,6 +2150,7 @@ where
                 "create",
                 values,
                 json!({ "method": "post", "url": form_url::<R>(None) }),
+                RecordCrumb::default(),
             )
         }
         Some(id) => {
@@ -2155,6 +2171,7 @@ where
                 "edit",
                 values,
                 json!({ "method": "put", "url": form_url::<R>(Some(id)) }),
+                crumb_of::<R>(&record),
             )
         }
     };
@@ -2165,13 +2182,15 @@ where
         lock_via(user, &fields, &via, &mut descriptors, &mut values).await?;
     }
 
-    Ok(json!({
+    let props = json!({
         "resource": describe_resource::<R>(user).await?,
         "mode": mode,
         "fields": descriptors,
         "values": values,
         "action": action,
-    }))
+    });
+
+    Ok((props, crumb))
 }
 
 async fn lock_via<M: Model, U: laravel::auth::Authenticatable>(

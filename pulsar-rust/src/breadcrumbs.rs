@@ -7,6 +7,12 @@ use crate::resource::{ErasedResource, Registry};
 
 const DEPTH: usize = 5;
 
+#[derive(Clone, Default)]
+pub struct RecordCrumb {
+    pub(crate) title: String,
+    pub(crate) parent: Option<u64>,
+}
+
 pub(crate) fn linked(label: &str, href: String) -> Value {
     json!({ "label": label, "href": href })
 }
@@ -38,30 +44,30 @@ async fn record_trail<U>(
     resource: Arc<dyn ErasedResource<U>>,
     user: &U,
     id: u64,
-    title: &str,
+    start: RecordCrumb,
 ) -> laravel::Result<Vec<Value>> {
-    let mut trail = vec![linked(title, record_href(resource.key(), id))];
+    let mut trail = vec![linked(&start.title, record_href(resource.key(), id))];
     let mut top = resource;
-    let mut id = id;
+    let mut source = start;
     for _ in 0..DEPTH {
-        let Some(key) = top.parent_key() else {
+        let Some(parent_id) = source.parent else {
             break;
         };
-        let Some(parent_id) = top.parent_id(user, id).await? else {
+        let Some(key) = top.parent_key() else {
             break;
         };
         let Some(parent) = resources.find(key) else {
             break;
         };
-        let Some(parent_title) = parent.record_title(user, parent_id).await? else {
+        let Some(loaded) = parent.load_crumb(user, parent_id).await? else {
             break;
         };
         trail.insert(
             0,
-            linked(&parent_title, record_href(parent.key(), parent_id)),
+            linked(&loaded.title, record_href(parent.key(), parent_id)),
         );
         top = parent;
-        id = parent_id;
+        source = loaded;
     }
     trail.insert(0, index_crumb(top.as_ref(), user).await?);
 
@@ -73,11 +79,12 @@ pub(crate) async fn detail<U>(
     resource: Arc<dyn ErasedResource<U>>,
     user: &U,
     id: u64,
-    title: &str,
+    crumb: RecordCrumb,
 ) -> laravel::Result<Vec<Value>> {
-    let mut trail = record_trail(resources, resource, user, id, title).await?;
+    let title = crumb.title.clone();
+    let mut trail = record_trail(resources, resource, user, id, crumb).await?;
     trail.pop();
-    trail.push(current(title));
+    trail.push(current(&title));
 
     Ok(trail)
 }
@@ -87,9 +94,9 @@ pub(crate) async fn edit<U>(
     resource: Arc<dyn ErasedResource<U>>,
     user: &U,
     id: u64,
+    crumb: RecordCrumb,
 ) -> laravel::Result<Vec<Value>> {
-    let title = resource.record_title(user, id).await?.unwrap_or_default();
-    let mut trail = record_trail(resources, resource, user, id, &title).await?;
+    let mut trail = record_trail(resources, resource, user, id, crumb).await?;
     trail.push(current("Edit"));
 
     Ok(trail)
@@ -104,9 +111,9 @@ pub(crate) async fn create<U>(
     let label = current(&format!("New {}", resource.singular_label().to_lowercase()));
     if let Some(via) = via
         && let Some(parent) = resources.find(&via.key)
-        && let Some(title) = parent.record_title(user, via.id).await?
+        && let Some(crumb) = parent.load_crumb(user, via.id).await?
     {
-        let mut trail = record_trail(resources, parent, user, via.id, &title).await?;
+        let mut trail = record_trail(resources, parent, user, via.id, crumb).await?;
         trail.push(label);
 
         return Ok(trail);

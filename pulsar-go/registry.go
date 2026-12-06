@@ -33,8 +33,8 @@ type ResourceDefinition interface {
 	listed(ctx context.Context) (bool, error)
 	index(ctx context.Context, search string, page pagination.Page, params url.Values) (map[string]any, error)
 	lens(ctx context.Context, key, search string, page pagination.Page, params url.Values) (map[string]any, bool, error)
-	show(ctx context.Context, id int64, params relationParams) (map[string]any, error)
-	form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, error)
+	show(ctx context.Context, id int64, params relationParams) (map[string]any, recordCrumb, error)
+	form(ctx context.Context, path string, id *int64, via viaParent) (map[string]any, recordCrumb, error)
 	store(ctx context.Context, values map[string]any) (int64, error)
 	replace(ctx context.Context, id int64, values map[string]any) error
 	remove(ctx context.Context, id int64) error
@@ -56,7 +56,7 @@ type ResourceDefinition interface {
 	globalSearch(ctx context.Context, term string) ([]map[string]any, error)
 	isLive() bool
 	parentField() (Field, bool)
-	parentID(ctx context.Context, id int64) (int64, bool, error)
+	loadCrumb(ctx context.Context, id int64) (recordCrumb, bool, error)
 	changeListeners(changed func(ctx context.Context, key string) error) []laravel.Listener
 }
 
