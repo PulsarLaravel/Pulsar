@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 	"panel.local/panel"
@@ -52,6 +53,7 @@ type conformanceCapture struct {
 	Location  *string        `json:"location"`
 	Component *string        `json:"component"`
 	Props     map[string]any `json:"props"`
+	LiveProps any            `json:"live_props"`
 }
 
 func TestConformance(t *testing.T) {
@@ -81,7 +83,9 @@ func loadConformanceScenarios(t *testing.T) []conformanceScenario {
 
 func runConformanceScenario(t *testing.T, scenario conformanceScenario) conformanceCapture {
 	t.Helper()
-	client := tests.New(t).Seed("fleet").WithoutRedirects()
+	client := tests.New(t, laraveltest.Env(reverbEnv))
+	broadcasttest.New(client)
+	client = client.Seed("fleet").WithoutRedirects()
 	for _, step := range scenario.Before {
 		user := fleetUser(t, client.Context(), step.As)
 		response := sendConformanceRequest(client.NewBrowser().ActingAs(&user), conformanceScenario{Method: step.Method, Path: step.Path, JSON: step.JSON})
@@ -132,7 +136,7 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 		return capture
 	}
 	if strings.Contains(response.Header.Get("Content-Type"), "application/json") || scenario.Inertia || scenario.Follow {
-		capture.Component, capture.Props = readConformancePage(response.Body)
+		capture.Component, capture.Props, capture.LiveProps = readConformancePage(response.Body)
 	}
 
 	return capture
@@ -210,11 +214,12 @@ func readRPCAnswer(body string) (any, bool) {
 	return normalizeTimestamps(payload), true
 }
 
-func readConformancePage(body string) (*string, map[string]any) {
+func readConformancePage(body string) (*string, map[string]any, any) {
 	var payload map[string]any
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
+	live := payload["liveProps"]
 
 	props, _ := payload["props"].(map[string]any)
 	if props == nil {
@@ -237,10 +242,10 @@ func readConformancePage(body string) (*string, map[string]any) {
 
 	component, _ := payload["component"].(string)
 	if component == "" {
-		return nil, normalizeTimestamps(props).(map[string]any)
+		return nil, normalizeTimestamps(props).(map[string]any), live
 	}
 
-	return &component, normalizeTimestamps(props).(map[string]any)
+	return &component, normalizeTimestamps(props).(map[string]any), live
 }
 
 var contractTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)

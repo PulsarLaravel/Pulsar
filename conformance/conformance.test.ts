@@ -17,6 +17,7 @@ type Capture = {
   location: string | null;
   component: string | null;
   props: Record<string, unknown> | null;
+  live_props: Record<string, unknown> | null;
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

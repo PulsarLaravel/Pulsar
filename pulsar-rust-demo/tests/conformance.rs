@@ -5,8 +5,20 @@ use laravel::testing::prelude::*;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use laravel::broadcast;
+
 use app::models::User;
 use app::seeders;
+
+const REVERB: [(&str, &str); 7] = [
+    ("BROADCAST_CONNECTION", "reverb"),
+    ("REVERB_APP_ID", "pulsar"),
+    ("REVERB_APP_KEY", "pulsar-key"),
+    ("REVERB_APP_SECRET", "pulsar-secret"),
+    ("REVERB_HOST", "localhost"),
+    ("REVERB_PORT", "8080"),
+    ("REVERB_SCHEME", "http"),
+];
 
 #[derive(Deserialize)]
 struct Scenario {
@@ -61,10 +73,11 @@ async fn conformance() -> laravel::Result<()> {
         if !scenario.languages.iter().any(|language| language == "rust") {
             continue;
         }
-        let app = app::testing::create();
-        app.seed(seeders::fleet).await;
+        let app = app::testing::configure().with_envs(REVERB).create();
         let capture = app
             .scope(async || {
+                let _broadcasts = broadcast::fake();
+                app.seed(seeders::fleet).await;
                 for step in &scenario.before {
                     run_step(&app, &scenario.name, step).await?;
                 }
@@ -100,7 +113,7 @@ fn capture_directory() -> PathBuf {
 async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Value> {
     let response = send(app, scenario).await?;
     let location = response.header("location").map(path_of);
-    let mut page = (None, Value::Null);
+    let mut page = (None, Value::Null, Value::Null);
     let is_json = response
         .header("content-type")
         .is_some_and(|content_type| content_type.contains("application/json"));
@@ -116,6 +129,7 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
             "location": location,
             "component": Value::Null,
             "props": { "json": normalize_timestamps(answer) },
+            "live_props": Value::Null,
         }));
     }
     if let Ok(answer) = serde_json::from_str::<Value>(&response.text())
@@ -126,6 +140,7 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
             "location": location,
             "component": Value::Null,
             "props": { "rpc": normalize_timestamps(answer) },
+            "live_props": Value::Null,
         }));
     }
 
@@ -145,6 +160,7 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
         "location": location,
         "component": page.0,
         "props": page.1,
+        "live_props": page.2,
     }))
 }
 
@@ -269,9 +285,9 @@ fn is_contract_timestamp(text: &str) -> bool {
         })
 }
 
-fn read_page(body: &str) -> (Option<String>, Value) {
+fn read_page(body: &str) -> (Option<String>, Value, Value) {
     let Ok(payload) = serde_json::from_str::<Value>(body) else {
-        return (None, Value::Null);
+        return (None, Value::Null, Value::Null);
     };
 
     let mut props = payload["props"].as_object().cloned().unwrap_or_default();
@@ -288,5 +304,7 @@ fn read_page(body: &str) -> (Option<String>, Value) {
 
     let component = payload["component"].as_str().map(str::to_owned);
 
-    (component, normalize_timestamps(Value::Object(props)))
+    let live_props = payload.get("liveProps").cloned().unwrap_or(Value::Null);
+
+    (component, normalize_timestamps(Value::Object(props)), live_props)
 }
