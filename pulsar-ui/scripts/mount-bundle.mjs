@@ -27,6 +27,8 @@ for (const name of ['window', 'document', 'navigator', 'location', 'history', 'E
 dom.window.performance.getEntriesByType ??= () => [];
 dom.window.requestAnimationFrame ??= (callback) => setTimeout(callback, 0);
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame;
+dom.window.matchMedia ??= (media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} });
+globalThis.matchMedia = dom.window.matchMedia;
 
 process.on('uncaughtException', (error) => {
     console.log(`error: ${error.message}`);
