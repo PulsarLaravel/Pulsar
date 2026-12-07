@@ -5,12 +5,15 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Admin panel</title>
         <script>
-            try {
-                var theme = localStorage.getItem('pulsar:theme');
+            (function () {
+                var theme = null;
+                try {
+                    theme = localStorage.getItem('pulsar:theme');
+                } catch (e) {}
                 if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
                     document.documentElement.classList.add('dark');
                 }
-            } catch (e) {}
+            })();
         </script>
         <link rel="stylesheet" href="{{ vendor_asset("panel", "style.css") }}">
         <script type="module" src="{{ vendor_asset("panel", "app.js") }}"></script>
