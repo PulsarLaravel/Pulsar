@@ -276,7 +276,7 @@ export function AssistantPanel({ url, panelPath, context, onClose }: AssistantPa
                     }
 
                     return (
-                        <fieldset key={index} aria-label="Confirm action" className="rounded-md border border-amber-300 p-2">
+                        <fieldset key={index} aria-label="Confirm action" className="rounded-md border border-amber-300 p-2 dark:border-amber-800">
                             <ul className="mb-2 grid gap-1">
                                 {block.tools.map((tool) => (
                                     <li key={tool.id}>

@@ -8,7 +8,7 @@ import type { LoginProps } from '@/protocol';
 
 export default function Login({ panel, errors = {} }: LoginProps) {
     return (
-        <div className="flex min-h-screen items-center justify-center bg-muted p-6">
+        <div className="flex min-h-screen items-center justify-center bg-muted p-6 dark:bg-canvas">
             <Head title={`Sign in · ${panel.name}`} />
             <Card className="w-full max-w-sm">
                 <CardHeader>
