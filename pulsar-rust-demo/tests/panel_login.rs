@@ -173,3 +173,14 @@ fn app_without_replacing_inertia() -> Application {
 #[laravel::test(app = app_without_replacing_inertia)]
 #[should_panic(expected = "replacing_inertia")]
 async fn boot_fails_without_replacing_inertia(_app: Application) {}
+
+#[laravel::test]
+async fn the_page_shell_applies_the_stored_theme_before_paint(app: Application) -> laravel::Result<()> {
+    let response = app.get("/admin/login").await;
+    response.assert_ok();
+
+    let body = response.text();
+    let head = body.split("</head>").next().unwrap_or_default();
+    assert!(head.contains("localStorage.getItem('pulsar:theme')"), "the <head> doesn't read the stored theme:\n{head}");
+    Ok(())
+}
