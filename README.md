@@ -5,6 +5,11 @@ Nova. It offers resources, fields, filters, actions, lenses and metrics. It also
 and an MCP server, and both share one tool registry. Both packages render the same React + shadcn UI through
 Inertia. Code uses the neutral identifier `panel` until published package names are settled.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/index-dark.png">
+  <img alt="A Pulsar resource index: the vehicles of the fleet demo, with search, filters and status badges" src="docs/screenshots/index-light.png">
+</picture>
+
 ```
 lap/
 ├── docs/               design docs, plans, the JSON contract
@@ -14,6 +19,24 @@ lap/
 ├── pulsar-rust/        Rust crate (Laravel Rust)
 └── pulsar-rust-demo/  fleet-manager demo app, `laravel new --rust`, uses ../pulsar-rust
 ```
+
+## Screenshots
+
+Every screen comes in light and dark. These follow your GitHub theme.
+
+**Dashboards** with value, trend, partition and progress metrics:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
+  <img alt="A Pulsar dashboard with value, trend, partition and progress metric cards" src="docs/screenshots/dashboard-light.png">
+</picture>
+
+**Detail pages** with collapsible cards, relations grouped into tabs, and actions:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/detail-dark.png">
+  <img alt="A Pulsar detail page: a vehicle with its details card and its reservations in a tabbed relation card" src="docs/screenshots/detail-light.png">
+</picture>
 
 ## Docs
 
