@@ -157,23 +157,27 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
             </Table>
             {rows.length > 0 && (
                 <nav aria-label="Pagination" className="flex items-center justify-center gap-3 border-t px-3 py-2 text-[13px] text-muted-foreground">
-                    <PageControl
-                        page={pagination.page > 1
-                            ? pagination.page - 1
-                            : null}
-                        label="Previous"
-                        pageHref={pageHref}
-                        onPage={onPage}
-                    />
+                    {pagination.last_page > 1 && (
+                        <PageControl
+                            page={pagination.page > 1
+                                ? pagination.page - 1
+                                : null}
+                            label="Previous"
+                            pageHref={pageHref}
+                            onPage={onPage}
+                        />
+                    )}
                     <span className="tabular-nums">Showing {shownRange(pagination, rows.length)}</span>
-                    <PageControl
-                        page={pagination.page < pagination.last_page
-                            ? pagination.page + 1
-                            : null}
-                        label="Next"
-                        pageHref={pageHref}
-                        onPage={onPage}
-                    />
+                    {pagination.last_page > 1 && (
+                        <PageControl
+                            page={pagination.page < pagination.last_page
+                                ? pagination.page + 1
+                                : null}
+                            label="Next"
+                            pageHref={pageHref}
+                            onPage={onPage}
+                        />
+                    )}
                 </nav>
             )}
         </div>

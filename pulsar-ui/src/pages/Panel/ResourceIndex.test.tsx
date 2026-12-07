@@ -91,13 +91,12 @@ test('the last page disables next and the first page disables previous', () => {
     expect(within(firstNavigation).getByRole('button', { name: 'Previous' })).toBeDisabled();
 });
 
-test('a single page shows its range between disabled controls', () => {
+test('a single page shows only its range', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
 
     const footer = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(footer).toHaveTextContent(/^Previous\s*Showing 1–\d+ of \d+\s*Next$/);
-    expect(within(footer).getByRole('button', { name: 'Previous' })).toBeDisabled();
-    expect(within(footer).getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(footer).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
+    expect(within(footer).queryByRole('button')).not.toBeInTheDocument();
     expect(within(footer).queryByRole('link')).not.toBeInTheDocument();
 });
 
