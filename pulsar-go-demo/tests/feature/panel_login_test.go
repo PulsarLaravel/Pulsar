@@ -130,3 +130,12 @@ func TestIntendedURLOnAnotherHostIgnored(t *testing.T) {
 	client.WithSession(map[string]any{"url.intended": "//evil.test/admin/resources/vehicles"})
 	signIn(client, admin.Email, "password").AssertRedirect("/admin")
 }
+
+func TestThePageShellAppliesTheStoredThemeBeforePaint(t *testing.T) {
+	response := tests.New(t).Get("/admin/login").AssertOK()
+
+	head, _, _ := strings.Cut(response.Body, "</head>")
+	if !strings.Contains(head, "localStorage.getItem('pulsar:theme')") {
+		t.Fatalf("the <head> doesn't read the stored theme:\n%s", head)
+	}
+}

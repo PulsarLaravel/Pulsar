@@ -4,6 +4,14 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Admin panel</title>
+        <script>
+            try {
+                var theme = localStorage.getItem('pulsar:theme');
+                if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        </script>
         <link rel="stylesheet" href="{{vendorAsset "panel" "style.css"}}">
         <script type="module" src="{{vendorAsset "panel" "app.js"}}"></script>
         {{.Head}}
