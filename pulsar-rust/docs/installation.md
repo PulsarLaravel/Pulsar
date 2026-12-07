@@ -88,6 +88,11 @@ which wins over the env.
 The panel brings its own login at `/admin/login`. Delete any `/login` and `/logout` routes, handlers and login pages
 your app had for the same purpose, or they will conflict with the panel's guest redirect.
 
+## Dark mode
+
+The theme button in the header, next to the account menu, switches between Light, Dark and System. System is the
+default and follows the operating system. The choice is saved in the browser, so there is nothing to configure.
+
 ## Give your agents the skill
 
 ```sh

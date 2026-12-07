@@ -70,6 +70,8 @@ into both demos' seeders.
 - **Every card collapses.** A bordered card with a title (Details, relation cards, tab groups, metric cards) has a
   chevron toggle on its title, and the browser remembers the choice per resource or dashboard in `localStorage`. A new
   kind of card uses `RelationShell` or `useStoredOpen` from `pulsar-ui/src/components/RelationShell.tsx`.
+- **Both themes.** New UI must read in light and dark: use theme tokens (`bg-background`, `text-muted-foreground`, ...)
+  and add a `dark:` variant to any fixed colour. The dark palette is neutral zinc, like the light one, with no blue tint.
 - **Server-side checks on every path.** Policies, `Scope` and validation run on reads and writes alike, whether the
   request comes from a form, an action, a tool, MCP or the AI panel. A new entry point must reuse them.
 - **Fields are declared explicitly.** Nothing is readable or writable unless a resource declares it.

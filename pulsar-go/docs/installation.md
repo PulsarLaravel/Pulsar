@@ -92,6 +92,11 @@ delete them. Otherwise two login pages will compete for the same users.
 Start the app and open `/admin`. A guest is sent to `/admin/login`. After signing in as an admin, the panel
 renders its dashboard.
 
+## Dark mode
+
+The theme button in the header, next to the account menu, switches between Light, Dark and System. System is the
+default and follows the operating system. The choice is saved in the browser, so there is nothing to configure.
+
 ## Give your agents the skill
 
 ```sh
