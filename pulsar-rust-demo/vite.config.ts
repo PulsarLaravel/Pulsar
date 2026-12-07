@@ -21,7 +21,7 @@ export default defineConfig({
             input: 'resources/js/app.tsx',
             refresh: ['resources/views/**'],
             // The Rust server uses HTTP by default.
-            detectTls: false,
+            detectTls: 'pulsar-rust-demo.test',
         }),
         inertia(),
         react(),
@@ -29,7 +29,7 @@ export default defineConfig({
         wgslVitePlugin(),
     ]),
     server: {
-        host: 'localhost',
+        host: 'pulsar-rust-demo.test',
         port: 5174,
         strictPort: true,
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
