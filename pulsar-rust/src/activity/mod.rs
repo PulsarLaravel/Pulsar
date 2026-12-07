@@ -110,25 +110,24 @@ pub fn options<R: Resource>() -> LogOptions {
         .dont_log_empty_changes()
 }
 
+fn provenance() -> Vec<(&'static str, Value)> {
+    let Some((source, tool)) = crate::tool_call() else {
+        return vec![("source", Value::from(SOURCE))];
+    };
+    let mut properties = vec![("source", Value::from(source)), ("tool", Value::from(tool))];
+    if let Some(conversation) = crate::tool_conversation() {
+        properties.push(("conversation", Value::from(conversation)));
+    }
+
+    properties
+}
+
 pub fn annotate<C: Activity>(draft: &mut ActivityDraft) {
     if !crate::in_panel() {
         return;
     }
-    draft
-        .properties
-        .insert("source".to_owned(), Value::from(SOURCE));
-    if let Some((source, tool)) = crate::tool_call() {
-        draft
-            .properties
-            .insert("source".to_owned(), Value::from(source));
-        draft
-            .properties
-            .insert("tool".to_owned(), Value::from(tool));
-        if let Some(conversation) = crate::tool_conversation() {
-            draft
-                .properties
-                .insert("conversation".to_owned(), Value::from(conversation));
-        }
+    for (key, value) in provenance() {
+        draft.properties.insert(key.to_owned(), value);
     }
     if draft.causer.is_some() {
         return;
@@ -159,15 +158,16 @@ pub(crate) async fn log_action<C: Activity>(
         return Ok(());
     };
     let logger = laravel::resolve::<ActivityLog>().await?;
-    logger
+    let mut entry = logger
         .activity()
         .on(ModelRef::new(subject.morph, id))
         .by(ModelRef::of(&user))
         .event("run")
-        .with_property("action", action)
-        .with_property("source", SOURCE)
-        .log(format!("Ran {label}"))
-        .await?;
+        .with_property("action", action);
+    for (key, value) in provenance() {
+        entry = entry.with_property(key, value);
+    }
+    entry.log(format!("Ran {label}")).await?;
 
     Ok(())
 }

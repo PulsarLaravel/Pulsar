@@ -321,6 +321,24 @@ func TestActionToolRunsTheAction(t *testing.T) {
 	}
 }
 
+func TestActionRunsThroughAToolAreLoggedAsMCP(t *testing.T) {
+	client := clientWithMCP(t)
+	token := issueToken(t, client, "admin@fleet.test", "0")
+
+	toolSucceeded(t, callTool(t, client, token, "vehicles_take_out_of_rotation", map[string]any{"ids": []int{3}, "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning"}))
+
+	for _, entry := range activityLog(t, client) {
+		if entry.Event != "run" {
+			continue
+		}
+		if entry.Properties["source"] != "mcp" || entry.Properties["tool"] != "vehicles_take_out_of_rotation" {
+			t.Fatalf("run activity = %+v", entry)
+		}
+		return
+	}
+	t.Fatal("no run activity")
+}
+
 func TestToolWritesAreLoggedAsMCP(t *testing.T) {
 	client := clientWithMCP(t)
 	token := issueToken(t, client, "admin@fleet.test", "0")

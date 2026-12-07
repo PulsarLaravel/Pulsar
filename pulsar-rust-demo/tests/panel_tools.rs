@@ -449,3 +449,28 @@ async fn tool_writes_are_logged_as_mcp(app: Application) -> laravel::Result<()> 
     assert_eq!(last.properties["tool"], "vehicles_update");
     Ok(())
 }
+
+#[laravel::test(app = app_with_mcp)]
+async fn action_runs_through_a_tool_are_logged_as_mcp(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let token = token_for("admin@fleet.test", "0").await?;
+
+    succeeded(
+        call(
+            &app,
+            &token,
+            "vehicles_take_out_of_rotation",
+            json!({ "ids": [3], "from": "2027-02-01", "until": "2027-02-03", "reason": "cleaning" }),
+        )
+        .await,
+    );
+
+    let logged = Activity::query().order_by(Activity::id).get().await?;
+    let run = logged
+        .iter()
+        .find(|entry| entry.event.as_deref() == Some("run"))
+        .expect("a run entry");
+    assert_eq!(run.properties["source"], "mcp");
+    assert_eq!(run.properties["tool"], "vehicles_take_out_of_rotation");
+    Ok(())
+}
