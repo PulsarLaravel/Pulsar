@@ -55,14 +55,14 @@ test('an empty page says so', () => {
     expect(screen.getByText('No cars found.')).toBeInTheDocument();
 });
 
-test('pagination shows the page and links to its neighbours, keeping the search', () => {
+test('pagination reads previous, the range, then next, and keeps the search', () => {
     const paged = props();
     paged.search = 'FLT';
     paged.pagination = { page: 2, per_page: 25, total: 60, last_page: 3 };
     renderPage('Panel/ResourceIndex', ResourceIndex, paged);
 
     const navigation = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(navigation).getByText('2')).toHaveAttribute('aria-current', 'page');
+    expect(navigation).toHaveTextContent(/^Previous\s*Showing 26–\d+ of 60\s*Next$/);
     expect(within(navigation).getByRole('link', { name: 'Previous' })).toHaveAttribute(
         'href',
         '/admin/resources/cars?search=FLT&page=1',
@@ -73,12 +73,13 @@ test('pagination shows the page and links to its neighbours, keeping the search'
     );
 });
 
-test('the last page has no next link and the first page no previous link', () => {
+test('the last page disables next and the first page disables previous', () => {
     const last = props();
     last.pagination = { page: 3, per_page: 25, total: 60, last_page: 3 };
     const { unmount } = renderPage('Panel/ResourceIndex', ResourceIndex, last);
     const lastNavigation = screen.getByRole('navigation', { name: 'Pagination' });
     expect(within(lastNavigation).queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
+    expect(within(lastNavigation).getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(within(lastNavigation).getByRole('link', { name: 'Previous' })).toBeInTheDocument();
     unmount();
 
@@ -87,15 +88,17 @@ test('the last page has no next link and the first page no previous link', () =>
     renderPage('Panel/ResourceIndex', ResourceIndex, first);
     const firstNavigation = screen.getByRole('navigation', { name: 'Pagination' });
     expect(within(firstNavigation).queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
+    expect(within(firstNavigation).getByRole('button', { name: 'Previous' })).toBeDisabled();
 });
 
-test('a single page shows its range without page controls', () => {
+test('a single page shows its range between disabled controls', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
 
     const footer = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(footer).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
-    expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
+    expect(footer).toHaveTextContent(/^Previous\s*Showing 1–\d+ of \d+\s*Next$/);
+    expect(within(footer).getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(within(footer).queryByRole('link')).not.toBeInTheDocument();
 });
 
 test('choosing a filter visits the index without a page number', async () => {
@@ -169,7 +172,7 @@ test('a row the user cannot view is not clickable', async () => {
     expect(visits).not.toHaveBeenCalled();
 });
 
-test('the table pages itself with numbered links around the current page', () => {
+test('the footer has no page numbers, only previous and next around the range', () => {
     const paged = props();
     paged.search = '';
     paged.pagination = { page: 5, per_page: 25, total: 320, last_page: 13 };
@@ -177,13 +180,8 @@ test('the table pages itself with numbered links around the current page', () =>
 
     const navigation = screen.getByRole('navigation', { name: 'Pagination' });
     expect(within(navigation).getByText('Showing 101–101 of 320')).toBeInTheDocument();
-    const pages = within(navigation)
-        .getAllByRole('link', { name: /^Page \d+$/ })
-        .map((link) => link.textContent);
-    expect(pages).toEqual(['1', '4', '6', '13']);
-    expect(within(navigation).getByText('5')).toHaveAttribute('aria-current', 'page');
-    expect(within(navigation).getByRole('link', { name: 'Page 6' })).toHaveAttribute('href', '/admin/resources/cars?page=6');
-    expect(within(navigation).getAllByText('…')).toHaveLength(2);
+    expect(within(navigation).queryByRole('link', { name: /^Page \d+$/ })).not.toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/admin/resources/cars?page=6');
 });
 
 test('the table frames its rows and its footer together', () => {
