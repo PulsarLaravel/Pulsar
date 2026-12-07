@@ -73,3 +73,5 @@ impl Resource for CarsResource {
 
 Dashboard::new("fleet", "Fleet").live(false)
 ```
+
+A resource that isn't live broadcasts nothing, so its relation cards on other resources' pages stop refreshing too.

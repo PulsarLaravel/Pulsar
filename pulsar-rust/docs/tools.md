@@ -69,6 +69,9 @@ Register it with `.tool::<FindAvailableCars>()` **before** `.permissions::<C>()`
   property optional. It writes the same JSON Schema the Go package does.
 - A missing required field answers `The {name} field is required.`; a value of the wrong type
   `The {name} field is invalid.`
+- `READ_ONLY` lets the assistant run the tool without asking the admin to confirm, and tells MCP clients it changes
+  nothing. Leave it off for anything that writes.
+- `features()` returns resource keys. On those resources' pages, the assistant is told the tool is featured there.
 - `can()` decides who may use the tool; with the permission integration it also needs `use {name}`.
 - `panel::text` and `panel::search_records` build blocks; `search_records` runs a resource's own search, so its scope
   and filters apply.

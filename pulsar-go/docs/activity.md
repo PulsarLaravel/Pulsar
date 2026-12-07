@@ -86,4 +86,5 @@ The card loads after the page, like any other relation.
 
 With the permission integration, the Activity resource brings a `view activity` permission. Grant it to the roles
 that should read the log. There are no create, update or delete permissions to grant: nobody can change the log
-through the panel.
+through the panel. To create `view activity` from a seeder, pass the resource to `permission.Sync` as well:
+`activity.Resource(Activity, resources...)` builds it outside the panel.

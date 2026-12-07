@@ -171,8 +171,8 @@ actions to offer, and they are computed from the same policies the server enforc
 
 The search box at the top of the sidebar (press `/`) finds records across every resource. A resource takes part when
 the admin passes its `ViewAny` and it has searchable fields; its `Scope` applies and a record shows only if its `View`
-policy allows. Each resource shows at most five results, newest first. Set `HideFromGlobalSearch: true` to leave a
-resource out.
+policy allows. A search needs at least two characters. Each resource shows at most five results, newest first. Set
+`HideFromGlobalSearch: true` to leave a resource out.
 
 ## Filters
 
@@ -344,8 +344,11 @@ The create form at `/admin/resources/{key}/new` posts JSON to `/admin/resources/
 A failed save returns `422` with the first message per field. A successful save redirects to the record with a
 `toast` flash. A relation card's "Create" button opens the form in a dialog and posts with
 `?return=/admin/resources/locations/1`, so the save goes back to the parent page instead. `return` is used only
-when it's a path inside the panel; anything else is ignored. Delete refuses with the policy's message, such as `This car has reservations and can't be deleted.`,
-as a `403`.
+when it's a path inside the panel; anything else is ignored.
+
+A create sends only the form's columns, so a `NOT NULL` column the form doesn't cover needs a value from the
+resource's `Defaults` hook, which returns a map of column to value, such as `{"opening_hours": "{}"}`. Delete refuses
+with the policy's message, such as `This car has reservations and can't be deleted.`, as a `403`.
 
 ## Your own rules
 

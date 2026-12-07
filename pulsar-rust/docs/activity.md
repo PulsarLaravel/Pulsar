@@ -70,7 +70,8 @@ impl ActivityModel for Car {
 }
 ```
 
-Then register the provider, observe the models, and add the resource before `permissions::<C>()`:
+Then register the provider, observe the models, and call `activity::<C>()` after your resources, which it reads for
+action labels, and before `permissions::<C>()`:
 
 ```rust
 Application::configure()

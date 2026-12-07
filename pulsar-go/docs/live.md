@@ -76,3 +76,5 @@ var Cars = panel.Resource[models.Car, models.User]{
 
 panel.Dashboard{Key: "fleet", Label: "Fleet", Metrics: metrics}.Live(false)
 ```
+
+A resource that isn't live broadcasts nothing, so its relation cards on other resources' pages stop refreshing too.

@@ -193,8 +193,8 @@ same policies the server enforces. A record outside the scope returns `404`, the
 
 The search box at the top of the sidebar (press `/`) finds records across every resource. A resource takes part when
 the admin passes its `view_any` and it has searchable fields; its `scope` applies and a record shows only if its `view`
-policy allows. Each resource shows at most five results, newest first. Set `const GLOBALLY_SEARCHABLE: bool = false;` to leave a
-resource out.
+policy allows. A search needs at least two characters. Each resource shows at most five results, newest first. Set
+`const GLOBALLY_SEARCHABLE: bool = false;` to leave a resource out.
 
 ## Filters
 
@@ -221,6 +221,7 @@ fn filters() -> Vec<Filter<Car, User>> {
 ```
 
 - `Filter::select(key, label, options, apply)` gets the chosen option's value as a `&str`.
+- `Filter::select_from(key, label, options, apply)` is the same with options that don't depend on the user.
 - `Filter::boolean(key, label, apply)` runs when the box is ticked.
 - `Filter::date_range(key, label, apply)` gets `from` and `to` as `Option<Date>`.
 

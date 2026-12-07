@@ -36,7 +36,8 @@ application doesn't run it as a formula. Import removes it again.
 ## Import
 
 The Import button takes a CSV or Excel file, at most 5 MiB and 1,000 rows. The type comes from the file's bytes, not
-its name. It needs the resource's `create` policy to show; each row is then checked like a form save.
+its name. It needs the resource's `create` policy to show; each row is then checked like a form save. The button posts
+the file as `file` to `POST {path}/resources/{key}/import`.
 
 - A row with an `id` updates that record: it must be in the user's `scope` and pass `update`, and only the columns in
   the file change.

@@ -55,6 +55,9 @@ options.Tools = []panel.ToolDefinition{FindAvailableCars}
   `date.Date` and slices. A pointer or `omitempty` field is optional.
 - A missing required field answers `The {name} field is required.`; a value of the wrong type
   `The {name} field is invalid.`
+- `ReadOnly` lets the assistant run the tool without asking the admin to confirm, and tells MCP clients it changes
+  nothing. Leave it off for anything that writes.
+- `Features` lists resource keys. On those resources' pages, the assistant is told the tool is featured there.
 - `Can` decides who may use the tool. With the permission integration, each tool also needs the generated
   permission `use {name}`; list your tools in `permission.Config.Tools` too, so seeding knows them.
 - `panel.TextBlock` and `panel.SearchRecords` build blocks; `SearchRecords` runs a resource's own search, so its
