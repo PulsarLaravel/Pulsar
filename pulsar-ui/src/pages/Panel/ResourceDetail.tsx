@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ActionButton, actionUrl } from '@/components/ActionDialog';
 import { RelationCard } from '@/components/RelationCard';
+import { RelationShell } from '@/components/RelationShell';
 import { RelationTabs } from '@/components/RelationTabs';
 import { Button } from '@/components/ui/button';
 import { componentsFor } from '@/fields';
@@ -94,8 +95,14 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
 
     return (
         <PanelLayout title={record.title} breadcrumbs={breadcrumbs} actions={toolbar}>
-            <section aria-label={`${resource.singular_label} details`} className="rounded-lg border">
-                <h2 className="border-b bg-muted/40 px-4 py-2 text-[13px] font-medium">Details</h2>
+            <RelationShell
+                storageKey={`pulsar:details:${resource.key}`}
+                label="Details"
+                startOpen
+                lazyProp={null}
+                regionLabel={`${resource.singular_label} details`}
+                className="mt-0"
+            >
                 <dl className="divide-y">
                     {values.map((field) => {
                         const Detail = componentsFor(field).Detail;
@@ -110,7 +117,7 @@ export default function ResourceDetail({ panel, resource, fields, actions, recor
                         );
                     })}
                 </dl>
-            </section>
+            </RelationShell>
             {groupRelations(relationFields).map((group) => {
                 if (group.tab === null) {
                     const [field] = group.fields;

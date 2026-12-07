@@ -37,10 +37,12 @@ type RelationShellProps = {
     lazyProp: string | null;
     header?: ReactNode;
     toolbar?: ReactNode;
+    regionLabel?: string;
+    className?: string;
     children: ReactNode;
 };
 
-export function RelationShell({ storageKey, label, startOpen, count, lazyProp, header, toolbar, children }: RelationShellProps) {
+export function RelationShell({ storageKey, label, startOpen, count, lazyProp, header, toolbar, regionLabel, className, children }: RelationShellProps) {
     const headingId = useId();
     const bodyId = useId();
     const [open, toggle] = useStoredOpen(storageKey, startOpen);
@@ -60,7 +62,13 @@ export function RelationShell({ storageKey, label, startOpen, count, lazyProp, h
     }, [open, lazyProp]);
 
     return (
-        <section aria-labelledby={headingId} className="mt-4 rounded-lg border">
+        <section
+            aria-labelledby={regionLabel === undefined
+                ? headingId
+                : undefined}
+            aria-label={regionLabel}
+            className={cn('mt-4 rounded-lg border', className)}
+        >
             <div className={cn('flex min-h-10 flex-wrap items-center gap-3 rounded-t-lg bg-muted/40 px-4 py-1.5', open
                 ? 'border-b'
                 : 'rounded-b-lg')}>

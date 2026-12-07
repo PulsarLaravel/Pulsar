@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -7,7 +7,10 @@ import { example, renderPage } from '@/test/renderPage';
 
 import ResourceDetail from './ResourceDetail';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+});
 
 const props = () => example<ResourceDetailProps>('Panel/ResourceDetail');
 
@@ -61,4 +64,21 @@ test('delete and edit are hidden when not allowed', () => {
 
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+});
+
+test('details collapse, and the page remembers it for the resource', async () => {
+    const props = example<ResourceDetailProps>('Panel/ResourceDetail');
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, props);
+    const details = screen.getByRole('region', { name: `${props.resource.singular_label} details` });
+
+    await userEvent.click(within(details).getByRole('button', { name: 'Details' }));
+
+    expect(within(details).getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(details).queryByRole('term')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(`pulsar:details:${props.resource.key}`)).toBe('closed');
+
+    unmount();
+    renderPage('Panel/ResourceDetail', ResourceDetail, props);
+
+    expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
 });
