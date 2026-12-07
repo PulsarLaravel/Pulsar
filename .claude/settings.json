@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -qE '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit' && { cargo clean -q --manifest-path \"$CLAUDE_PROJECT_DIR/pulsar-rust/Cargo.toml\"; cargo clean -q --manifest-path \"$CLAUDE_PROJECT_DIR/pulsar-rust-demo/Cargo.toml\"; } 2>/dev/null || true",
+            "timeout": 120,
+            "statusMessage": "Cleaning the Rust builds after commit"
+          }
+        ]
+      }
+    ]
+  }
+}
