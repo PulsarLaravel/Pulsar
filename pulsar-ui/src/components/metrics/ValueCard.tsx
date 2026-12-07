@@ -13,9 +13,9 @@ export function change(value: number, previous: number): string {
         : `${percent}%`;
 }
 
-export function ValueCard({ metric, onRange }: { metric: ValueMetric; onRange: (days: number) => void }) {
+export function ValueCard({ storageKey, metric, onRange }: { storageKey: string; metric: ValueMetric; onRange: (days: number) => void }) {
     return (
-        <MetricCard label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
+        <MetricCard storageKey={storageKey} label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
             <div className="flex items-baseline gap-3">
                 <span className="text-2xl font-semibold tabular-nums">{metric.value.toLocaleString()}</span>
                 {metric.previous !== null && (

@@ -2,11 +2,11 @@ import type { PartitionMetric } from '@/protocol';
 
 import { MetricCard } from './MetricCard';
 
-export function PartitionCard({ metric }: { metric: PartitionMetric }) {
+export function PartitionCard({ storageKey, metric }: { storageKey: string; metric: PartitionMetric }) {
     const total = metric.slices.reduce((sum, slice) => sum + slice.count, 0);
 
     return (
-        <MetricCard label={metric.label}>
+        <MetricCard storageKey={storageKey} label={metric.label}>
             {metric.slices.length === 0 && <p className="text-sm text-muted-foreground">No records.</p>}
             <ul className="flex flex-col gap-2">
                 {metric.slices.map((slice) => (

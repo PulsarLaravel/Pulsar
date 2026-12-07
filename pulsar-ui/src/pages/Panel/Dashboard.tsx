@@ -42,6 +42,7 @@ export default function Dashboard({ navigation, dashboard, dashboards, metrics }
         );
     }
 
+    const cardKey = (metric: Metric) => `pulsar:metric:${dashboard.key}:${metric.key}`;
     const headline = metrics.filter((metric) => metric.kind === 'value' || metric.kind === 'trend');
     const lists = metrics.filter((metric) => metric.kind === 'partition' || metric.kind === 'progress');
 
@@ -74,10 +75,10 @@ export default function Dashboard({ navigation, dashboard, dashboards, metrics }
                     {headline.map((metric) => {
                         const onRange = (days: number) => pickRange(metric.key, days);
                         if (metric.kind === 'trend') {
-                            return <TrendCard key={metric.key} metric={metric} onRange={onRange} />;
+                            return <TrendCard key={metric.key} storageKey={cardKey(metric)} metric={metric} onRange={onRange} />;
                         }
 
-                        return metric.kind === 'value' && <ValueCard key={metric.key} metric={metric} onRange={onRange} />;
+                        return metric.kind === 'value' && <ValueCard key={metric.key} storageKey={cardKey(metric)} metric={metric} onRange={onRange} />;
                     })}
                 </div>
             )}
@@ -85,10 +86,10 @@ export default function Dashboard({ navigation, dashboard, dashboards, metrics }
                 <div className="gap-3 sm:columns-2 xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
                     {lists.map((metric) => {
                         if (metric.kind === 'partition') {
-                            return <PartitionCard key={metric.key} metric={metric} />;
+                            return <PartitionCard key={metric.key} storageKey={cardKey(metric)} metric={metric} />;
                         }
 
-                        return metric.kind === 'progress' && <ProgressCard key={metric.key} metric={metric} />;
+                        return metric.kind === 'progress' && <ProgressCard key={metric.key} storageKey={cardKey(metric)} metric={metric} />;
                     })}
                 </div>
             )}

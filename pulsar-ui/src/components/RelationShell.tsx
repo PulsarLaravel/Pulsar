@@ -8,7 +8,7 @@ export function storedValue(key: string) {
     return window.localStorage.getItem(key);
 }
 
-function useStoredOpen(key: string, startOpen: boolean): [boolean, () => void] {
+export function useStoredOpen(key: string, startOpen: boolean): [boolean, () => void] {
     const [open, setOpen] = useState(() => {
         const stored = storedValue(key);
         if (stored === null) {

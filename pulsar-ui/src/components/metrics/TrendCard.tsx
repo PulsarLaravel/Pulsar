@@ -16,12 +16,12 @@ function chartPoints(values: number[]): string {
         .join(' ');
 }
 
-export function TrendCard({ metric, onRange }: { metric: TrendMetric; onRange: (days: number) => void }) {
+export function TrendCard({ storageKey, metric, onRange }: { storageKey: string; metric: TrendMetric; onRange: (days: number) => void }) {
     const first = metric.points[0]?.date;
     const last = metric.points[metric.points.length - 1]?.date;
 
     return (
-        <MetricCard label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
+        <MetricCard storageKey={storageKey} label={metric.label} range={metric.range} ranges={metric.ranges} onRange={onRange}>
             <div className="flex items-end gap-4">
             <span className="text-2xl font-semibold tabular-nums">{metric.total.toLocaleString()}</span>
             <svg

@@ -2,9 +2,9 @@ import type { ProgressMetric } from '@/protocol';
 
 import { MetricCard } from './MetricCard';
 
-export function ProgressCard({ metric }: { metric: ProgressMetric }) {
+export function ProgressCard({ storageKey, metric }: { storageKey: string; metric: ProgressMetric }) {
     return (
-        <MetricCard label={metric.label}>
+        <MetricCard storageKey={storageKey} label={metric.label}>
             {metric.bars.length === 0 && <p className="text-sm text-muted-foreground">No records.</p>}
             <ul className="flex flex-col gap-3">
                 {metric.bars.map((bar) => (

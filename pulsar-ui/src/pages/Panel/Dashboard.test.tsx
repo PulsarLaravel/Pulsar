@@ -7,7 +7,10 @@ import { example, renderPage } from '@/test/renderPage';
 
 import Dashboard from './Dashboard';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+});
 
 test('the sidebar links to each resource and names the panel', () => {
     renderPage('Panel/Dashboard', Dashboard, example<DashboardProps>('Panel/Dashboard'));
@@ -148,4 +151,21 @@ test('a panel without dashboards points at the sidebar', () => {
     renderPage('Panel/Dashboard', Dashboard, fleet({ dashboard: null, dashboards: [], metrics: [] }));
 
     expect(screen.getByText('Choose a resource from the sidebar.')).toBeInTheDocument();
+});
+
+test('a metric card collapses, and the dashboard remembers it', async () => {
+    const props = example<DashboardProps>('Panel/Dashboard');
+    const [metric] = props.metrics;
+    const { unmount } = renderPage('Panel/Dashboard', Dashboard, props);
+    const card = screen.getByRole('region', { name: metric.label });
+
+    await userEvent.click(within(card).getByRole('button', { name: metric.label }));
+
+    expect(within(card).getByRole('button', { name: metric.label })).toHaveAttribute('aria-expanded', 'false');
+    expect(window.localStorage.getItem(`pulsar:metric:${props.dashboard?.key}:${metric.key}`)).toBe('closed');
+
+    unmount();
+    renderPage('Panel/Dashboard', Dashboard, props);
+
+    expect(screen.getByRole('button', { name: metric.label })).toHaveAttribute('aria-expanded', 'false');
 });
