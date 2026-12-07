@@ -29,6 +29,8 @@ export default defineConfig({
     ]),
     server: {
         host: 'pulsar-go-demo.test',
+        port: 5173,
+        strictPort: true,
         watch: { ignored: ['**/storage/**'] },
     },
 });
