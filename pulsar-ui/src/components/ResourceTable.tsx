@@ -156,7 +156,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                 </TableBody>
             </Table>
             {rows.length > 0 && (
-                <nav aria-label="Pagination" className="flex items-center justify-center gap-3 border-t px-3 py-2 text-[13px] text-muted-foreground">
+                <nav aria-label="Pagination" className="flex min-h-11 items-center justify-center gap-3 border-t px-3 py-1.5 text-[13px] text-muted-foreground">
                     {pagination.last_page > 1 && (
                         <PageControl
                             page={pagination.page > 1
