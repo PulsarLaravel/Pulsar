@@ -310,8 +310,9 @@ panel: the parent fields of "cars" loop back to it
 
 ## Collapsing and tabs
 
-Every relation card can be collapsed, and the browser remembers it. To start a card collapsed, call `Collapsed()`.
-A collapsed card doesn't load until it's opened, which keeps busy pages fast:
+The Details card and every relation card can be collapsed, and the browser remembers it for each resource. To start a
+relation card collapsed, call `Collapsed()`. A collapsed card doesn't load until it's opened, which keeps busy pages
+fast:
 
 ```go
 activity.Field().Collapsed()
