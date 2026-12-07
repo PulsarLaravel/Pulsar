@@ -23,6 +23,9 @@ pub fn fleet() -> Dashboard<User> {
 
 Register it with `PanelServiceProvider::dashboard(fleet())`.
 
+Every metric card can be collapsed from its title, and the browser remembers it for each dashboard. A collapsed card
+still counts its metric when the page loads.
+
 ## Value
 
 A single whole number from your async function, which receives the signed-in user, the scoped query and a

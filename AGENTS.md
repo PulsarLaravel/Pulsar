@@ -67,6 +67,9 @@ into both demos' seeders.
 - **The UI looks like Laravel Cloud**: monochrome zinc, dense (48px header, 36px rows, 32px controls), hairlines
   rather than shadows, small corners, colour only for status. No Material-style rounded pills. Clicking a row opens
   its record.
+- **Every card collapses.** A bordered card with a title (Details, relation cards, tab groups, metric cards) has a
+  chevron toggle on its title, and the browser remembers the choice per resource or dashboard in `localStorage`. A new
+  kind of card uses `RelationShell` or `useStoredOpen` from `pulsar-ui/src/components/RelationShell.tsx`.
 - **Server-side checks on every path.** Policies, `Scope` and validation run on reads and writes alike, whether the
   request comes from a form, an action, a tool, MCP or the AI panel. A new entry point must reuse them.
 - **Fields are declared explicitly.** Nothing is readable or writable unless a resource declares it.
