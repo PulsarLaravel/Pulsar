@@ -8,6 +8,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { filterParams } from '@/components/FilterMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SidebarNav } from '@/components/SidebarNav';
+import { ThemeMenu } from '@/components/ThemeMenu';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -190,6 +191,7 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                                 Assistant
                             </Button>
                         )}
+                        <ThemeMenu />
                         <UserMenu
                             name={auth.user?.name}
                             email={auth.user?.email}

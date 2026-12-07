@@ -117,3 +117,11 @@ test('the sidebar collapses to icons and remembers it', async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Resources')).toBeInTheDocument();
 });
+
+test('the theme button sits before the account menu', () => {
+    dashboardIn(null);
+
+    const theme = screen.getByRole('button', { name: /^Theme:/ });
+    const account = screen.getByRole('button', { name: 'Account' });
+    expect(theme.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
