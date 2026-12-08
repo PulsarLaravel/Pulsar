@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -334,5 +335,78 @@ func TestEveryOtherColumnOnTheVehiclesIndexSorts(t *testing.T) {
 		if sortable := sortableOf(t, page.Props["fields"].([]any), attribute); sortable != true {
 			t.Fatalf("%s sortable = %v, want true", attribute, sortable)
 		}
+	}
+}
+
+// The scope hides the Teslas and lists by licence plate. Plates run FLT-0001
+// upward, so its order is oldest first: unlike both newest first and any
+// mileage order.
+func clientWithAnOrderedScope(t *testing.T, recorder *sheetRecorder) *laraveltest.Client {
+	t.Helper()
+
+	return clientWithPanel(t, func(options *panel.Options) {
+		options.Spreadsheets = recorder.spreadsheets()
+		for index, definition := range options.Resources {
+			if definition.ResourceKey() != "vehicles" {
+				continue
+			}
+			vehicles := admin.Vehicles
+			fleetScope := vehicles.Scope
+			vehicles.Scope = func(ctx context.Context, as *models.User, query *model.Builder[models.Vehicle]) (*model.Builder[models.Vehicle], error) {
+				query, err := fleetScope(ctx, as, query)
+				if err != nil {
+					return nil, err
+				}
+
+				return query.Where("make", "!=", "Tesla").OrderBy("license_plate"), nil
+			}
+			options.Resources[index] = vehicles
+		}
+	})
+}
+
+func TestAChosenSortReplacesTheScopesOrder(t *testing.T) {
+	recorder := &sheetRecorder{}
+	client := clientWithAnOrderedScope(t, recorder)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+	byPlate := []float64{1, 2, 4, 5, 6, 7, 8, 10, 11, 12}
+	byMileageDesc := []float64{10, 2, 5, 12, 4, 6, 1, 8, 11, 7}
+
+	plain := rowIDsOf(rowsOf(t, sortedVehicles(t, client, "")))
+	if !slices.Equal(plain, byPlate) {
+		t.Errorf("unsorted rows = %v, want the scope's plate order %v", plain, byPlate)
+	}
+	sorted := rowIDsOf(rowsOf(t, sortedVehicles(t, client, "?sort=mileage&direction=desc")))
+	if !slices.Equal(sorted, byMileageDesc) {
+		t.Errorf("sorted rows = %v, want highest mileage first %v", sorted, byMileageDesc)
+	}
+	if !slices.Equal(slices.Sorted(slices.Values(sorted)), slices.Sorted(slices.Values(plain))) {
+		t.Errorf("sorted rows = %v, unsorted = %v; sorting should not change which rows show", sorted, plain)
+	}
+
+	lens := "/admin/resources/vehicles/lenses/high-mileage"
+	if ids := rowIDsOf(rowsOf(t, visitPanelPage(t, acting, lens))); !slices.Equal(ids, []float64{2, 10}) {
+		t.Errorf("lens rows = %v, want the scope's order ahead of the lens's", ids)
+	}
+	if ids := rowIDsOf(rowsOf(t, visitPanelPage(t, acting, lens+"?sort=mileage&direction=desc"))); !slices.Equal(ids, []float64{10, 2}) {
+		t.Errorf("sorted lens rows = %v, want highest mileage first", ids)
+	}
+
+	location := "/admin/resources/locations/1"
+	if ids := rowIDs(relationOf(t, acting, location, "vehicles")); !slices.Equal(ids, []float64{1, 2}) {
+		t.Errorf("relation rows = %v, want the scope's plate order", ids)
+	}
+	if ids := rowIDs(relationOf(t, acting, location+"?vehicles_sort=mileage&vehicles_direction=desc", "vehicles")); !slices.Equal(ids, []float64{2, 1}) {
+		t.Errorf("sorted relation rows = %v, want highest mileage first", ids)
+	}
+
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv").AssertOK()
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{1, 2, 4, 5, 6, 7, 8, 10, 11, 12}) {
+		t.Errorf("exported ids = %v, want the scope's plate order", ids)
+	}
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv?sort=mileage&direction=desc").AssertOK()
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{10, 2, 5, 12, 4, 6, 1, 8, 11, 7}) {
+		t.Errorf("sorted exported ids = %v, want highest mileage first", ids)
 	}
 }

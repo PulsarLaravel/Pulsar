@@ -38,10 +38,13 @@ func (choice *sortChoice) prop() any {
 	return map[string]any{"field": choice.column, "direction": direction}
 }
 
+// sortedBy orders by the chosen column ahead of the id tiebreak. A chosen sort
+// replaces any order the Scope or a lens already set; without one, theirs stand.
 func sortedBy[M any](query *model.Builder[M], choice *sortChoice) *model.Builder[M] {
 	if choice == nil {
 		return query
 	}
+	query = query.Reorder()
 	if choice.descending {
 		return query.OrderByDesc(choice.column)
 	}
