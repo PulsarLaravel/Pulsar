@@ -45,8 +45,8 @@ test('the export links carry the current search and filters', async () => {
 });
 
 test.each([
-    ['the default order sends no sort, since the server applies it', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: true }, null, null],
-    ['a chosen order sends its sort and direction', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: false }, 'mileage', 'desc'],
+    ['the default order sends no sort, since the server applies it', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: true, default_field: 'mileage', default_direction: 'desc' as const }, null, null],
+    ['a chosen order sends its sort and direction', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: false, default_field: 'id', default_direction: 'desc' as const }, 'mileage', 'desc'],
 ])('%s', async (_name, sort, field, direction) => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort }));
 
@@ -88,7 +88,7 @@ test('import problems show as a list', async () => {
 });
 
 test('the export links carry the current sort', async () => {
-    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false } }));
+    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false, default_field: 'id', default_direction: 'desc' } }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
 

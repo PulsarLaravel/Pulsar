@@ -21,26 +21,23 @@ function opposite(direction: Sort['direction']): Sort['direction'] {
 }
 
 /**
- * The sort after clicking a column heading, or null to return to the default. A heading cycles ascending,
- * descending, then back to the default. A heading that shows the default starts at the other direction, so a
- * descending default goes asc → desc → default and an ascending one desc → asc → default.
- *
- * `defaultOrder` is the default this table last showed. A chosen sort doesn't say what the default is, so without it
- * a chosen heading follows the plain cycle.
+ * The sort after clicking a column heading, or null to return to the default. The default column toggles between the
+ * opposite of its default direction and the default, so every click reorders the rows. Any other column cycles
+ * ascending, descending, then back to the default.
  */
-export function nextSort(sort: Sort, attribute: string, defaultOrder: SortOrder | null): SortOrder | null {
-    if (sort.field !== attribute) {
+export function nextSort(sort: Sort, attribute: string): SortOrder | null {
+    const showing = sort.field === attribute;
+    if (attribute === sort.default_field) {
+        return showing && sort.direction !== sort.default_direction
+            ? null
+            : { field: attribute, direction: opposite(sort.default_direction) };
+    }
+    if (!showing) {
         return { field: attribute, direction: 'asc' };
     }
-    if (sort.default) {
-        return { field: attribute, direction: opposite(sort.direction) };
-    }
-    const first = defaultOrder?.field === attribute
-        ? opposite(defaultOrder.direction)
-        : 'asc';
 
-    return sort.direction === first
-        ? { field: attribute, direction: opposite(first) }
+    return sort.direction === 'asc'
+        ? { field: attribute, direction: 'desc' }
         : null;
 }
 

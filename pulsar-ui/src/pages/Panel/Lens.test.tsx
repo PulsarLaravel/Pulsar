@@ -44,7 +44,7 @@ test('page links on a lens stay on the lens', () => {
 });
 
 test('sorting a lens stays on the lens', async () => {
-    const { visits } = renderPage('Panel/Lens', Lens, { ...props(), search: '', sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true } });
+    const { visits } = renderPage('Panel/Lens', Lens, { ...props(), search: '', sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true, default_field: 'id', default_direction: 'desc' } });
 
     await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
     expect(visits).toHaveBeenCalledWith(
@@ -54,7 +54,7 @@ test('sorting a lens stays on the lens', async () => {
 });
 
 test('a sorted lens marks its heading and keeps the sort on its page links', () => {
-    const sorted = { ...props(), search: '', sort: { field: 'mileage', direction: 'asc' as const, label: 'Chosen', default: false } };
+    const sorted = { ...props(), search: '', sort: { field: 'mileage', direction: 'asc' as const, label: 'Chosen', default: false, default_field: 'id', default_direction: 'desc' as const } };
     sorted.pagination = { page: 1, per_page: 25, total: 60, last_page: 3 };
     renderPage('Panel/Lens', Lens, sorted);
 

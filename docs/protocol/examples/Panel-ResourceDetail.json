@@ -307,7 +307,9 @@
                 "field": "starts_at",
                 "direction": "desc",
                 "label": "Starts at",
-                "default": true
+                "default": true,
+                "default_field": "starts_at",
+                "default_direction": "desc"
             },
             "create_href": "/admin/resources/reservations/create?car_id=1"
         }

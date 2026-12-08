@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mergeDataIntoQueryString } from '@inertiajs/core';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -29,7 +29,7 @@ function carsRelation(overrides: Partial<RelationIndex> = {}): RelationIndex {
         rows: [2, 1].map((id) => ({ ...index.rows[0], id })),
         pagination: { page: 1, per_page: 10, total: 12, last_page: 2 },
         search: '',
-        sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true },
+        sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true, default_field: 'id', default_direction: 'desc' },
         create_href: '/admin/resources/cars/new?via=locations&via_id=1',
         ...overrides,
     };
@@ -133,7 +133,7 @@ test('sorting reloads only that relation with its own params, from its first pag
 
 test('a sorted relation marks its heading, sorts descending, then clears both params', async () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
-    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Chosen', default: false } })));
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Chosen', default: false, default_field: 'id', default_direction: 'desc' } })));
 
     let card = screen.getByRole('region', { name: 'Cars' });
     expect(within(card).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
@@ -142,7 +142,7 @@ test('a sorted relation marks its heading, sorts descending, then clears both pa
     unmount();
     reload.mockClear();
 
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false } })));
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false, default_field: 'id', default_direction: 'desc' } })));
     card = screen.getByRole('region', { name: 'Cars' });
     await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
     // Undefined drops the param from the URL Inertia reloads, so the default order comes back.
@@ -153,7 +153,7 @@ test('a sorted relation marks its heading, sorts descending, then clears both pa
 
 test('paging and searching a sorted relation keep its sort', async () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'year', direction: 'desc', label: 'Chosen', default: false } })));
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'year', direction: 'desc', label: 'Chosen', default: false, default_field: 'id', default_direction: 'desc' } })));
 
     const card = screen.getByRole('region', { name: 'Cars' });
     await userEvent.click(within(card).getByRole('button', { name: 'Next' }));
@@ -185,29 +185,28 @@ test('a relation names its default id order in the footer and marks no heading',
 });
 
 test('a relation names a default order on a hidden column with its direction', () => {
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'created_at', direction: 'asc', label: 'Created', default: true } })));
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'created_at', direction: 'asc', label: 'Created', default: true, default_field: 'created_at', default_direction: 'asc' } })));
 
     const card = screen.getByRole('region', { name: 'Cars' });
     expect(within(card).getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/Showing 1–2 of 12 · Sorted by Created, ascending/);
 });
 
-test('a relation marks a default visible column and cycles from it back to the default', async () => {
+test('a relation marks its default column and toggles it to the other direction and back', async () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
-    const relation = carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Mileage', default: true } });
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(relation));
-    const card = () => screen.getByRole('region', { name: 'Cars' });
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Mileage', default: true, default_field: 'mileage', default_direction: 'asc' } })));
 
-    expect(within(card()).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
-    expect(within(card()).getByRole('navigation', { name: 'Pagination' })).not.toHaveTextContent('·');
+    let card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(within(card).getByRole('navigation', { name: 'Pagination' })).not.toHaveTextContent('·');
+    await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
+    expect(reloadData(reload)).toMatchObject({ cars_sort: 'mileage', cars_direction: 'desc' });
+    unmount();
+    reload.mockClear();
 
-    for (const step of ['desc', 'asc'] as const) {
-        await userEvent.click(within(card()).getByRole('button', { name: 'Mileage' }));
-        expect(reload.mock.lastCall?.[0]).toMatchObject({ data: { cars_sort: 'mileage', cars_direction: step } });
-        await act(async () => router.replaceProp('relations', { cars: { ...relation, sort: { field: 'mileage', direction: step, label: 'Mileage', default: false } } }));
-    }
-
-    await userEvent.click(within(card()).getByRole('button', { name: 'Mileage' }));
-    const data = (reload.mock.lastCall?.[0] as { data: Record<string, unknown> }).data;
-    expect(data).toHaveProperty('cars_sort', undefined);
-    expect(data).toHaveProperty('cars_direction', undefined);
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc', label: 'Mileage', default: false, default_field: 'mileage', default_direction: 'asc' } })));
+    card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'descending');
+    await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
+    expect(reloadData(reload)).toHaveProperty('cars_sort', undefined);
+    expect(reloadData(reload)).toHaveProperty('cars_direction', undefined);
 });

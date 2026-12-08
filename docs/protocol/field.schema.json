@@ -458,14 +458,16 @@
         },
         "sort": {
             "title": "Sort",
-            "description": "The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one.",
+            "description": "The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one. default_field and default_direction are the default order's first column and direction, always present; they equal field and direction when default is true.",
             "type": "object",
             "additionalProperties": false,
             "required": [
                 "field",
                 "direction",
                 "label",
-                "default"
+                "default",
+                "default_field",
+                "default_direction"
             ],
             "properties": {
                 "field": {
@@ -484,6 +486,16 @@
                 },
                 "default": {
                     "type": "boolean"
+                },
+                "default_field": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "default_direction": {
+                    "enum": [
+                        "asc",
+                        "desc"
+                    ]
                 }
             }
         },

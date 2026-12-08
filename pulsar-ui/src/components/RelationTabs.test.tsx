@@ -41,7 +41,7 @@ function relation(total: number): RelationIndex {
         rows: index.rows,
         pagination: { page: 1, per_page: 10, total, last_page: 1 },
         search: '',
-        sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true },
+        sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true, default_field: 'id', default_direction: 'desc' },
         create_href: null,
     };
 }

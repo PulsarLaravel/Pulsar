@@ -446,7 +446,7 @@ export interface Pagination {
     last_page: number;
 }
 /**
- * The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one.
+ * The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one. default_field and default_direction are the default order's first column and direction, always present; they equal field and direction when default is true.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "sort".
@@ -456,6 +456,8 @@ export interface Sort {
     direction: 'asc' | 'desc';
     label: string;
     default: boolean;
+    default_field: string;
+    default_direction: 'asc' | 'desc';
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

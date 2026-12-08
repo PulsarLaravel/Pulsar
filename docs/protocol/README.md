@@ -121,7 +121,8 @@ Error responses:
   - `rows: [{id, values, can: {view, update, delete}}]`
   - `pagination: {page, per_page, total, last_page}`
   - `search`
-  - `sort: {field, direction, label, default}`: the effective order, never `null` (see **Sorting**)
+  - `sort: {field, direction, label, default, default_field, default_direction}`: the effective order, never `null`
+    (see **Sorting**)
   - Default order is the resource's declared order, then `id` descending. `per_page` is 25.
   - `export_url`: `{p}/resources/{key}/export`, or `null` without the spreadsheet integration.
   - `import_url`: `{p}/resources/{key}/import`, or `null` without the integration or when `create` is refused.
@@ -170,7 +171,8 @@ filter is inactive. A value outside a select's options, a boolean other than `1`
 an unknown `filter_*` key are all ignored. A date range on a timestamp column includes the whole `to` day.
 
 **Sorting** (index, lens and relation indexes). Every field descriptor carries `sortable: boolean`, and the page
-carries `sort: {field, direction, label, default}`. It applies in four places:
+carries `sort: {field, direction, label, default, default_field, default_direction}`. It applies in four
+places:
 
 - the index, with `sort=<attribute>&direction=asc|desc`
 - a lens, with the same params and the same rules
@@ -182,24 +184,27 @@ carries `sort: {field, direction, label, default}`. It applies in four places:
 
 `sort` is the effective order and is never `null`. `label` is the declared field's own label (`Mileage`), with no
 direction. `id` is `Newest first` or `Oldest first`, and a column with no declared field uses the column name in
-sentence case. `default` is `true` when the order is the default and `false` when the visitor chose it. A client
-marks the sorted column from `field` and `direction` in both cases. When the sorted column is not shown, the footer
-names the order: `id` gives `· Newest first` or `· Oldest first`, and any other hidden column gives
-`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`.
+sentence case. `default` is `true` when the order is the default and `false` when the visitor chose it. `default_field`
+and `default_direction` are the default order's first column and direction. They are always present and equal `field`
+and `direction` when `default` is `true`, so a client showing a chosen sort still knows the default it returns to. A
+client marks the sorted column from `field` and `direction` in both cases. When the sorted column is not shown, the
+footer names the order: `id` gives `· Newest first` or `· Oldest first`, and any other hidden column gives
+`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`. Clicking the default column's heading toggles between the
+opposite of `default_direction` and the default. Any other heading cycles ascending, descending, then back to the
+default.
 
 A relation index reports the related resource's default order, the same as that resource's own index.
 
 With no chosen sort the order is the scope's order, then the lens's default or the resource's default, then `id`
-descending (unless the default already ends in `id`). With nothing declared, `sort` is
-`{field: "id", direction: "desc", label: "Newest first", default: true}`, and `id` ascending is labelled
+descending (unless the default already ends in `id`). With nothing declared, `sort` is `{field: "id", direction: "desc",
+label: "Newest first", default: true, default_field: "id", default_direction: "desc"}`, and `id` ascending is labelled
 `Oldest first`. A chosen sort replaces every earlier order (scope, resource default, lens default) and then `id`
-descending follows, so rows with equal values keep a stable order. An unknown field, a field with
-`sortable: false`, a field hidden from the index, a missing `direction` and a direction other than `asc` or `desc`
-are all ignored: the default order applies and `sort.default` is `true`. `belongs_to` sorts by its foreign-key
-column, and `select` and badge fields by the stored value, not the option label. Declared order columns must be
-model columns. Sorting runs inside the same policy, scope, search and filter query, so it never changes which rows
-are visible. Returning to the default removes `sort` and `direction` (or `<relation>_sort` and
-`<relation>_direction`) from the URL.
+descending follows, so rows with equal values keep a stable order. An unknown field, a field with `sortable: false`, a
+field hidden from the index, a missing `direction` and a direction other than `asc` or `desc` are all ignored: the
+default order applies and `sort.default` is `true`. `belongs_to` sorts by its foreign-key column, and `select` and badge
+fields by the stored value, not the option label. Declared order columns must be model columns. Sorting runs inside the
+same policy, scope, search and filter query, so it never changes which rows are visible. Returning to the default
+removes `sort` and `direction` (or `<relation>_sort` and `<relation>_direction`) from the URL.
 
 `sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
 boolean, `belongs_to` and the like). It is `false` for kinds with no column (`has_many`, `morph_many`, `morph_to`,

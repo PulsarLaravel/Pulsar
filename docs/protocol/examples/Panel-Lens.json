@@ -205,7 +205,9 @@
         "field": "mileage",
         "direction": "desc",
         "label": "Mileage",
-        "default": true
+        "default": true,
+        "default_field": "mileage",
+        "default_direction": "desc"
     },
     "filters": [
         {
