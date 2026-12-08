@@ -463,3 +463,31 @@ async fn translatable_fields_do_not_sort(app: Application) -> laravel::Result<()
     assert_eq!(row_ids(&sorted), row_ids(&plain), "want the default order");
     Ok(())
 }
+
+#[laravel::test]
+async fn user_title_does_not_sort(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let plain = page_at(&app, "/admin/resources/users").await?;
+    assert_eq!(sortable_of(&plain, "title"), false);
+    assert_eq!(sortable_of(&plain, "name"), true);
+
+    let sorted = page_at(&app, "/admin/resources/users?sort=title&direction=asc").await?;
+    assert_eq!(sorted["sort"], Value::Null);
+    assert_eq!(row_ids(&sorted), row_ids(&plain), "want the default order");
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_other_column_on_the_vehicles_index_sorts(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let props = sorted_vehicles(&app, "").await?;
+
+    let fields = props["fields"].as_array().expect("fields is a list");
+    assert!(!fields.is_empty(), "the index has columns");
+    for field in fields {
+        assert_eq!(field["sortable"], true, "{} sortable", field["attribute"]);
+    }
+    Ok(())
+}
