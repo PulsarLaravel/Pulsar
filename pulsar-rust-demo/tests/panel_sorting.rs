@@ -7,10 +7,7 @@ use laravel::testing::prelude::*;
 use panel::{Field, Resource};
 use serde_json::{Value, json};
 
-use app::admin::{
-    CompaniesResource, DriversResource, FindAvailableVehicles, FleetActivity, FleetPermissions, LocationsResource,
-    ReservationsResource, UnavailabilitiesResource, UsersResource, VehiclesResource, teams,
-};
+use app::admin::{LocationsResource, VehiclesResource};
 use app::models::{Location, User, Vehicle};
 use app::seeders;
 
@@ -332,22 +329,9 @@ impl<V: VehiclesVariant> Resource for Locations<V> {
 }
 
 fn app_with_vehicles<V: VehiclesVariant>() -> Application {
-    let provider = panel::PanelServiceProvider::new()
-        .name("Fleet Rust")
-        .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<Vehicles<V>>()
-        .resource::<CompaniesResource>()
-        .resource::<DriversResource>()
-        .resource::<Locations<V>>()
-        .resource::<ReservationsResource>()
-        .resource::<UnavailabilitiesResource>()
-        .resource::<UsersResource<FleetPermissions>>()
-        .activity::<FleetActivity>()
-        .tool::<FindAvailableVehicles>()
-        .permissions::<FleetPermissions>()
-        .markdown()
-        .teams(teams)
-        .gate(|_user: &User| panel::team_id().is_some())
+    let provider = app::panel()
+        .replacing_resource::<Vehicles<V>>()
+        .replacing_resource::<Locations<V>>()
         .spreadsheets(app::testing::json_spreadsheets());
 
     app::testing::configure_with(provider).create()
@@ -584,10 +568,28 @@ async fn every_other_column_on_the_vehicles_index_sorts(app: Application) -> lar
     let props = sorted_vehicles(&app, "").await?;
 
     let fields = props["fields"].as_array().expect("fields is a list");
-    assert!(!fields.is_empty(), "the index has columns");
     for field in fields {
         assert_eq!(field["sortable"], true, "{} sortable", field["attribute"]);
     }
+    let attributes: Vec<&str> = fields
+        .iter()
+        .map(|field| field["attribute"].as_str().expect("an attribute"))
+        .collect();
+    assert_eq!(
+        attributes,
+        [
+            "year",
+            "make",
+            "model",
+            "license_plate",
+            "location_id",
+            "mileage",
+            "fuel_type",
+            "status",
+            "updated_at"
+        ],
+        "the index columns"
+    );
     Ok(())
 }
 
