@@ -24,6 +24,7 @@ pub mod schema;
 mod search;
 mod share;
 pub mod skills;
+mod sorting;
 pub mod spreadsheet;
 #[cfg(feature = "spatie-tags")]
 pub mod tags;

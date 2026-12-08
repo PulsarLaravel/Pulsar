@@ -99,6 +99,7 @@ pub struct Field<M, U> {
     grouped: bool,
     unique: bool,
     searchable: bool,
+    unsortable: bool,
     hide_index: bool,
     hide_detail: bool,
     hide_form: bool,
@@ -586,6 +587,7 @@ impl<M: Model, U> Field<M, U> {
             grouped: false,
             unique: false,
             searchable: false,
+            unsortable: false,
             hide_index: false,
             hide_detail: false,
             hide_form: false,
@@ -697,6 +699,12 @@ impl<M: Model, U> Field<M, U> {
 
     pub fn searchable(mut self) -> Self {
         self.searchable = true;
+
+        self
+    }
+
+    pub fn sortable(mut self, on: bool) -> Self {
+        self.unsortable = !on;
 
         self
     }
@@ -1074,6 +1082,10 @@ impl<M: Model, U> Field<M, U> {
             && !self.computed
     }
 
+    pub(crate) fn is_sortable(&self) -> bool {
+        self.is_column() && self.translate.is_none() && !self.unsortable
+    }
+
     pub(crate) fn is_computed(&self) -> bool {
         self.computed
     }
@@ -1096,6 +1108,7 @@ impl<M: Model, U> Field<M, U> {
             "label": self.label,
             "component": self.component,
             "required": self.required,
+            "sortable": self.is_sortable(),
             "visibility": {
                 "index": !self.hide_index,
                 "detail": !self.hide_detail,
@@ -1291,6 +1304,7 @@ impl<M: Model, U: laravel::auth::Authenticatable> Field<M, U> {
             grouped: false,
             unique: false,
             searchable: false,
+            unsortable: false,
             hide_index: true,
             hide_detail: false,
             hide_form: true,

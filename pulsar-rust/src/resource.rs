@@ -16,6 +16,7 @@ use crate::field::{Field, SelectOption, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
+use crate::sorting::{SortChoice, declared_sort, sort_prop, sorted_by};
 use crate::spreadsheet::Cell;
 use crate::tools::{ToolKind, ToolOutcome, ToolSpec};
 
@@ -758,6 +759,17 @@ async fn lens_page<R: Resource>(
     Ok(Some(props))
 }
 
+fn requested_sort<M: Model, U>(
+    fields: &[Field<M, U>],
+    params: &HashMap<String, String>,
+) -> Option<SortChoice> {
+    declared_sort(
+        fields,
+        params.get("sort").map(String::as_str),
+        params.get("direction").map(String::as_str),
+    )
+}
+
 async fn list_page<R: Resource>(
     user: &R::User,
     search: &str,
@@ -776,13 +788,18 @@ async fn list_page<R: Resource>(
         shown = lens.fields;
     }
     let shown = shown.unwrap_or_else(R::fields);
+    let sort = requested_sort(&shown, params);
+    if is_lens && sort.is_some() {
+        // A lens orders inside its query; a chosen sort replaces that order.
+        query = query.unordered();
+    }
     let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
     }
 
     let total = query.clone().count().await?;
-    let records = query
+    let records = sorted_by(query, sort.as_ref())
         .order_by(<R::Model as Model>::META.key.desc())
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE)
@@ -810,6 +827,7 @@ async fn list_page<R: Resource>(
             "last_page": total.div_ceil(PAGE_SIZE).max(1),
         },
         "search": search,
+        "sort": sort_prop(sort.as_ref()),
         "filters": filters,
         "lenses": lens_links::<R>(),
         "actions": describe_actions::<R>(user).await?,
@@ -1030,7 +1048,8 @@ async fn export_rows<R: Resource>(
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
     }
-    let records = query
+    let sort = requested_sort(&fields, params);
+    let records = sorted_by(query, sort.as_ref())
         .order_by(<R::Model as Model>::META.key.desc())
         .get()
         .await?;
@@ -1089,8 +1108,10 @@ pub(crate) async fn relation_index<R: Resource>(
         scoped = scoped.filter(condition);
     }
 
+    let sort = declared_sort(&fields, query.sort.as_deref(), query.direction.as_deref());
+
     let total = scoped.clone().count().await?;
-    let records = scoped
+    let records = sorted_by(scoped, sort.as_ref())
         .order_by(<R::Model as Model>::META.key.desc())
         .limit(RELATION_PAGE_SIZE)
         .offset((query.page - 1) * RELATION_PAGE_SIZE)
@@ -1120,6 +1141,7 @@ pub(crate) async fn relation_index<R: Resource>(
             "last_page": total.div_ceil(RELATION_PAGE_SIZE).max(1),
         },
         "search": query.search,
+        "sort": sort_prop(sort.as_ref()),
         "create_href": create_href,
     }))
 }
@@ -1198,6 +1220,8 @@ where
             parent_id: id,
             search: params.search(field.attribute),
             page: params.page(field.attribute),
+            sort: params.sort(field.attribute),
+            direction: params.direction(field.attribute),
             via: R::KEY,
         };
         let closed = field.is_collapsed() || field.tab_name().is_some();

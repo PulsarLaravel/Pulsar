@@ -30,6 +30,8 @@ pub(crate) struct RelationQuery {
     pub parent_id: u64,
     pub search: String,
     pub page: u64,
+    pub sort: Option<String>,
+    pub direction: Option<String>,
     pub via: &'static str,
 }
 
@@ -46,6 +48,14 @@ impl RelationParams {
             .get(&format!("{name}_search"))
             .cloned()
             .unwrap_or_default()
+    }
+
+    pub fn sort(&self, name: &str) -> Option<String> {
+        self.0.get(&format!("{name}_sort")).cloned()
+    }
+
+    pub fn direction(&self, name: &str) -> Option<String> {
+        self.0.get(&format!("{name}_direction")).cloned()
     }
 
     pub fn page(&self, name: &str) -> u64 {
