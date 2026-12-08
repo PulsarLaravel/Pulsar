@@ -209,9 +209,14 @@ describe('notifications', () => {
         ).toBe(false);
     });
 
-    test('a guest sends null notifications and a user sends the url, count and interval', () => {
+    test('a guest sends null notifications and a user sends the url, channel, count and interval', () => {
         expect(example('Panel-Login').notifications).toBeNull();
-        expect(example('Panel-Dashboard').notifications).toEqual({ url: '/admin/notifications', unread: 0, poll_seconds: 15 });
+        expect(example('Panel-Dashboard').notifications).toEqual({
+            url: '/admin/notifications',
+            channel: 'panel.notifications.1',
+            unread: 0,
+            poll_seconds: 15,
+        });
     });
 });
 

@@ -175,6 +175,7 @@
     },
     "notifications": {
         "url": "/admin/notifications",
+        "channel": "panel.notifications.1",
         "unread": 0,
         "poll_seconds": 15
     }

@@ -272,6 +272,7 @@
                     "additionalProperties": false,
                     "required": [
                         "url",
+                        "channel",
                         "unread",
                         "poll_seconds"
                     ],
@@ -279,6 +280,10 @@
                         "url": {
                             "type": "string",
                             "pattern": "^/"
+                        },
+                        "channel": {
+                            "type": "string",
+                            "minLength": 1
                         },
                         "unread": {
                             "type": "integer",

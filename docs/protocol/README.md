@@ -67,9 +67,10 @@ Error responses:
 - `auth`: `{user: {id, name, email} | null}`
 - `navigation`: `[{key, label, href}]`. It lists only resources whose `ViewAny` allows the user, and is `[]` for
   guests.
-- `notifications`: `{url, unread, poll_seconds}` for a signed-in user, `null` for guests and when notifications are
-  off. `url` is `{p}/notifications`, `unread` the user's unread count, `poll_seconds` how often the UI polls while it has
-  no live connection (default 15). See Notifications.
+- `notifications`: `{url, channel, unread, poll_seconds}` for a signed-in user, `null` for guests and when
+  notifications are off. `url` is `{p}/notifications`, `channel` the user's private channel name without the `private-`
+  prefix (`panel.notifications.{user id}`), `unread` the user's unread count, `poll_seconds` how often the UI polls
+  while it has no live connection (default 15). See Notifications.
 - App additions from the hook. Pulsar's own keys win on a clash.
 
 **Field descriptor:**
@@ -304,7 +305,8 @@ A notification:
 - The inbox is one per user across all teams.
 
 **Real time.** With live props on, a user may join the private channel `private-panel.notifications.{user id}`
-(authorized at `{p}/broadcasting/auth`, own id only). After storing a notification the backend broadcasts the event
+(authorized at `{p}/broadcasting/auth`, own id only). The server names it in the shared prop's `channel`, using the
+same id it authorizes and broadcasts to, so the UI never builds the name from `auth.user`. After storing a notification the backend broadcasts the event
 `panel.notified` with an empty payload; the UI then re-fetches `GET {p}/notifications`. Polling covers every case where
 the socket isn't connected.
 

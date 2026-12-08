@@ -275,6 +275,7 @@ export interface TeamOption1 {
 }
 export interface PanelNotifications {
     url: string;
+    channel: string;
     unread: number;
     poll_seconds: number;
 }
