@@ -840,6 +840,27 @@ async fn sort_filter_and_search_qualify_their_columns(app: Application) -> larav
         failures.push(format!("relation answered {}", response.status()));
     }
 
+    for (lens, want) in [
+        ("/admin/resources/vehicles/lenses/high-mileage", [10, 2]),
+        ("/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc", [2, 10]),
+    ] {
+        let response = app
+            .get(lens)
+            .acting_as(&admin)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", panel::asset_version())
+            .await;
+        if response.status() != 200 {
+            failures.push(format!("{lens} answered {}", response.status()));
+            continue;
+        }
+        let page: Value = serde_json::from_str(&response.text()).expect("a page object");
+        let ids = row_ids(&page["props"]);
+        if ids != want {
+            failures.push(format!("{lens}: rows = {ids:?}, want {want:?}"));
+        }
+    }
+
     let response = app
         .get("/admin/resources/vehicles/export/csv?search=audi&sort=mileage&direction=asc")
         .acting_as(&admin)
