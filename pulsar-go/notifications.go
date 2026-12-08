@@ -70,13 +70,21 @@ func (m Message) Validate() error {
 	return nil
 }
 
+// safeActionURL accepts a path on this site or an http(s) address. Browsers
+// drop tabs and newlines and read a backslash as a slash, so those and any
+// other control character are refused, as is a second leading slash.
 func safeActionURL(url string) bool {
-	if strings.HasPrefix(url, "//") {
-		return false
+	for _, r := range url {
+		if r == '\\' || r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	if strings.HasPrefix(url, "/") {
+		return !strings.HasPrefix(url, "//")
 	}
 	lower := strings.ToLower(url)
 
-	return strings.HasPrefix(url, "/") || strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
+	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
 }
 
 // Notification delivers a Message through the panel channel only:
