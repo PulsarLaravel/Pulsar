@@ -96,6 +96,18 @@ describe('protocol', () => {
         expect(ajv.errorsText()).toContain("must have required property 'create_href'");
     });
 
+    test('a null sort or a sort without default is rejected', () => {
+        const index = example('Panel-ResourceIndex');
+        const ajv = validator();
+
+        index.sort = null;
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+
+        index.sort = { field: 'id', direction: 'desc', label: 'Newest first' };
+        expect(ajv.validate(schemaId('resource-index'), index)).toBe(false);
+        expect(ajv.errorsText()).toContain("must have required property 'default'");
+    });
+
     test('a related value outside scope has no title or link', () => {
         const detail = example('Panel-ResourceDetail');
         detail.record.values.location_id = { id: 1, title: null, href: null };

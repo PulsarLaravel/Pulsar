@@ -177,12 +177,17 @@ carries `sort: {field, direction, label, default}`. It applies in four places:
 - a relation card, with `<relation>_sort=<field attribute>&<relation>_direction=asc|desc`, as a partial reload like
   its search. `<relation>` is the relation field's attribute, so `vehicles_sort=mileage` sorts the `vehicles` card by
   its `mileage` field.
-- export, which honours `sort` and `direction` the same way
+- export, which honours `sort` and `direction` the same way. With no `sort` param it follows the effective order,
+  which is the default order
 
-`sort` is the effective order and is never `null`. `label` names it for people (`Newest first`, `Oldest first`, or
-the column's label with a direction, such as `Mileage, high to low`). `default` is `true` when the order is the
-default and `false` when the visitor chose it. A client marks the sorted column from `field` and `direction` in
-both cases, and shows `label` in the footer when the default order sorts by a column the page does not show.
+`sort` is the effective order and is never `null`. `label` is the declared field's own label (`Mileage`), with no
+direction. `id` is `Newest first` or `Oldest first`, and a column with no declared field uses the column name in
+sentence case. `default` is `true` when the order is the default and `false` when the visitor chose it. A client
+marks the sorted column from `field` and `direction` in both cases. When the sorted column is not shown, the footer
+names the order: `id` gives `· Newest first` or `· Oldest first`, and any other hidden column gives
+`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`.
+
+A relation index reports the related resource's default order, the same as that resource's own index.
 
 With no chosen sort the order is the scope's order, then the lens's default or the resource's default, then `id`
 descending (unless the default already ends in `id`). With nothing declared, `sort` is
@@ -289,7 +294,7 @@ on `team`.
 Both need the spreadsheet integration; without it the routes answer 404.
 
 - **Export** downloads every record the index shows for its `search`, `filter_*`, `sort` and `direction` params,
-  across all pages, in index order, leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
+  across all pages, in the effective index order (the default order when no `sort` param is given), leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
   `id` and then each column field visible on the detail page, by attribute. Cells hold stored values: integers for
   number and belongs-to fields, `YYYY-MM-DD` for dates, ISO 8601 UTC for datetimes, text otherwise. In CSV, text
   starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`.

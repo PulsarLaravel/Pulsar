@@ -204,7 +204,7 @@
     "sort": {
         "field": "mileage",
         "direction": "desc",
-        "label": "Mileage, high to low",
+        "label": "Mileage",
         "default": false
     },
     "filters": [

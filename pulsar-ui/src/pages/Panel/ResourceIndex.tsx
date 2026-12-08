@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ImportDialog } from '@/components/ImportDialog';
 import { ResourceList } from '@/components/ResourceList';
-import { chosenSort } from '@/components/ResourceTable';
+import { chosenSort } from '@/lib/sort';
 import { Button } from '@/components/ui/button';
 import PanelLayout from '@/layouts/PanelLayout';
 import type { ResourceIndexProps } from '@/protocol';

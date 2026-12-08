@@ -4,7 +4,8 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { BulkActions } from '@/components/BulkActions';
 import { FilterMenu, filterParams } from '@/components/FilterMenu';
-import { ResourceTable, chosenSort, type ChosenSort } from '@/components/ResourceTable';
+import { ResourceTable } from '@/components/ResourceTable';
+import { chosenSort, type ChosenSort } from '@/lib/sort';
 import { Input } from '@/components/ui/input';
 import type { ResourceIndexProps } from '@/protocol';
 

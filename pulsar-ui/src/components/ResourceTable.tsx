@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { componentsFor } from '@/fields';
 import { cn } from '@/lib/utils';
-import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow, Sort } from '@/protocol';
+import type { ChosenSort } from '@/lib/sort';
+import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
 
 export type RowSelection = {
     selected: number[];
@@ -27,16 +28,6 @@ type ResourceTableProps = {
     sort?: ChosenSort;
     onSort?: (next: ChosenSort) => void;
 };
-
-/**
- * The order a visitor chose, or null for the default. The page's `sort` always reports the effective order, so this
- * keeps the column sort behaviour as it was until the default column is shown too.
- */
-export type ChosenSort = Pick<Sort, 'field' | 'direction'> | null;
-
-export function chosenSort(sort: Sort): ChosenSort {
-    return sort.default ? null : { field: sort.field, direction: sort.direction };
-}
 
 /**
  * The sort after clicking a column heading: none, then ascending, then descending, then back to none.

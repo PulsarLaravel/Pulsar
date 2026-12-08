@@ -306,7 +306,7 @@
             "sort": {
                 "field": "starts_at",
                 "direction": "desc",
-                "label": "Starts at, newest first",
+                "label": "Starts at",
                 "default": true
             },
             "create_href": "/admin/resources/reservations/create?car_id=1"

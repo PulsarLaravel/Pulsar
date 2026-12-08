@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { filterParams } from '@/components/FilterMenu';
 import type { Filter } from '@/protocol';
-import type { ChosenSort } from '@/components/ResourceTable';
+import type { ChosenSort } from '@/lib/sort';
 
 export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[], sort: ChosenSort = null) {
     const params = new URLSearchParams();
