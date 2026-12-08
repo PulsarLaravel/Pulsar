@@ -14,6 +14,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use crate::field::qualified;
 use crate::live::{self, Live};
 use crate::pages::{query_params, signed_in};
 
@@ -148,8 +149,16 @@ impl<U: Clone + Send + Sync + 'static> Metric<U> {
                 let after = period.end.day().unwrap_or_default();
                 let records = R::scope(&user, R::query())
                     .await?
-                    .filter(laravel::db::col(column.name()).date().ge(first.to_string()))
-                    .filter(laravel::db::col(column.name()).date().lt(after.to_string()))
+                    .filter(
+                        qualified::<R::Model>(column.name())
+                            .date()
+                            .ge(first.to_string()),
+                    )
+                    .filter(
+                        qualified::<R::Model>(column.name())
+                            .date()
+                            .lt(after.to_string()),
+                    )
                     .get()
                     .await?;
 

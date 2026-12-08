@@ -368,3 +368,90 @@ async fn panel_without_dashboards_renders_null(app: Application) -> laravel::Res
     assert_eq!(page["props"]["metrics"], json!([]));
     Ok(())
 }
+
+/// The demo's reservations, with a scope that joins reservations to
+/// themselves, so every column name is on two tables and only a qualified
+/// column reads.
+struct JoinedReservations;
+
+impl panel::Resource for JoinedReservations {
+    type Model = Reservation;
+    type User = User;
+
+    const KEY: &'static str = "joined-reservations";
+    const LABEL: &'static str = ReservationsResource::LABEL;
+    const NAME: &'static str = ReservationsResource::NAME;
+
+    fn fields() -> Vec<panel::Field<Reservation, User>> {
+        ReservationsResource::fields()
+    }
+
+    fn query() -> Builder<Reservation> {
+        ReservationsResource::query()
+    }
+
+    fn record_id(reservation: &Reservation) -> u64 {
+        ReservationsResource::record_id(reservation)
+    }
+
+    async fn scope(user: &User, query: Builder<Reservation>) -> laravel::Result<Builder<Reservation>> {
+        Ok(ReservationsResource::scope(user, query).await?.join(
+            "reservations as twins",
+            laravel::db::col("twins.id").eq(laravel::db::col("reservations.id")),
+        ))
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<laravel::auth::Access> {
+        ReservationsResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<laravel::auth::Access> {
+        ReservationsResource::create(user).await
+    }
+
+    async fn view(user: &User, reservation: &Reservation) -> laravel::Result<laravel::auth::Access> {
+        ReservationsResource::view(user, reservation).await
+    }
+
+    async fn update(user: &User, reservation: &Reservation) -> laravel::Result<laravel::auth::Access> {
+        ReservationsResource::update(user, reservation).await
+    }
+
+    async fn delete(user: &User, reservation: &Reservation) -> laravel::Result<laravel::auth::Access> {
+        ReservationsResource::delete(user, reservation).await
+    }
+}
+
+fn app_with_a_joined_trend() -> Application {
+    app::testing::configure_with(app::panel().dashboard(desk(
+        Metric::trend::<JoinedReservations, _>("joined-per-day", "Reservations per day", Reservation::starts_at)
+            .ranges([14]),
+    )))
+    .create()
+}
+
+#[laravel::test(app = app_with_a_joined_trend)]
+async fn a_trend_qualifies_its_column_under_a_joining_scope(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let now = laravel::now().timestamp();
+    reservation_at("pending", now, now.plus(1.hour())).await?;
+
+    let response = app
+        .get("/admin/dashboards/desk")
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .await;
+    assert_eq!(response.status(), 200, "{}", response.text());
+    let page: Value = serde_json::from_str(&response.text()).expect("a page object");
+
+    let trend = metric(&page, "joined-per-day");
+    let points = trend["points"].as_array().expect("points is a list");
+    assert_eq!(points.len(), 14);
+    assert!(
+        points[13]["value"].as_u64().unwrap_or_default() >= 1,
+        "today's reservation counts: {trend}"
+    );
+    Ok(())
+}
