@@ -264,6 +264,8 @@ func readConformancePage(body string) (*string, map[string]any, any) {
 	return &component, normalizeTimestamps(props).(map[string]any), live
 }
 
+var contractUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 var contractTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
 
 func normalizeTimestamps(value any) any {
@@ -283,6 +285,9 @@ func normalizeTimestamps(value any) any {
 	case string:
 		if contractTimestamp.MatchString(typed) {
 			return "1970-01-01T00:00:00Z"
+		}
+		if contractUUID.MatchString(typed) {
+			return "00000000-0000-0000-0000-000000000000"
 		}
 
 		return typed

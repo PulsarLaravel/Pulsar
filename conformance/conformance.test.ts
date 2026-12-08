@@ -29,7 +29,7 @@ const scenarios: Scenario[] = JSON.parse(readFileSync(resolve(here, "scenarios.j
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 const protocol = resolve(root, "docs", "protocol");
-const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form", "lens", "tokens"];
+const schemaFiles = ["shared", "field", "login", "dashboard", "resource-index", "resource-detail", "resource-form", "lens", "tokens", "notifications"];
 for (const name of schemaFiles) {
   ajv.addSchema(JSON.parse(readFileSync(resolve(protocol, `${name}.schema.json`), "utf8")));
 }
@@ -117,7 +117,8 @@ describe("conformance captures", () => {
 
       if (scenario.schema) {
         it(`${language} ${scenario.name} matches the ${scenario.schema} schema`, () => {
-          const props = capture(language, scenario.name).props;
+          const captured = capture(language, scenario.name).props as Record<string, unknown> | undefined;
+          const props = captured && "json" in captured ? captured.json : captured;
           const validate = ajv.getSchema(`https://panel.local/protocol/v0/${scenario.schema}.schema.json`);
           expect(validate).toBeTruthy();
           expect(validate!(props), JSON.stringify(validate!.errors)).toBe(true);

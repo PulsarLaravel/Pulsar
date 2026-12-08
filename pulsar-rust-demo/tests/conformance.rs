@@ -275,6 +275,7 @@ fn normalize_timestamps(value: Value) -> Value {
         ),
         Value::Array(items) => Value::Array(items.into_iter().map(normalize_timestamps).collect()),
         Value::String(text) if is_contract_timestamp(&text) => json!("1970-01-01T00:00:00Z"),
+        Value::String(text) if is_contract_uuid(&text) => json!("00000000-0000-0000-0000-000000000000"),
         other => other,
     }
 }
@@ -288,6 +289,14 @@ fn is_contract_timestamp(text: &str) -> bool {
             13 | 16 => character == ':',
             19 => character == 'Z',
             _ => character.is_ascii_digit(),
+        })
+}
+
+fn is_contract_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text.chars().enumerate().all(|(index, character)| match index {
+            8 | 13 | 18 | 23 => character == '-',
+            _ => character.is_ascii_hexdigit(),
         })
 }
 

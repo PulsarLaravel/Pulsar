@@ -1708,5 +1708,118 @@
       "timezone": "America/Chicago",
       "phone": "+1 312 555 0199"
     }
+  },
+  {
+    "name": "notifications-list-empty",
+    "method": "GET",
+    "path": "/admin/notifications",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "notifications"
+  },
+  {
+    "name": "notifications-list-after-action",
+    "method": "GET",
+    "path": "/admin/notifications",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/vehicles/actions/take-out-of-rotation",
+        "json": {
+          "ids": [
+            1
+          ],
+          "from": "2027-01-05",
+          "until": "2027-01-06",
+          "reason": "maintenance"
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "notifications"
+  },
+  {
+    "name": "notifications-read-all",
+    "method": "POST",
+    "path": "/admin/notifications/read",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/vehicles/actions/take-out-of-rotation",
+        "json": {
+          "ids": [
+            1
+          ],
+          "from": "2027-01-05",
+          "until": "2027-01-06",
+          "reason": "maintenance"
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "notifications-clear",
+    "method": "DELETE",
+    "path": "/admin/notifications",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/vehicles/actions/take-out-of-rotation",
+        "json": {
+          "ids": [
+            1
+          ],
+          "from": "2027-01-05",
+          "until": "2027-01-06",
+          "reason": "maintenance"
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "notifications-read-unknown-404",
+    "method": "POST",
+    "path": "/admin/notifications/00000000-0000-0000-0000-000000000000/read",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "notifications-guest",
+    "method": "GET",
+    "path": "/admin/notifications",
+    "as": null,
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
   }
 ]
