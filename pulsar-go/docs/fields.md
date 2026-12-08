@@ -57,6 +57,7 @@ Two wrappers turn a field into a read-only value worked out by code. Both hide i
 | `.LinkText(text)` | `URL` | Shows `text` instead of the address. |
 | `.Unique()` | column fields | Create and edit refuse a value another record has, with a `422`. |
 | `.Searchable()` | column fields, not translatable | The list's search box matches it. |
+| `.Sortable(false)` | column fields | Turns off sorting by this column. Column fields sort by default; translatable fields never do. See [Sorting](resources.md#sorting). |
 | `.Filterable()` | `Select`, `Badge`, `BelongsTo`, `Date`, `DateTime` | Adds a list filter with no query code. See [Filters](resources.md#filters). |
 | `.HideFromIndex()`, `.HideFromDetail()`, `.HideFromForm()` | any | Hides it on that page. A hidden form field can't be written. |
 | `.Parent()` | `BelongsTo`, one per resource | Breadcrumbs follow it. See [Breadcrumbs](resources.md#breadcrumbs). |

@@ -61,6 +61,7 @@ Action forms have no model column, so they use `Field::text_input`, `number_inpu
 | `.link_text(text)` | `url` | Shows `text` instead of the address. |
 | `.unique()` | column fields | Create and edit refuse a value another record has, with a `422`. |
 | `.searchable()` | column fields, not translatable | The list's search box matches it. |
+| `.sortable(false)` | column fields | Turns off sorting by this column. Column fields sort by default; translatable fields never do. See [Sorting](resources.md#sorting). |
 | `.filterable()` | `select`, `badge`, `belongs_to`, `date`, `datetime` | Adds a list filter with no query code. See [Filters](resources.md#filters). |
 | `.hide_from_index()`, `.hide_from_detail()`, `.hide_from_form()` | any | Hides it on that page. A hidden form field can't be written. |
 | `.parent()` | `belongs_to`, one per resource | Breadcrumbs follow it. See [Breadcrumbs](resources.md#breadcrumbs). |

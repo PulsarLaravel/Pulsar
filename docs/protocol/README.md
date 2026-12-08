@@ -186,7 +186,7 @@ way.
 
 `sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
 boolean, `belongs_to` and the like). It is `false` for kinds with no column (`has_many`, `morph_many`, `morph_to`,
-computed fields, file and media fields, tags), and a resource can turn it off for any other field.
+computed fields, file and media fields, tags) and for translatable fields, whose column holds JSON, and a resource can turn it off for any other field.
 
 **Lenses.** `lenses` lists `{key, label, href}` links to the resource's lenses. A lens page carries the index
 payload plus `lens: {key, label}`. An unknown lens is a 404, and a lens needs the same `ViewAny` as the index.

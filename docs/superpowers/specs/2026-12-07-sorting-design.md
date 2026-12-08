@@ -10,7 +10,7 @@ thousands of reservations, sorting is also one of the clearest ways to show that
 - Every field backed by a column is sortable **by default**: text, number, date/datetime, select, boolean, and
   `belongs_to` (sorts by the foreign key, as Nova does). A resource turns sorting off for one field with Go
   `.Sortable(false)` / Rust `.sortable(false)`. Fields with no column to sort by (computed values, `has_many`,
-  `morph_many`, `morph_to`, files, tags) are never sortable, and need no flag. *(The user's call: Nova makes sorting
+  `morph_many`, `morph_to`, files, tags, and translatable fields, whose column holds JSON) are never sortable, and need no flag. *(The user's call: Nova makes sorting
   opt-in, Pulsar makes it opt-out, so every table sorts out of the box.)*
 - Clicking a sortable heading cycles **ascending → descending → back to the default order** (Nova's three-state cycle).
   The active column shows an up or down arrow. Other sortable headings show a faint up/down icon on hover, so it's

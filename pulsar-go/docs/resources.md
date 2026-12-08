@@ -167,6 +167,26 @@ With the spreadsheet integration, the list page also has Export and Import butto
 The detail page at `/admin/resources/{key}/{id}` shows the fields visible on detail. Its `can` flags tell the page which
 actions to offer, and they are computed from the same policies the server enforces.
 
+## Sorting
+
+Every field backed by a column on the model is sortable by default. Clicking a heading on the list cycles ascending,
+descending, then back to the default order, which is newest first (`id` descending). `id` descending also breaks ties,
+so paging through a sorted list never repeats or skips a row.
+
+Has-many, morph-many, morph-to, checklist, tags, media, computed and translatable fields are never sortable. A
+translatable field's column holds JSON. Turn sorting off for any other field with `.Sortable(false)`:
+
+```go
+panel.Text("Title", "title").Max(120).Sortable(false),
+```
+
+The URL carries `sort=<attribute>&direction=asc|desc`. A relation card on a detail page sorts on its own, with
+`<attribute>_sort` and `<attribute>_direction`. An unknown or unsortable field, a field hidden from the index and a bad
+direction are all ignored, and the default order applies.
+
+Search and filters still apply to a sorted list. A lens's own order applies only when no sort is chosen. Export
+follows the current sort.
+
 ## Global search
 
 The search box at the top of the sidebar (press `/`) finds records across every resource. A resource takes part when
