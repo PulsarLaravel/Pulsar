@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
+	"strings"
 	"strconv"
 	"testing"
 	"time"
@@ -164,7 +166,6 @@ func sendMany(t *testing.T, client *laraveltest.Client, user panel.NotificationR
 		if err := panel.Notify(client.Context(), user, panel.Message{Text: fmt.Sprintf("Notice %d", i)}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -301,7 +302,6 @@ func TestTheTeamLabelIsResolvedAtReadTime(t *testing.T) {
 		if err := panel.Notify(client.Context(), &admin, panel.Message{Text: "Team " + team, Team: team}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(time.Millisecond)
 	}
 
 	list := listNotifications(t, client.ActingAs(&admin)).Notifications
@@ -347,4 +347,42 @@ func TestPollingIntervalIsConfigurable(t *testing.T) {
 
 	withInertia(client.ActingAs(&admin)).Get("/admin").AssertOK().
 		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 0, "poll_seconds": 30})
+}
+
+func TestTheListOrderIsStableAndSortedByTimeThenID(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	sendMany(t, client, &admin, 20)
+	signedIn := client.ActingAs(&admin)
+
+	rows := storedNotifications(t, client.Context())
+	slices.SortFunc(rows, func(a, b storedNotification) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+
+		return strings.Compare(b.ID, a.ID)
+	})
+	want := []string{}
+	for _, row := range rows {
+		want = append(want, row.ID)
+	}
+	for range 2 {
+		got := []string{}
+		for _, item := range listNotifications(t, signedIn).Notifications {
+			got = append(got, item["id"].(string))
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestPollingBelowASecondIsRaisedToOne(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) { options.NotificationPolling(500 * time.Millisecond) })
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	withInertia(client.ActingAs(&admin)).Get("/admin").AssertOK().
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 0, "poll_seconds": 1})
 }

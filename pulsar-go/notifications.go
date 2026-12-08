@@ -221,13 +221,13 @@ func (p *Panel) notificationsProp(r *web.Request) (any, error) {
 	return map[string]any{
 		"url":          p.options.Path + "/notifications",
 		"unread":       unread,
-		"poll_seconds": int(p.options.notificationPolling / time.Second),
+		"poll_seconds": max(1, int(p.options.notificationPolling/time.Second)),
 	}, nil
 }
 
 func (p *Panel) listNotifications(r *web.Request) *web.Response {
 	ctx := r.Context()
-	rows, err := ownNotifications(ctx).OrderByDesc("created_at").Limit(notificationListLimit).Get[storedNotification](ctx)
+	rows, err := ownNotifications(ctx).OrderByDesc("created_at").OrderByDesc("id").Limit(notificationListLimit).Get[storedNotification](ctx)
 	if err != nil {
 		return web.Fail(err)
 	}
