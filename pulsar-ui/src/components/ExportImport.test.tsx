@@ -73,3 +73,11 @@ test('import problems show as a list', async () => {
     const problems = within(screen.getByRole('alertdialog')).getAllByRole('listitem').map((item) => item.textContent);
     expect(problems).toEqual(['Row 2: The vin field is required.', 'Row 4: This action is unauthorized.']);
 });
+
+test('the export links carry the current sort', async () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort: { field: 'mileage', direction: 'desc' } }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+    expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute('href', expect.stringContaining('sort=mileage&direction=desc'));
+});

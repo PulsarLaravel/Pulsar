@@ -42,3 +42,25 @@ test('page links on a lens stay on the lens', () => {
         '/admin/resources/cars/lenses/high-mileage?page=2',
     );
 });
+
+test('sorting a lens stays on the lens', async () => {
+    const { visits } = renderPage('Panel/Lens', Lens, { ...props(), search: '', sort: null });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
+    expect(visits).toHaveBeenCalledWith(
+        '/admin/resources/cars/lenses/high-mileage?sort=mileage&direction=asc',
+        expect.objectContaining({ preserveScroll: true }),
+    );
+});
+
+test('a sorted lens marks its heading and keeps the sort on its page links', () => {
+    const sorted = { ...props(), search: '', sort: { field: 'mileage', direction: 'asc' as const } };
+    sorted.pagination = { page: 1, per_page: 25, total: 60, last_page: 3 };
+    renderPage('Panel/Lens', Lens, sorted);
+
+    expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars/lenses/high-mileage?sort=mileage&direction=asc&page=2',
+    );
+});

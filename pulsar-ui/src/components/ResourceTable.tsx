@@ -1,11 +1,12 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Pencil } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { componentsFor } from '@/fields';
-import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
+import { cn } from '@/lib/utils';
+import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow, Sort } from '@/protocol';
 
 export type RowSelection = {
     selected: number[];
@@ -23,7 +24,60 @@ type ResourceTableProps = {
     onPage?: (page: number) => void;
     selection?: RowSelection;
     framed?: boolean;
+    sort?: Sort;
+    onSort?: (next: Sort) => void;
 };
+
+/**
+ * The sort after clicking a column heading: none, then ascending, then descending, then back to none.
+ */
+export function nextSort(sort: Sort, attribute: string): Sort {
+    if (sort?.field !== attribute) {
+        return { field: attribute, direction: 'asc' };
+    }
+
+    return sort.direction === 'asc'
+        ? { field: attribute, direction: 'desc' }
+        : null;
+}
+
+function SortableHead({ field, sort, onSort }: { field: FieldDescriptor; sort: Sort; onSort: (next: Sort) => void }) {
+    const direction = sort?.field === field.attribute
+        ? sort.direction
+        : null;
+    const Icon = direction === 'asc'
+        ? ArrowUp
+        : direction === 'desc'
+            ? ArrowDown
+            : ChevronsUpDown;
+
+    return (
+        <TableHead
+            aria-sort={direction === null
+                ? undefined
+                : direction === 'asc'
+                    ? 'ascending'
+                    : 'descending'}
+        >
+            <button
+                type="button"
+                onClick={() => onSort(nextSort(sort, field.attribute))}
+                className={cn(
+                    'group/sort -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1 rounded-sm px-1 py-0.5 text-left font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                    direction !== null && 'text-foreground',
+                )}
+            >
+                {field.label}
+                <Icon
+                    aria-hidden="true"
+                    className={direction === null
+                        ? 'size-3.5 shrink-0 text-muted-foreground/70 opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100'
+                        : 'size-3.5 shrink-0 text-foreground'}
+                />
+            </button>
+        </TableHead>
+    );
+}
 
 function PageControl({ page, label, pageHref, onPage }: { page: number | null; label: 'Previous' | 'Next' } & Pick<ResourceTableProps, 'pageHref' | 'onPage'>) {
     const content = label === 'Previous'
@@ -57,7 +111,7 @@ function shownRange(pagination: Pagination, count: number) {
     return `${first}–${first + count - 1} of ${pagination.total}`;
 }
 
-export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true }: ResourceTableProps) {
+export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort = null, onSort }: ResourceTableProps) {
     const base = `${panelPath}/resources/${resource.key}`;
     const singular = resource.singular_label.toLowerCase();
     const columns = selection
@@ -88,9 +142,9 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                                 <input type="checkbox" className="size-4 accent-primary" aria-label="Select all on this page" checked={allSelected} onChange={selection.toggleAll} />
                             </TableHead>
                         )}
-                        {fields.map((field) => (
-                            <TableHead key={field.attribute}>{field.label}</TableHead>
-                        ))}
+                        {fields.map((field) => (field.sortable && onSort
+                            ? <SortableHead key={field.attribute} field={field} sort={sort} onSort={onSort} />
+                            : <TableHead key={field.attribute}>{field.label}</TableHead>))}
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>

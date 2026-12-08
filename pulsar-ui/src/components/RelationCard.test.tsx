@@ -113,3 +113,48 @@ test('a morph_many relation renders as a card without a create link', () => {
     expect(within(card).getAllByRole('row')).toHaveLength(3);
     expect(within(card).queryByRole('link', { name: /^Create/ })).not.toBeInTheDocument();
 });
+
+function reloadData(reload: ReturnType<typeof vi.spyOn>) {
+    return (reload.mock.calls[0][0] as { data: Record<string, unknown> }).data;
+}
+
+test('sorting reloads only that relation with its own params, from its first page', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    const paged = carsRelation({ search: 'FLT', pagination: { page: 2, per_page: 10, total: 12, last_page: 2 } });
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(paged));
+
+    const card = screen.getByRole('region', { name: 'Cars' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
+
+    expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relations.cars'] }));
+    expect(reloadData(reload)).toEqual({ cars_search: 'FLT', cars_page: 1, cars_sort: 'mileage', cars_direction: 'asc' });
+});
+
+test('a sorted relation marks its heading, sorts descending, then clears both params', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc' } })));
+
+    let card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
+    await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
+    expect(reloadData(reload)).toEqual({ cars_search: '', cars_page: 1, cars_sort: 'mileage', cars_direction: 'desc' });
+    unmount();
+    reload.mockClear();
+
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc' } })));
+    card = screen.getByRole('region', { name: 'Cars' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
+    // Undefined drops the param from the URL Inertia reloads, so the default order comes back.
+    expect(reloadData(reload)).toHaveProperty('cars_sort', undefined);
+    expect(reloadData(reload)).toHaveProperty('cars_direction', undefined);
+    expect(reloadData(reload)).toMatchObject({ cars_search: '', cars_page: 1 });
+});
+
+test('paging and searching a sorted relation keep its sort', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'year', direction: 'desc' } })));
+
+    const card = screen.getByRole('region', { name: 'Cars' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Next' }));
+    expect(reloadData(reload)).toEqual({ cars_search: '', cars_page: 2, cars_sort: 'year', cars_direction: 'desc' });
+});

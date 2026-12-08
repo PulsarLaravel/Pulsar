@@ -9,7 +9,8 @@ import ResourceIndex from './ResourceIndex';
 
 afterEach(() => vi.restoreAllMocks());
 
-const props = () => example<ResourceIndexProps>('Panel/ResourceIndex');
+// The example shows an active sort; these tests start from the default order unless they set one.
+const props = (): ResourceIndexProps => ({ ...example<ResourceIndexProps>('Panel/ResourceIndex'), sort: null });
 
 test('one column per index field', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
@@ -197,4 +198,74 @@ test('rows have no visible view button, only a link that keyboard focus reveals'
     const view = within(screen.getByRole('row', { name: /FLT-0001/ })).getByRole('link', { name: 'View' });
     expect(view).toHaveClass('sr-only', 'focus:not-sr-only');
     expect(view.querySelector('svg')).toBeNull();
+});
+
+function sortable(sort: ResourceIndexProps['sort']): ResourceIndexProps {
+    const sorted = props();
+    sorted.search = 'FLT';
+    sorted.sort = sort;
+    sorted.pagination = { page: 2, per_page: 25, total: 60, last_page: 3 };
+    sorted.filters = sorted.filters.map((filter) =>
+        filter.kind === 'select' && filter.key === 'fuel_type' ? { ...filter, value: 'gas' } : filter,
+    );
+
+    return sorted;
+}
+
+test.each([
+    [null, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=asc'],
+    [{ field: 'mileage', direction: 'asc' as const }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=desc'],
+    [{ field: 'mileage', direction: 'desc' as const }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas'],
+])('from sort %o a click on the heading visits %s, keeping search and filters and dropping the page', async (sort, url) => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable(sort));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
+
+    expect(visits).toHaveBeenCalledTimes(1);
+    expect(visits).toHaveBeenCalledWith(url, expect.objectContaining({ preserveState: true, preserveScroll: true }));
+});
+
+test('clicking another heading sorts by it ascending', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Year' }));
+
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=year&direction=asc', expect.anything());
+});
+
+test('the sorted heading says so, and the others do not', () => {
+    const { unmount } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+    expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('columnheader', { name: 'Year' })).not.toHaveAttribute('aria-sort');
+    unmount();
+
+    renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'asc' }));
+    expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
+});
+
+test('a heading that cannot sort is plain text', () => {
+    const unsortable = props();
+    unsortable.fields = unsortable.fields.map((field) => field.attribute === 'status' ? { ...field, sortable: false } : field);
+    renderPage('Panel/ResourceIndex', ResourceIndex, unsortable);
+
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Status' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mileage' })).toBeInTheDocument();
+});
+
+test('page links, searches and filters keep the sort', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+
+    expect(within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=desc&page=3',
+    );
+
+    const search = screen.getByRole('searchbox', { name: 'Search Cars' });
+    await userEvent.clear(search);
+    await userEvent.type(search, 'Benz{Enter}');
+    expect(visits).toHaveBeenCalledWith(
+        '/admin/resources/cars?search=Benz&filter_fuel_type=gas&sort=mileage&direction=desc',
+        expect.anything(),
+    );
 });

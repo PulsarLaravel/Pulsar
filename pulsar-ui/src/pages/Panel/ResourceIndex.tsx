@@ -18,7 +18,7 @@ export default function ResourceIndex(props: ResourceIndexProps) {
                 listBase={base}
                 toolbar={
                     <div className="flex items-center gap-2">
-                        {props.export_url && <ExportMenu url={props.export_url} search={props.search} filters={props.filters} />}
+                        {props.export_url && <ExportMenu url={props.export_url} search={props.search} filters={props.filters} sort={props.sort} />}
                         {props.import_url && <ImportDialog url={props.import_url} label={resource.label} />}
                         {resource.can_create && (
                             <Button asChild>

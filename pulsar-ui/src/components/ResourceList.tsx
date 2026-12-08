@@ -6,15 +6,19 @@ import { BulkActions } from '@/components/BulkActions';
 import { FilterMenu, filterParams } from '@/components/FilterMenu';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
-import type { ResourceIndexProps } from '@/protocol';
+import type { ResourceIndexProps, Sort } from '@/protocol';
 
-export function listUrl(base: string, search: string, filters: Record<string, string>, page?: number) {
+export function listUrl(base: string, search: string, filters: Record<string, string>, sort: Sort, page?: number) {
     const params = new URLSearchParams();
     if (search !== '') {
         params.set('search', search);
     }
     for (const [name, value] of Object.entries(filters)) {
         params.set(name, value);
+    }
+    if (sort) {
+        params.set('sort', sort.field);
+        params.set('direction', sort.direction);
     }
     if (page !== undefined) {
         params.set('page', String(page));
@@ -28,7 +32,7 @@ type ResourceListProps = ResourceIndexProps & {
     toolbar?: ReactNode;
 };
 
-export function ResourceList({ panel, resource, fields, rows, pagination, search, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
+export function ResourceList({ panel, resource, fields, rows, pagination, search, sort, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
     const active = filterParams(filters);
     const [selected, setSelected] = useState<number[]>([]);
     const chosen = rows.filter((row) => selected.includes(row.id));
@@ -50,11 +54,15 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const term = String(new FormData(event.currentTarget).get('search') ?? '');
-        router.visit(listUrl(listBase, term, active), { preserveState: true });
+        router.visit(listUrl(listBase, term, active, sort), { preserveState: true });
     }
 
     function changeFilters(next: Record<string, string>) {
-        router.visit(listUrl(listBase, search, next), { preserveState: true, preserveScroll: true });
+        router.visit(listUrl(listBase, search, next, sort), { preserveState: true, preserveScroll: true });
+    }
+
+    function changeSort(next: Sort) {
+        router.visit(listUrl(listBase, search, active, next), { preserveState: true, preserveScroll: true });
     }
 
     return (
@@ -85,7 +93,9 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
                 fields={fields}
                 rows={rows}
                 pagination={pagination}
-                pageHref={(page) => listUrl(listBase, search, active, page)}
+                pageHref={(page) => listUrl(listBase, search, active, sort, page)}
+                sort={sort}
+                onSort={changeSort}
                 selection={selectable
                     ? { selected, toggle, toggleAll }
                     : undefined}
