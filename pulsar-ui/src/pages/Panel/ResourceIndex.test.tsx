@@ -277,12 +277,6 @@ test.each([
         await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
     }],
     ['submitting a search', async () => { await userEvent.type(screen.getByRole('searchbox', { name: 'Search Cars' }), 'Benz{Enter}'); }],
-    ['clearing a search', async () => {
-        const search = screen.getByRole('searchbox', { name: 'Search Cars' });
-        await userEvent.type(search, 'x{Enter}');
-        await userEvent.clear(search);
-        await userEvent.type(search, '{Enter}');
-    }],
 ])('%s clears the bulk selection, since rows reorder or vanish', async (_name, change) => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
     const row = screen.getByRole('row', { name: /FLT-0001/ });
@@ -292,5 +286,19 @@ test.each([
 
     await change();
 
+    expect(screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0);
+});
+
+test('clearing a search clears the bulk selection and drops the search from the visit', async () => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: 'x' });
+    const row = screen.getByRole('row', { name: /FLT-0001/ });
+
+    await userEvent.click(within(row).getByRole('checkbox'));
+    expect(within(row).getByRole('checkbox')).toBeChecked();
+
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search Cars' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search Cars' }), '{Enter}');
+
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?', expect.anything());
     expect(screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0);
 });
