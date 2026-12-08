@@ -1,9 +1,12 @@
+use std::time::Duration;
+
 use laravel::broadcast;
 use laravel::db;
 use laravel::notification;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use panel::{Kind, Message, NotificationAction};
+use serde_json::{Value, json};
 
 use app::models::User;
 use app::seeders;
@@ -159,5 +162,409 @@ async fn a_queued_notification_goes_through_the_panel_channel(app: Application) 
     notifications.assert_sent_to_where::<panel::Notification>(&admin, |sent| {
         sent.queued() && sent.notification().0.text == "Later"
     });
+    Ok(())
+}
+
+const REVERB: [(&str, &str); 7] = [
+    ("BROADCAST_CONNECTION", "reverb"),
+    ("REVERB_APP_ID", "pulsar"),
+    ("REVERB_APP_KEY", "pulsar-key"),
+    ("REVERB_APP_SECRET", "pulsar-secret"),
+    ("REVERB_HOST", "localhost"),
+    ("REVERB_PORT", "8080"),
+    ("REVERB_SCHEME", "http"),
+];
+
+fn live_app() -> Application {
+    app::testing::configure().with_envs(REVERB).create()
+}
+
+fn app_with_notifications_off() -> Application {
+    app::testing::configure_with(app::panel().dashboard(app::admin::fleet()).notifications(false))
+        .with_envs(REVERB)
+        .create()
+}
+
+fn app_polling_every_thirty_seconds() -> Application {
+    app::testing::configure_with(
+        app::panel()
+            .dashboard(app::admin::fleet())
+            .notification_polling(Duration::from_secs(30)),
+    )
+    .create()
+}
+
+fn app_polling_every_half_second() -> Application {
+    app::testing::configure_with(
+        app::panel()
+            .dashboard(app::admin::fleet())
+            .notification_polling(Duration::from_millis(500)),
+    )
+    .create()
+}
+
+fn app_with_one_team() -> Application {
+    app::testing::configure_with(
+        app::panel()
+            .dashboard(app::admin::fleet())
+            .teams(|_user: User| async { Ok(vec![panel::Team::new("1", "Acme Rentals")]) }),
+    )
+    .create()
+}
+
+async fn send_many(user: &User, count: usize) -> laravel::Result<()> {
+    for index in 1..=count {
+        panel::notify(
+            user,
+            Message {
+                text: format!("Notice {index}"),
+                ..Message::default()
+            },
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn list(app: &Application, user: &User) -> Value {
+    let response = app.get("/admin/notifications").acting_as(user).await;
+    assert_eq!(response.status(), 200, "{}", response.text());
+
+    response.json()
+}
+
+async fn shared_notifications(app: &Application, user: Option<&User>, path: &str) -> Value {
+    let request = app
+        .get(path)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version());
+    let response = match user {
+        Some(user) => request.acting_as(user).await,
+        None => request.await,
+    };
+    assert_eq!(response.status(), 200, "{path}: {}", response.text());
+    let page: Value = response.json();
+    assert!(
+        page["props"].get("notifications").is_some(),
+        "no notifications prop in {}",
+        page["props"]
+    );
+
+    page["props"]["notifications"].clone()
+}
+
+async fn authorize_channel(app: &Application, user: &User, channel: &str) -> u16 {
+    app.post("/admin/broadcasting/auth")
+        .form([("socket_id", "1234.5678"), ("channel_name", channel)])
+        .acting_as(user)
+        .await
+        .status()
+        .as_u16()
+}
+
+fn ids(list: &Value) -> Vec<String> {
+    list["notifications"]
+        .as_array()
+        .expect("a notifications array")
+        .iter()
+        .map(|item| item["id"].as_str().expect("a string id").to_owned())
+        .collect()
+}
+
+#[laravel::test]
+async fn the_notifications_prop_counts_unread(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    send_many(&admin, 2).await?;
+
+    let first = ids(&list(&app, &admin).await)[0].clone();
+    let response = app
+        .post(&format!("/admin/notifications/{first}/read"))
+        .acting_as(&admin)
+        .await;
+    response.assert_ok();
+    assert_eq!(response.json(), json!({ "unread": 1 }));
+
+    assert_eq!(
+        shared_notifications(&app, Some(&admin), "/admin").await,
+        json!({ "url": "/admin/notifications", "unread": 1, "poll_seconds": 15 })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_notifications_prop_is_null_for_guests(app: Application) -> laravel::Result<()> {
+    assert_eq!(shared_notifications(&app, None, "/admin/login").await, Value::Null);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_is_newest_first_and_caps_at_fifty(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    send_many(&admin, 51).await?;
+
+    let list = list(&app, &admin).await;
+
+    assert_eq!(list["notifications"].as_array().map(Vec::len), Some(50));
+    assert_eq!(list["unread"], json!(51));
+    let first = &list["notifications"][0];
+    assert_eq!(first["message"], json!("Notice 51"), "{first}");
+    assert_eq!(first["read"], json!(false));
+    assert_eq!(first["type"], json!("info"));
+    assert_eq!(first["icon"], json!("bell"));
+    assert_eq!(first["action"], Value::Null);
+    assert_eq!(first["team"], Value::Null);
+    let created = first["created_at"].as_str().expect("a created_at string");
+    assert_eq!(created.len(), "2006-01-02T15:04:05Z".len(), "{created}");
+    assert!(created.ends_with('Z'), "{created}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_action_comes_back_with_the_notification(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    panel::notify(
+        &admin,
+        Message {
+            text: "Done".into(),
+            action: Some(NotificationAction {
+                label: "Open".into(),
+                url: "/admin".into(),
+                new_tab: true,
+            }),
+            ..Message::default()
+        },
+    )
+    .await?;
+
+    let list = list(&app, &admin).await;
+
+    assert_eq!(
+        list["notifications"][0]["action"],
+        json!({ "label": "Open", "url": "/admin", "new_tab": true })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_users_notification_is_404(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+    send_many(&coordinator, 1).await?;
+    let id = stored().await?[0].id.clone();
+
+    app.post(&format!("/admin/notifications/{id}/read"))
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    app.delete(&format!("/admin/notifications/{id}"))
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    app.post("/admin/notifications/missing/read")
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+
+    let rows = stored().await?;
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0].read_at.is_none(), "the coordinator's row was marked read");
+    Ok(())
+}
+
+#[laravel::test]
+async fn mark_all_and_clear_reach_every_row(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+    send_many(&admin, 51).await?;
+    send_many(&coordinator, 2).await?;
+
+    let response = app.post("/admin/notifications/read").acting_as(&admin).await;
+    response.assert_ok();
+    assert_eq!(response.json(), json!({ "unread": 0 }));
+    for row in stored().await? {
+        if row.user_id == admin.id.to_string() {
+            assert!(row.read_at.is_some(), "row {} is still unread", row.id);
+        }
+        if row.user_id == coordinator.id.to_string() {
+            assert!(
+                row.read_at.is_none(),
+                "the coordinator's row {} was marked read",
+                row.id
+            );
+        }
+    }
+
+    let response = app.delete("/admin/notifications").acting_as(&admin).await;
+    response.assert_ok();
+    assert_eq!(response.json(), json!({ "unread": 0 }));
+    let rows = stored().await?;
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(
+        rows.iter().all(|row| row.user_id == coordinator.id.to_string()),
+        "{rows:?}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_one_notification_returns_the_unread_count(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    send_many(&admin, 2).await?;
+    let id = stored().await?[0].id.clone();
+
+    let response = app
+        .delete(&format!("/admin/notifications/{id}"))
+        .acting_as(&admin)
+        .await;
+
+    response.assert_ok();
+    assert_eq!(response.json(), json!({ "unread": 1 }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn re_marking_a_read_notification_is_ok(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    send_many(&admin, 1).await?;
+    let id = stored().await?[0].id.clone();
+
+    for _ in 0..2 {
+        let response = app
+            .post(&format!("/admin/notifications/{id}/read"))
+            .acting_as(&admin)
+            .await;
+        response.assert_ok();
+        assert_eq!(response.json(), json!({ "unread": 0 }));
+    }
+    Ok(())
+}
+
+#[laravel::test(app = app_with_one_team)]
+async fn the_team_label_is_resolved_at_read_time(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    for team in ["1", "99"] {
+        panel::notify(
+            &admin,
+            Message {
+                text: format!("Team {team}"),
+                team: Some(team.into()),
+                ..Message::default()
+            },
+        )
+        .await?;
+    }
+
+    let list = list(&app, &admin).await;
+    let by_message = |message: &str| {
+        list["notifications"]
+            .as_array()
+            .and_then(|items| items.iter().find(|item| item["message"] == json!(message)))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+
+    assert_eq!(
+        by_message("Team 1")["team"],
+        json!({ "id": "1", "label": "Acme Rentals" })
+    );
+    assert_eq!(by_message("Team 99")["team"], Value::Null);
+    assert!(by_message("Team 99").is_object());
+    Ok(())
+}
+
+#[laravel::test(app = app_with_notifications_off)]
+async fn notifications_off_hides_everything(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    assert_eq!(shared_notifications(&app, Some(&admin), "/admin").await, Value::Null);
+    app.get("/admin/notifications")
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    app.post("/admin/notifications/read")
+        .acting_as(&admin)
+        .await
+        .assert_status(404);
+    assert_eq!(
+        authorize_channel(&app, &admin, &format!("private-panel.notifications.{}", admin.id)).await,
+        403
+    );
+    Ok(())
+}
+
+#[laravel::test(app = live_app)]
+async fn only_the_owner_may_join_their_channel(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let coordinator = user("coordinator@acme.test").await?;
+
+    assert_eq!(
+        authorize_channel(&app, &admin, &format!("private-panel.notifications.{}", admin.id)).await,
+        200
+    );
+    assert_eq!(
+        authorize_channel(&app, &admin, &format!("private-panel.notifications.{}", coordinator.id)).await,
+        403
+    );
+    Ok(())
+}
+
+#[laravel::test(app = app_polling_every_thirty_seconds)]
+async fn polling_interval_is_configurable(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    assert_eq!(
+        shared_notifications(&app, Some(&admin), "/admin").await,
+        json!({ "url": "/admin/notifications", "unread": 0, "poll_seconds": 30 })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_order_is_stable_and_sorted_by_time_then_id(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    send_many(&admin, 20).await?;
+
+    let mut rows = stored().await?;
+    rows.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
+    let want: Vec<String> = rows.into_iter().map(|row| row.id).collect();
+    for _ in 0..2 {
+        assert_eq!(ids(&list(&app, &admin).await), want);
+    }
+    Ok(())
+}
+
+#[laravel::test(app = app_polling_every_half_second)]
+async fn polling_below_a_second_is_raised_to_one(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    assert_eq!(
+        shared_notifications(&app, Some(&admin), "/admin").await,
+        json!({ "url": "/admin/notifications", "unread": 0, "poll_seconds": 1 })
+    );
     Ok(())
 }

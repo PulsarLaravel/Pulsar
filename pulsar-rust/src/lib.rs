@@ -441,6 +441,9 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             share: self.share.clone(),
             resources: registry.clone(),
             live: live.config.clone(),
+            notification_poll_seconds: self
+                .notifications
+                .then(|| notifications::poll_seconds(self.notification_polling)),
             dashboards: self
                 .dashboards
                 .iter()
@@ -466,6 +469,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
         let gate_for_mcp = gate.clone();
         let endpoint_path = path.clone();
         let mcp_routes = self.mcp.is_some();
+        let notification_routes = self.notifications;
 
         app.routing().assets(NAMESPACE, laravel::embed!("dist"));
         app.views()
@@ -478,6 +482,7 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             }
         }
         app.instance(live);
+        app.instance(notifications::NotificationsOn(self.notifications));
         app.instance(hooks);
         app.instance(teams::Markdown(self.markdown.clone()));
         app.instance(spreadsheet::Installed(self.spreadsheets.clone()));
@@ -546,6 +551,13 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
                             );
                             route.post("/team", teams::switch::<U>);
                             route.get("/search", search::search::<U>);
+                            if notification_routes {
+                                route.get("/notifications", notifications::list::<U>);
+                                route.post("/notifications/read", notifications::read_all::<U>);
+                                route.delete("/notifications", notifications::clear::<U>);
+                                route.post("/notifications/{id}/read", notifications::read::<U>);
+                                route.delete("/notifications/{id}", notifications::delete::<U>);
+                            }
                             if ai_routes {
                                 route.get("/ai/conversation", ai::conversation::<U>);
                                 route.post("/ai/messages", ai::send::<U>);

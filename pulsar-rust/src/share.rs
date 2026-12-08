@@ -30,12 +30,16 @@ pub struct Shared<U> {
     pub resources: Registry<U>,
     pub dashboards: Vec<(&'static str, &'static str, Option<&'static str>)>,
     pub live: Option<Value>,
+    pub notification_poll_seconds: Option<u64>,
 }
 
 impl<U: Authenticatable> Shared<U> {
     pub async fn props(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<U> = request.user().await?;
         let navigation = self.navigation(user.as_ref()).await?;
+        let notifications =
+            crate::notifications::prop(user.as_ref(), &self.path, self.notification_poll_seconds)
+                .await?;
         let user = match (&user, &self.describe) {
             (Some(user), Some(describe)) => describe(user),
             _ => Value::Null,
@@ -65,6 +69,7 @@ impl<U: Authenticatable> Shared<U> {
         props.insert("auth", json!({ "user": user }));
         props.insert("navigation", Value::Array(navigation));
         props.insert("team", crate::teams::shared_teams());
+        props.insert("notifications", notifications);
 
         Ok(props)
     }

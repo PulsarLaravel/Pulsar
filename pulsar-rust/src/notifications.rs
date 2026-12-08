@@ -1,12 +1,22 @@
+use std::time::Duration;
+
+use laravel::auth::{Auth, Authenticatable};
 use laravel::broadcast;
-use laravel::db::Values;
+use laravel::db::{self, Builder, Values, col};
+use laravel::http::{IntoResponse, Response};
 use laravel::notification::{self, Receives};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
+
+use crate::teams::Team;
 
 pub(crate) const NOTIFIED_EVENT: &str = "panel.notified";
 
 const DEFAULT_ICON: &str = "bell";
+
+const LIST_LIMIT: u64 = 50;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -142,6 +152,159 @@ pub async fn notify<U: Receives<PanelChannel> + Sync>(
     message: Message,
 ) -> laravel::Result<()> {
     notification::to(user).send(Notification(message)).await
+}
+
+/// Whether the panel has notifications on, registered so channel
+/// authorization can refuse the user's channel when they're off.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct NotificationsOn(pub bool);
+
+/// The shared prop's poll interval: whole seconds, at least one.
+pub(crate) fn poll_seconds(every: Duration) -> u64 {
+    every.as_secs().max(1)
+}
+
+#[derive(db::FromRow)]
+struct Stored {
+    id: String,
+    team_id: Option<String>,
+    #[db(rename = "type")]
+    kind: String,
+    icon: String,
+    message: String,
+    action_label: Option<String>,
+    action_url: Option<String>,
+    action_new_tab: bool,
+    read_at: Option<Timestamp>,
+    created_at: Timestamp,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct NotificationParams {
+    id: String,
+}
+
+fn own(user_id: &str) -> Builder {
+    db::table("panel_notifications").filter(col("user_id").eq(user_id.to_owned()))
+}
+
+pub(crate) async fn unread(user_id: &str) -> laravel::Result<u64> {
+    own(user_id).filter(col("read_at").is_null()).count().await
+}
+
+/// The shared prop: where to fetch from, how many are unread and how often to poll.
+pub(crate) async fn prop<U: Authenticatable>(
+    user: Option<&U>,
+    path: &str,
+    poll_seconds: Option<u64>,
+) -> laravel::Result<Value> {
+    let (Some(user), Some(poll_seconds)) = (user, poll_seconds) else {
+        return Ok(Value::Null);
+    };
+    let unread = unread(&crate::media::owner_of(user)).await?;
+
+    Ok(json!({
+        "url": format!("{path}/notifications"),
+        "unread": unread,
+        "poll_seconds": poll_seconds,
+    }))
+}
+
+async fn unread_response(user_id: &str) -> laravel::Result<Response> {
+    Ok(Json(json!({ "unread": unread(user_id).await? })).into_response())
+}
+
+pub(crate) async fn list<U: Authenticatable>(auth: Auth<U>) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let owner = crate::media::owner_of(&user);
+    let rows: Vec<Stored> = own(&owner)
+        .order_by(col("created_at").desc())
+        .order_by(col("id").desc())
+        .limit(LIST_LIMIT)
+        .get()
+        .await?;
+    let teams = crate::tokens::team_labels(&user).await?;
+    let listed: Vec<Value> = rows.iter().map(|row| present(row, &teams)).collect();
+
+    Ok(Json(json!({ "unread": unread(&owner).await?, "notifications": listed })).into_response())
+}
+
+fn present(row: &Stored, teams: &[Team]) -> Value {
+    let action = match (&row.action_label, &row.action_url) {
+        (Some(label), Some(url)) => {
+            json!({ "label": label, "url": url, "new_tab": row.action_new_tab })
+        }
+        _ => Value::Null,
+    };
+    let team = row
+        .team_id
+        .as_ref()
+        .and_then(|id| teams.iter().find(|team| &team.id == id))
+        .map_or(
+            Value::Null,
+            |team| json!({ "id": team.id, "label": team.label }),
+        );
+
+    json!({
+        "id": row.id,
+        "message": row.message,
+        "icon": row.icon,
+        "type": row.kind,
+        "action": action,
+        "team": team,
+        "read": row.read_at.is_some(),
+        "created_at": row.created_at.format("%Y-%m-%dT%H:%M:%SZ").to_string(),
+    })
+}
+
+pub(crate) async fn read<U: Authenticatable>(
+    auth: Auth<U>,
+    Params(params): Params<NotificationParams>,
+) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let owner = crate::media::owner_of(&user);
+    let mine = own(&owner).filter(col("id").eq(params.id));
+    if mine.count().await? == 0 {
+        laravel::abort!(404);
+    }
+    mine.filter(col("read_at").is_null())
+        .update(Values::new().set("read_at", laravel::now().timestamp()))
+        .await?;
+
+    unread_response(&owner).await
+}
+
+pub(crate) async fn read_all<U: Authenticatable>(auth: Auth<U>) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let owner = crate::media::owner_of(&user);
+    own(&owner)
+        .filter(col("read_at").is_null())
+        .update(Values::new().set("read_at", laravel::now().timestamp()))
+        .await?;
+
+    unread_response(&owner).await
+}
+
+pub(crate) async fn delete<U: Authenticatable>(
+    auth: Auth<U>,
+    Params(params): Params<NotificationParams>,
+) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let owner = crate::media::owner_of(&user);
+    let removed = own(&owner).filter(col("id").eq(params.id)).delete().await?;
+    if removed == 0 {
+        laravel::abort!(404);
+    }
+
+    unread_response(&owner).await
+}
+
+pub(crate) async fn clear<U: Authenticatable>(auth: Auth<U>) -> laravel::Result<Response> {
+    let user = crate::pages::signed_in(&auth).await?;
+    let owner = crate::media::owner_of(&user);
+    own(&owner).delete().await?;
+
+    unread_response(&owner).await
 }
 
 #[cfg(test)]

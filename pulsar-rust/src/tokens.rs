@@ -93,7 +93,7 @@ fn moment(timestamp: Option<Timestamp>) -> Value {
     })
 }
 
-async fn team_labels<U: Authenticatable>(user: &U) -> laravel::Result<Vec<teams::Team>> {
+pub(crate) async fn team_labels<U: Authenticatable>(user: &U) -> laravel::Result<Vec<teams::Team>> {
     let hooks = laravel::resolve::<Hooks<U>>().await?;
     let Some(teams) = &hooks.teams else {
         return Ok(Vec::new());

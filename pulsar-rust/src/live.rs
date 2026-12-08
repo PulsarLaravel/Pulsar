@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::PanelConfig;
+use crate::notifications::NotificationsOn;
 use crate::resource::{Registry, Resource};
 
 pub(crate) const EVENT: &str = "panel.changed";
@@ -109,6 +110,7 @@ struct ChannelKey {
 pub(crate) fn channels<U: Authenticatable>() -> Channels {
     let mut channels = Channels::default();
     channels.private(CHANNEL, panel_channel::<U>);
+    channels.private("panel.notifications.{user}", notifications_channel::<U>);
     channels.private("panel.{key}", resource_channel::<U>);
 
     channels
@@ -116,6 +118,26 @@ pub(crate) fn channels<U: Authenticatable>() -> Channels {
 
 async fn panel_channel<U: Authenticatable>(auth: Auth<U>) -> laravel::Result<bool> {
     Ok(auth.user().await?.is_some())
+}
+
+#[derive(Deserialize)]
+struct ChannelUser {
+    user: String,
+}
+
+async fn notifications_channel<U: Authenticatable>(
+    auth: Auth<U>,
+    on: Inject<NotificationsOn>,
+    Params(params): Params<ChannelUser>,
+) -> laravel::Result<bool> {
+    if !on.0 {
+        return Ok(false);
+    }
+    let Some(user) = auth.user().await? else {
+        return Ok(false);
+    };
+
+    Ok(crate::media::owner_of(&user) == params.user)
 }
 
 async fn resource_channel<U: Authenticatable>(
