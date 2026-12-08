@@ -1931,5 +1931,43 @@
     "partial": [
       "relations.vehicles"
     ]
+  },
+  {
+    "name": "vehicles-default-sort",
+    "method": "GET",
+    "path": "/admin/resources/vehicles",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-lens-default-sort",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/lenses/high-mileage",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "lens"
+  },
+  {
+    "name": "location-detail-vehicles-default-sort",
+    "method": "GET",
+    "path": "/admin/resources/locations/1",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.vehicles"
+    ]
   }
 ]
