@@ -3,8 +3,10 @@ package feature_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -208,6 +210,7 @@ func TestTakeOutOfRotationCreatesUnavailabilities(t *testing.T) {
 	path := "/admin/resources/vehicles/actions/take-out-of-rotation"
 
 	backwards := client.ActingAs(&admin).PostJSON(path, map[string]any{"ids": []int64{1}, "from": "2027-01-10", "until": "2027-01-05", "reason": "cleaning"}).AssertUnprocessable().Body
+	broadcasttest.New(client)
 	toast := toastAfter(t, client.ActingAs(&admin), "/admin/resources/vehicles", path,
 		map[string]any{"ids": []int64{1, 3}, "from": "2027-01-05", "until": "2027-01-06", "reason": "maintenance"})
 
@@ -221,5 +224,13 @@ func TestTakeOutOfRotationCreatesUnavailabilities(t *testing.T) {
 	}
 	if created != 2 {
 		t.Fatalf("created %d unavailabilities, want 2", created)
+	}
+
+	list := listNotifications(t, client.ActingAs(&admin))
+	if list.Unread != 2 {
+		t.Fatalf("unread = %d, want 2", list.Unread)
+	}
+	if message, _ := list.Notifications[0]["message"].(string); !strings.HasSuffix(message, "is out of rotation") {
+		t.Fatalf("first message = %q", message)
 	}
 }

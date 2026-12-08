@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"go.laravel.com/date"
@@ -143,7 +144,7 @@ func rotationReasons(context.Context) ([]panel.Option, error) {
 	}, nil
 }
 
-func takeOutOfRotation(ctx context.Context, _ *models.User, vehicle models.Vehicle, input panel.Input) error {
+func takeOutOfRotation(ctx context.Context, user *models.User, vehicle models.Vehicle, input panel.Input) error {
 	from := input.Date("from")
 	until := input.Date("until")
 	if until.Before(from) {
@@ -153,11 +154,27 @@ func takeOutOfRotation(ctx context.Context, _ *models.User, vehicle models.Vehic
 		return &web.InputError{Fields: invalid}
 	}
 
-	return model.Create(ctx, &models.Unavailability{
+	err := model.Create(ctx, &models.Unavailability{
 		UnavailableType: "vehicle",
 		UnavailableID:   vehicle.ID,
 		StartsAt:        from.In(time.UTC),
 		EndsAt:          until.AddDays(1).In(time.UTC),
 		Reason:          input.Text("reason"),
+	})
+	if err != nil {
+		return err
+	}
+
+	location, err := model.Query[models.Location]().Find(ctx, vehicle.LocationID)
+	if err != nil {
+		return err
+	}
+
+	return panel.Notify(ctx, user, panel.Message{
+		Text:   vehicle.LicensePlate + " is out of rotation",
+		Type:   "warning",
+		Icon:   "wrench",
+		Action: &panel.NotificationAction{Label: "View", URL: fmt.Sprintf("/admin/resources/vehicles/%d", vehicle.ID)},
+		Team:   strconv.FormatInt(location.CompanyID, 10),
 	})
 }
