@@ -3,9 +3,9 @@ import { Link } from '@inertiajs/react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ImportDialog } from '@/components/ImportDialog';
 import { ResourceList } from '@/components/ResourceList';
-import { chosenSort } from '@/lib/sort';
 import { Button } from '@/components/ui/button';
 import PanelLayout from '@/layouts/PanelLayout';
+import { chosenSort } from '@/lib/sort';
 import type { ResourceIndexProps } from '@/protocol';
 
 export default function ResourceIndex(props: ResourceIndexProps) {

@@ -5,8 +5,8 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { BulkActions } from '@/components/BulkActions';
 import { FilterMenu, filterParams } from '@/components/FilterMenu';
 import { ResourceTable } from '@/components/ResourceTable';
-import { chosenSort, type ChosenSort } from '@/lib/sort';
 import { Input } from '@/components/ui/input';
+import { chosenSort, type ChosenSort } from '@/lib/sort';
 import type { ResourceIndexProps } from '@/protocol';
 
 export function listUrl(base: string, search: string, filters: Record<string, string>, sort: ChosenSort, page?: number) {

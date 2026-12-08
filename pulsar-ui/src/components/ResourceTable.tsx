@@ -5,8 +5,8 @@ import type { MouseEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { componentsFor } from '@/fields';
-import { cn } from '@/lib/utils';
 import type { ChosenSort } from '@/lib/sort';
+import { cn } from '@/lib/utils';
 import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
 
 export type RowSelection = {

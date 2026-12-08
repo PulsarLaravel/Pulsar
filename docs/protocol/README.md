@@ -294,7 +294,8 @@ on `team`.
 Both need the spreadsheet integration; without it the routes answer 404.
 
 - **Export** downloads every record the index shows for its `search`, `filter_*`, `sort` and `direction` params,
-  across all pages, in the effective index order (the default order when no `sort` param is given), leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
+  across all pages, in the effective index order (the default order when no `sort` param is given), leaving out
+  records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
   `id` and then each column field visible on the detail page, by attribute. Cells hold stored values: integers for
   number and belongs-to fields, `YYYY-MM-DD` for dates, ISO 8601 UTC for datetimes, text otherwise. In CSV, text
   starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`.

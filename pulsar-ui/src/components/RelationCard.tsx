@@ -4,8 +4,8 @@ import type { FormEvent } from 'react';
 import { CreateButton } from '@/components/CreateDialog';
 import { RelationLoading, RelationShell } from '@/components/RelationShell';
 import { ResourceTable } from '@/components/ResourceTable';
-import { chosenSort, type ChosenSort } from '@/lib/sort';
 import { Input } from '@/components/ui/input';
+import { chosenSort, type ChosenSort } from '@/lib/sort';
 import type { FieldDescriptor, RelationIndex } from '@/protocol';
 
 export function relationProp(attribute: string) {
