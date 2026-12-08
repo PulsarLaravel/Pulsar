@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::db::{self, Builder, col};
 use laravel::model::MorphType;
 use laravel::time::{Dates, ToSpan};
-use panel::{Field, Filter, Lens, Resource};
+use panel::{Field, Filter, Lens, Order, Resource};
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, ReservationsResource, UnavailabilitiesResource};
@@ -63,11 +63,14 @@ impl Resource for DriversResource {
     }
 
     fn lenses() -> Vec<Lens<Driver, User>> {
-        vec![Lens::new(
-            "licenses-expiring",
-            "Licenses expiring in 60 days",
-            licenses_expiring,
-        )]
+        vec![
+            Lens::new(
+                "licenses-expiring",
+                "Licenses expiring in 60 days",
+                licenses_expiring,
+            )
+            .order_by(vec![Order::asc(Driver::license_expiry)]),
+        ]
     }
 
     fn query() -> Builder<Driver> {
@@ -131,5 +134,4 @@ fn licenses_expiring(_user: &User, query: Builder<Driver>) -> Builder<Driver> {
     query
         .filter(Driver::license_expiry.ge(today))
         .filter(Driver::license_expiry.le(limit))
-        .order_by(Driver::license_expiry.asc())
 }

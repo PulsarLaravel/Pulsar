@@ -4,7 +4,7 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use panel::{Field, Resource};
+use panel::{ErasedResource, Field, Lens, Order, Resource};
 use serde_json::{Value, json};
 
 use app::admin::{LocationsResource, VehiclesResource};
@@ -79,6 +79,28 @@ fn sortable_of(props: &Value, attribute: &str) -> Value {
         .unwrap_or_else(|| panic!("no {attribute:?} field"))
 }
 
+fn sort_prop(
+    field: &str,
+    direction: &str,
+    label: &str,
+    is_default: bool,
+    default_field: &str,
+    default_direction: &str,
+) -> Value {
+    json!({
+        "field": field,
+        "direction": direction,
+        "label": label,
+        "default": is_default,
+        "default_field": default_field,
+        "default_direction": default_direction,
+    })
+}
+
+fn newest_first_sort() -> Value {
+    sort_prop("id", "desc", "Newest first", true, "id", "desc")
+}
+
 fn validate_against(schema: &str, props: &Value) {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let mut child = std::process::Command::new("node")
@@ -102,12 +124,12 @@ async fn index_sorts_by_a_column_both_ways(app: Application) -> laravel::Result<
 
     let ascending = sorted_vehicles(&app, "?sort=mileage&direction=asc").await?;
     assert_eq!(row_ids(&ascending), VEHICLE_IDS_BY_MILEAGE);
-    assert_eq!(ascending["sort"], json!({ "field": "mileage", "direction": "asc" }));
+    assert_eq!(ascending["sort"], sort_prop("mileage", "asc", "Mileage", false, "id", "desc"));
     validate_against("resource-index", &ascending);
 
     let descending = sorted_vehicles(&app, "?sort=mileage&direction=desc").await?;
     assert_eq!(row_ids(&descending), reversed(&VEHICLE_IDS_BY_MILEAGE));
-    assert_eq!(descending["sort"], json!({ "field": "mileage", "direction": "desc" }));
+    assert_eq!(descending["sort"], sort_prop("mileage", "desc", "Mileage", false, "id", "desc"));
     Ok(())
 }
 
@@ -121,7 +143,8 @@ async fn index_without_a_sort_is_newest_first_and_says_so(app: Application) -> l
         props.as_object().expect("props").contains_key("sort"),
         "sort is missing"
     );
-    assert_eq!(props["sort"], Value::Null);
+    assert_eq!(props["sort"], newest_first_sort());
+    validate_against("resource-index", &props);
     assert_eq!(row_ids(&props), NEWEST_FIRST);
     for attribute in ["make", "mileage", "location_id", "status"] {
         assert_eq!(sortable_of(&props, attribute), true, "{attribute} sortable");
@@ -182,7 +205,7 @@ async fn sorts_that_are_not_allowed_are_ignored(app: Application) -> laravel::Re
     ] {
         let props = sorted_vehicles(&app, &format!("?{query}")).await?;
 
-        assert_eq!(props["sort"], Value::Null, "{name}");
+        assert_eq!(props["sort"], newest_first_sort(), "{name}");
         assert_eq!(row_ids(&props), NEWEST_FIRST, "{name}: want the default order");
     }
     assert_eq!(Vehicle::query().count().await?, 12, "the table should be untouched");
@@ -197,6 +220,14 @@ trait VehiclesVariant: Send + Sync + 'static {
 
     fn narrow(query: Builder<Vehicle>) -> Builder<Vehicle> {
         query
+    }
+
+    fn order_by() -> Vec<Order<Vehicle>> {
+        VehiclesResource::order_by()
+    }
+
+    fn lenses() -> Vec<Lens<Vehicle, User>> {
+        VehiclesResource::lenses()
     }
 }
 
@@ -228,8 +259,12 @@ impl<V: VehiclesVariant> Resource for Vehicles<V> {
         VehiclesResource::filters()
     }
 
-    fn lenses() -> Vec<panel::Lens<Vehicle, User>> {
-        VehiclesResource::lenses()
+    fn lenses() -> Vec<Lens<Vehicle, User>> {
+        V::lenses()
+    }
+
+    fn order_by() -> Vec<Order<Vehicle>> {
+        V::order_by()
     }
 
     fn record_id(vehicle: &Vehicle) -> u64 {
@@ -332,6 +367,7 @@ fn app_with_vehicles<V: VehiclesVariant>() -> Application {
     let provider = app::panel()
         .replacing_resource::<Vehicles<V>>()
         .replacing_resource::<Locations<V>>()
+        .mcp()
         .spreadsheets(app::testing::json_spreadsheets());
 
     app::testing::configure_with(provider).create()
@@ -361,7 +397,7 @@ async fn a_field_turned_unsortable_is_ignored(app: Application) -> laravel::Resu
 
     let props = sorted_vehicles(&app, "?sort=mileage&direction=asc").await?;
 
-    assert_eq!(props["sort"], Value::Null);
+    assert_eq!(props["sort"], newest_first_sort());
     assert_eq!(row_ids(&props), NEWEST_FIRST, "want the default order");
     assert_eq!(sortable_of(&props, "mileage"), false);
     Ok(())
@@ -439,11 +475,12 @@ async fn lens_sort_replaces_the_lens_order(app: Application) -> laravel::Result<
 
     let own = page_at(&app, lens).await?;
     assert_eq!(row_ids(&own), [10, 2], "want the lens's mileage order");
-    assert_eq!(own["sort"], Value::Null);
+    assert_eq!(own["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
+    validate_against("lens", &own);
 
     let sorted = page_at(&app, &format!("{lens}?sort=mileage&direction=asc")).await?;
     assert_eq!(row_ids(&sorted), [2, 10], "want lowest mileage first");
-    assert_eq!(sorted["sort"], json!({ "field": "mileage", "direction": "asc" }));
+    assert_eq!(sorted["sort"], sort_prop("mileage", "asc", "Mileage", false, "mileage", "desc"));
     validate_against("lens", &sorted);
 
     let off_lens = page_at(&app, &format!("{lens}?sort=status&direction=asc")).await?;
@@ -452,7 +489,7 @@ async fn lens_sort_replaces_the_lens_order(app: Application) -> laravel::Result<
         [10, 2],
         "a field the lens doesn't show can't sort it"
     );
-    assert_eq!(off_lens["sort"], Value::Null);
+    assert_eq!(off_lens["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
     Ok(())
 }
 
@@ -463,7 +500,7 @@ async fn relation_card_sorts_with_its_own_params(app: Application) -> laravel::R
 
     let plain = relation_of(&app, location, "vehicles").await?;
     assert_eq!(row_ids(&plain), [2, 1], "want newest first");
-    assert_eq!(plain["sort"], Value::Null);
+    assert_eq!(plain["sort"], newest_first_sort());
 
     let sorted = relation_of(
         &app,
@@ -472,7 +509,7 @@ async fn relation_card_sorts_with_its_own_params(app: Application) -> laravel::R
     )
     .await?;
     assert_eq!(row_ids(&sorted), [1, 2], "want lowest mileage first");
-    assert_eq!(sorted["sort"], json!({ "field": "mileage", "direction": "asc" }));
+    assert_eq!(sorted["sort"], sort_prop("mileage", "asc", "Mileage", false, "id", "desc"));
 
     for query in [
         "?sort=mileage&direction=asc",
@@ -481,7 +518,7 @@ async fn relation_card_sorts_with_its_own_params(app: Application) -> laravel::R
     ] {
         let ignored = relation_of(&app, &format!("{location}{query}"), "vehicles").await?;
         assert_eq!(row_ids(&ignored), [2, 1], "{query}: want the default order");
-        assert_eq!(ignored["sort"], Value::Null, "{query}");
+        assert_eq!(ignored["sort"], newest_first_sort(), "{query}");
     }
     Ok(())
 }
@@ -542,7 +579,7 @@ async fn translatable_fields_do_not_sort(app: Application) -> laravel::Result<()
         "/admin/resources/locations?sort=pickup_instructions&direction=asc",
     )
     .await?;
-    assert_eq!(sorted["sort"], Value::Null);
+    assert_eq!(sorted["sort"], newest_first_sort());
     assert_eq!(row_ids(&sorted), row_ids(&plain), "want the default order");
     Ok(())
 }
@@ -556,7 +593,7 @@ async fn user_title_does_not_sort(app: Application) -> laravel::Result<()> {
     assert_eq!(sortable_of(&plain, "name"), true);
 
     let sorted = page_at(&app, "/admin/resources/users?sort=title&direction=asc").await?;
-    assert_eq!(sorted["sort"], Value::Null);
+    assert_eq!(sorted["sort"], newest_first_sort());
     assert_eq!(row_ids(&sorted), row_ids(&plain), "want the default order");
     Ok(())
 }
@@ -595,7 +632,8 @@ async fn every_other_column_on_the_vehicles_index_sorts(app: Application) -> lar
 
 /// A scope that hides the Teslas and lists by licence plate. Plates run
 /// FLT-0001 upward, so its order is oldest first: unlike both newest first and
-/// any mileage order.
+/// any mileage order. A scope narrows rows and never orders them, so the
+/// plate order never shows.
 struct OrderedScope;
 
 impl VehiclesVariant for OrderedScope {
@@ -611,9 +649,9 @@ fn app_with_an_ordered_scope() -> Application {
 }
 
 #[laravel::test(app = app_with_an_ordered_scope)]
-async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::Result<()> {
+async fn a_scope_never_orders(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
-    let by_plate: Vec<u64> = vec![1, 2, 4, 5, 6, 7, 8, 10, 11, 12];
+    let newest_first: Vec<u64> = vec![12, 11, 10, 8, 7, 6, 5, 4, 2, 1];
     let by_mileage_desc: Vec<u64> = vec![10, 2, 5, 12, 4, 6, 1, 8, 11, 7];
     let mut failures = Vec::new();
     let mut expect = |what: &str, got: Vec<u64>, want: &[u64]| {
@@ -623,7 +661,7 @@ async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::R
     };
 
     let plain = row_ids(&sorted_vehicles(&app, "").await?);
-    expect("unsorted index, the scope's plate order", plain.clone(), &by_plate);
+    expect("unsorted index, newest first", plain.clone(), &newest_first);
     let sorted = row_ids(&sorted_vehicles(&app, "?sort=mileage&direction=desc").await?);
     expect("sorted index, highest mileage first", sorted.clone(), &by_mileage_desc);
     let mut sorted_set = sorted.clone();
@@ -634,9 +672,9 @@ async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::R
 
     let lens = "/admin/resources/vehicles/lenses/high-mileage";
     expect(
-        "unsorted lens, the scope's order ahead of the lens's",
+        "unsorted lens, the lens's mileage order",
         row_ids(&page_at(&app, lens).await?),
-        &[2, 10],
+        &[10, 2],
     );
     expect(
         "sorted lens, highest mileage first",
@@ -646,9 +684,9 @@ async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::R
 
     let location = "/admin/resources/locations/1";
     expect(
-        "unsorted relation, the scope's plate order",
+        "unsorted relation, newest first",
         row_ids(&relation_of(&app, location, "vehicles").await?),
-        &[1, 2],
+        &[2, 1],
     );
     expect(
         "sorted relation, highest mileage first",
@@ -664,15 +702,19 @@ async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::R
     );
 
     expect(
-        "unsorted export, the scope's plate order",
+        "unsorted export, newest first",
         exported_ids(&app, "/admin/resources/vehicles/export/csv").await?,
-        &by_plate,
+        &newest_first,
     );
     expect(
         "sorted export, highest mileage first",
         exported_ids(&app, "/admin/resources/vehicles/export/csv?sort=mileage&direction=desc").await?,
         &by_mileage_desc,
     );
+
+    expect("the list tool, newest first", listed_ids(&app).await?, &newest_first);
+    let found = global_search_ids(&app, "flt").await?;
+    expect("global search, newest first", found, &newest_first[..5]);
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())
@@ -881,4 +923,277 @@ async fn a_tenant_sorts_only_their_own_rows(app: Application) -> laravel::Result
     .await?;
     assert_eq!(exported, [2, 5, 4, 1, 3], "Acme's vehicles, highest mileage first");
     Ok(())
+}
+
+/// The vehicle ids the MCP list tool answers with, for the admin.
+async fn listed_ids(app: &Application) -> laravel::Result<Vec<u64>> {
+    let admin = user("admin@fleet.test").await?;
+    let token = panel::issue_token(&admin.id.to_string(), Some("0"), "Test").await?;
+    let response = app
+        .post("/admin/mcp")
+        .header("authorization", format!("Bearer {token}"))
+        .json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "vehicles_search", "arguments": {} },
+        }))
+        .await;
+    assert_eq!(response.status(), 200, "{}", response.text());
+    let answer: Value = response.json();
+
+    Ok(answer["result"]["structuredContent"]["blocks"][0]["records"]
+        .as_array()
+        .unwrap_or_else(|| panic!("a records block: {answer}"))
+        .iter()
+        .filter_map(|record| record["id"].as_u64())
+        .collect())
+}
+
+async fn global_search_ids(app: &Application, term: &str) -> laravel::Result<Vec<u64>> {
+    let admin = user("admin@fleet.test").await?;
+    let response = app.get(format!("/admin/search?q={term}")).acting_as(&admin).await;
+    assert_eq!(response.status(), 200, "{}", response.text());
+    let answer: Value = response.json();
+
+    Ok(answer["groups"]
+        .as_array()
+        .expect("groups is a list")
+        .iter()
+        .find(|group| group["resource"]["key"] == "vehicles")
+        .and_then(|group| group["results"].as_array())
+        .map(|results| results.iter().filter_map(|result| result["id"].as_u64()).collect())
+        .unwrap_or_default())
+}
+
+/// The demo's vehicles, ordered by make unless a test says otherwise.
+struct DefaultOrder<const ORDER: u8>;
+
+impl<const ORDER: u8> VehiclesVariant for DefaultOrder<ORDER> {
+    fn order_by() -> Vec<Order<Vehicle>> {
+        match ORDER {
+            BY_MAKE => vec![Order::asc(Vehicle::make)],
+            BY_MAKE_DESC => vec![Order::desc(Vehicle::make)],
+            BY_VIN => vec![Order::asc(Vehicle::vin)],
+            BY_CREATED_AT => vec![Order::desc(Vehicle::created_at)],
+            OLDEST_FIRST => vec![Order::asc(Vehicle::id)],
+            _ => vec![Order::asc(Vehicle::mileage)],
+        }
+    }
+
+    fn lenses() -> Vec<Lens<Vehicle, User>> {
+        let lenses = VehiclesResource::lenses();
+        match ORDER {
+            BY_MILEAGE_UNORDERED_LENS => lenses.into_iter().map(|lens| lens.order_by(Vec::new())).collect(),
+            _ => lenses,
+        }
+    }
+}
+
+const BY_MAKE: u8 = 0;
+const BY_MAKE_DESC: u8 = 1;
+const BY_VIN: u8 = 2;
+const BY_CREATED_AT: u8 = 3;
+const OLDEST_FIRST: u8 = 4;
+const BY_MILEAGE: u8 = 5;
+const BY_MILEAGE_UNORDERED_LENS: u8 = 6;
+
+const BY_MAKE_IDS: [u64; 12] = [12, 7, 8, 4, 10, 6, 2, 11, 5, 1, 9, 3];
+
+fn app_by_make() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_MAKE>>()
+}
+
+#[laravel::test(app = app_by_make)]
+async fn a_resource_default_orders_its_index(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let page = sorted_vehicles(&app, "").await?;
+    assert_eq!(row_ids(&page), BY_MAKE_IDS, "want by make, then newest first");
+    assert_eq!(page["sort"], sort_prop("make", "asc", "Make", true, "make", "asc"));
+    validate_against("resource-index", &page);
+
+    let chosen = sorted_vehicles(&app, "?sort=mileage&direction=desc").await?;
+    assert_eq!(row_ids(&chosen), reversed(&VEHICLE_IDS_BY_MILEAGE), "want highest mileage first");
+    assert_eq!(chosen["sort"], sort_prop("mileage", "desc", "Mileage", false, "make", "asc"));
+    validate_against("resource-index", &chosen);
+
+    let exported = exported_ids(&app, "/admin/resources/vehicles/export/csv").await?;
+    assert_eq!(exported, BY_MAKE_IDS, "want the default order");
+
+    assert_eq!(listed_ids(&app).await?, BY_MAKE_IDS, "the list tool follows the default");
+    let found = global_search_ids(&app, "flt").await?;
+    assert_eq!(found, BY_MAKE_IDS[..5], "global search follows the default");
+    Ok(())
+}
+
+fn app_by_vin() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_VIN>>()
+}
+
+fn app_by_created_at() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_CREATED_AT>>()
+}
+
+async fn assert_a_hidden_default_is_named(app: &Application, want: Value) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let page = sorted_vehicles(app, "").await?;
+
+    assert_eq!(page["sort"], want);
+    for field in page["fields"].as_array().expect("fields is a list") {
+        assert_ne!(
+            field["attribute"], want["field"],
+            "the test wants a column hidden from the index"
+        );
+    }
+    validate_against("resource-index", &page);
+    Ok(())
+}
+
+#[laravel::test(app = app_by_vin)]
+async fn a_resource_default_on_a_field_hidden_from_the_index_is_named(app: Application) -> laravel::Result<()> {
+    assert_a_hidden_default_is_named(&app, sort_prop("vin", "asc", "VIN", true, "vin", "asc")).await
+}
+
+#[laravel::test(app = app_by_created_at)]
+async fn a_resource_default_on_a_column_with_no_field_is_named(app: Application) -> laravel::Result<()> {
+    assert_a_hidden_default_is_named(
+        &app,
+        sort_prop("created_at", "desc", "Created at", true, "created_at", "desc"),
+    )
+    .await
+}
+
+fn app_oldest_first() -> Application {
+    app_with_vehicles::<DefaultOrder<OLDEST_FIRST>>()
+}
+
+#[laravel::test(app = app_oldest_first)]
+async fn oldest_first_is_named_and_orders_by_id_once(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let page = sorted_vehicles(&app, "").await?;
+
+    assert_eq!(row_ids(&page), reversed(&NEWEST_FIRST), "want oldest first");
+    assert_eq!(page["sort"], sort_prop("id", "asc", "Oldest first", true, "id", "asc"));
+    validate_against("resource-index", &page);
+    Ok(())
+}
+
+fn app_by_mileage() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_MILEAGE>>()
+}
+
+#[laravel::test(app = app_by_mileage)]
+async fn a_lens_default_overrides_the_resource_default(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let lens = "/admin/resources/vehicles/lenses/high-mileage";
+
+    let own = page_at(&app, lens).await?;
+    assert_eq!(
+        row_ids(&own),
+        [10, 2],
+        "want the lens's mileage desc, not the resource's mileage asc"
+    );
+    assert_eq!(own["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
+    validate_against("lens", &own);
+
+    let chosen = page_at(&app, &format!("{lens}?sort=year&direction=asc")).await?;
+    assert_eq!(chosen["sort"], sort_prop("year", "asc", "Year", false, "mileage", "desc"));
+    validate_against("lens", &chosen);
+    Ok(())
+}
+
+fn app_by_mileage_with_an_unordered_lens() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_MILEAGE_UNORDERED_LENS>>()
+}
+
+#[laravel::test(app = app_by_mileage_with_an_unordered_lens)]
+async fn a_lens_without_an_order_uses_the_resource_default(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let page = page_at(&app, "/admin/resources/vehicles/lenses/high-mileage").await?;
+
+    assert_eq!(row_ids(&page), [2, 10], "want the resource's mileage asc");
+    assert_eq!(page["sort"], sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc"));
+    Ok(())
+}
+
+fn app_by_make_desc() -> Application {
+    app_with_vehicles::<DefaultOrder<BY_MAKE_DESC>>()
+}
+
+#[laravel::test(app = app_by_make_desc)]
+async fn a_relation_card_uses_the_related_default(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let location = "/admin/resources/locations/1";
+
+    let plain = relation_of(&app, location, "vehicles").await?;
+    assert_eq!(row_ids(&plain), [1, 2], "want Mercedes-Benz before Cadillac");
+    assert_eq!(plain["sort"], sort_prop("make", "desc", "Make", true, "make", "desc"));
+
+    let chosen = relation_of(
+        &app,
+        &format!("{location}?vehicles_sort=mileage&vehicles_direction=desc"),
+        "vehicles",
+    )
+    .await?;
+    assert_eq!(row_ids(&chosen), [2, 1], "want highest mileage first");
+    assert_eq!(chosen["sort"], sort_prop("mileage", "desc", "Mileage", false, "make", "desc"));
+    Ok(())
+}
+
+/// A column the vehicles table doesn't have. Rust's typed columns rule this
+/// out in real code; the boot check still guards it.
+const ODOMETER: laravel::model::Column<Vehicle, i64> = laravel::model::Column::__new(
+    "vehicles",
+    "odometer",
+    |vehicle| &vehicle.mileage,
+    |vehicle| &mut vehicle.mileage,
+);
+
+struct BadResourceOrder;
+
+impl VehiclesVariant for BadResourceOrder {
+    fn order_by() -> Vec<Order<Vehicle>> {
+        vec![Order::asc(ODOMETER)]
+    }
+}
+
+struct BadLensOrder;
+
+impl VehiclesVariant for BadLensOrder {
+    fn lenses() -> Vec<Lens<Vehicle, User>> {
+        VehiclesResource::lenses()
+            .into_iter()
+            .map(|lens| lens.order_by(vec![Order::desc(ODOMETER)]))
+            .collect()
+    }
+}
+
+#[test]
+fn a_bad_resource_order_fails_boot() {
+    let error = panel::Erased::<Vehicles<BadResourceOrder>>::default()
+        .validate()
+        .unwrap_err();
+
+    assert_eq!(error, r#"panel: "vehicles" orders by "odometer", which isn't a column"#);
+}
+
+#[test]
+fn a_bad_lens_order_fails_boot() {
+    let error = panel::Erased::<Vehicles<BadLensOrder>>::default()
+        .validate()
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        r#"panel: lens "high-mileage" on "vehicles" orders by "odometer", which isn't a column"#
+    );
+}
+
+#[test]
+fn the_demo_orders_boot() {
+    panel::Erased::<VehiclesResource>::default().validate().expect("the demo boots");
 }

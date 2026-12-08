@@ -8,6 +8,7 @@ use super::{
     store_record, update,
 };
 use crate::field::searchable_condition;
+use crate::sorting::{default_sort, sorted};
 use crate::tools::{
     ToolFailure, ToolKind, ToolOutcome, ToolSpec, failure_of, field_properties, includes_component,
     object_schema, required_id, tool_name, whole_argument, with_article,
@@ -277,8 +278,7 @@ async fn search<R: Resource>(
     }
     let page = page as u64;
     let total = query.clone().count().await?;
-    let records = query
-        .order_by(<R::Model as Model>::META.key.desc())
+    let records = sorted(query, &default_sort(R::order_by()))
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE)
         .get()

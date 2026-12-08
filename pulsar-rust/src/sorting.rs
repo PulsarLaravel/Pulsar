@@ -1,19 +1,121 @@
+use std::fmt;
+use std::marker::PhantomData;
+
 use laravel::db::Builder;
-use laravel::model::Model;
+use laravel::model::{Column, Model};
 use serde_json::{Value, json};
 
 use crate::field::{Field, View, qualified};
 
-pub(crate) struct SortChoice {
-    column: &'static str,
-    descending: bool,
+/// One column of a declared default order, made with [`Order::asc`] or
+/// [`Order::desc`] from one of the model's columns.
+///
+/// A column must belong to the order's model:
+///
+/// ```compile_fail,E0308
+/// use laravel::model::model;
+/// use panel::Order;
+///
+/// #[model]
+/// pub struct Vehicle { pub id: u64, pub mileage: i64 }
+///
+/// #[model]
+/// pub struct Location { pub id: u64, pub name: String }
+///
+/// let orders: Vec<Order<Vehicle>> = vec![Order::asc(Location::name)];
+/// ```
+pub struct Order<M> {
+    pub(crate) column: &'static str,
+    pub(crate) descending: bool,
+    model: PhantomData<fn() -> M>,
 }
 
-pub(crate) fn declared_sort<M: Model, U>(
+impl<M> Order<M> {
+    pub fn asc<T>(column: Column<M, T>) -> Self {
+        Self::on(column.name(), false)
+    }
+
+    pub fn desc<T>(column: Column<M, T>) -> Self {
+        Self::on(column.name(), true)
+    }
+
+    pub(crate) const fn on(column: &'static str, descending: bool) -> Self {
+        Self {
+            column,
+            descending,
+            model: PhantomData,
+        }
+    }
+
+    fn direction(&self) -> &'static str {
+        if self.descending { "desc" } else { "asc" }
+    }
+}
+
+impl<M> Clone for Order<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<M> Copy for Order<M> {}
+
+impl<M> PartialEq for Order<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.column == other.column && self.descending == other.descending
+    }
+}
+
+impl<M> fmt::Debug for Order<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} {}", self.column, self.direction())
+    }
+}
+
+/// Checks that every column of a declared order is one of the model's.
+pub(crate) fn missing_order_column<M: Model>(orders: &[Order<M>]) -> Option<&'static str> {
+    orders
+        .iter()
+        .map(|order| order.column)
+        .find(|column| !M::META.columns.iter().any(|known| known.name == *column))
+}
+
+/// The order a listing's rows follow: the sort the visitor chose, when the
+/// request names a sortable index column, else the declared default.
+pub(crate) struct ListSort<M> {
+    chosen: Option<Order<M>>,
+    defaults: Vec<Order<M>>,
+}
+
+/// Reads the chosen sort from the request against the shown fields. Defaults
+/// are the lens's or resource's declared order; with none, newest first.
+pub(crate) fn sort_of<M: Model, U>(
     fields: &[Field<M, U>],
     attribute: Option<&str>,
     direction: Option<&str>,
-) -> Option<SortChoice> {
+    defaults: Vec<Order<M>>,
+) -> ListSort<M> {
+    let defaults = match defaults.is_empty() {
+        true => vec![Order::desc(M::META.key)],
+        false => defaults,
+    };
+
+    ListSort {
+        chosen: declared_sort(fields, attribute, direction),
+        defaults,
+    }
+}
+
+/// The default order alone, for listings that take no sort.
+pub(crate) fn default_sort<M: Model>(defaults: Vec<Order<M>>) -> ListSort<M> {
+    sort_of::<M, ()>(&[], None, None, defaults)
+}
+
+fn declared_sort<M: Model, U>(
+    fields: &[Field<M, U>],
+    attribute: Option<&str>,
+    direction: Option<&str>,
+) -> Option<Order<M>> {
     let descending = match direction? {
         "asc" => false,
         "desc" => true,
@@ -25,34 +127,86 @@ pub(crate) fn declared_sort<M: Model, U>(
         .find(|field| {
             field.attribute == attribute && field.shows_on(View::Index) && field.is_sortable()
         })
-        .map(|field| SortChoice {
-            column: field.attribute,
-            descending,
-        })
+        .map(|field| Order::on(field.attribute, descending))
 }
 
-pub(crate) fn sort_prop(choice: Option<&SortChoice>) -> Value {
-    match choice {
-        Some(choice) => json!({
-            "field": choice.column,
-            "direction": if choice.descending { "desc" } else { "asc" },
-        }),
-        None => Value::Null,
+fn is_key<M: Model>(column: &str) -> bool {
+    column == M::META.key.name()
+}
+
+impl<M: Model> ListSort<M> {
+    /// The columns the rows follow: the chosen column or the default, then the
+    /// key descending unless a default column already is the key.
+    pub(crate) fn orders(&self) -> Vec<Order<M>> {
+        let mut orders = match self.chosen {
+            Some(chosen) => vec![chosen],
+            None => self.defaults.clone(),
+        };
+        if !orders.iter().any(|order| is_key::<M>(order.column)) {
+            orders.push(Order::desc(M::META.key));
+        }
+
+        orders
+    }
+
+    /// Describes the effective first order and the default's for the page.
+    /// The label comes from the first field list declaring the column.
+    pub(crate) fn prop<U>(&self, lists: &[&[Field<M, U>]]) -> Value {
+        let effective = self.chosen.unwrap_or(self.defaults[0]);
+
+        json!({
+            "field": effective.column,
+            "direction": effective.direction(),
+            "label": sort_label(effective, lists),
+            "default": self.chosen.is_none(),
+            "default_field": self.defaults[0].column,
+            "default_direction": self.defaults[0].direction(),
+        })
     }
 }
 
-/// Orders by the chosen column ahead of the id tiebreak. A chosen sort replaces
-/// any order the scope, `R::query()` or a lens already set; without one, theirs
-/// stand.
-pub(crate) fn sorted_by<M: Model>(query: Builder<M>, choice: Option<&SortChoice>) -> Builder<M> {
-    let Some(choice) = choice else {
-        return query;
-    };
-    let query = query.unordered();
-    let column = qualified::<M>(choice.column);
-    match choice.descending {
-        true => query.order_by(column.desc()),
-        false => query.order_by(column.asc()),
+/// Orders the query. A scope never orders: any order it, `R::query()` or a
+/// lens set is cleared first, so the reported sort is always the true one.
+pub(crate) fn sorted<M: Model>(query: Builder<M>, sort: &ListSort<M>) -> Builder<M> {
+    let mut query = query.unordered();
+    for order in sort.orders() {
+        let column = qualified::<M>(order.column);
+        query = match order.descending {
+            true => query.order_by(column.desc()),
+            false => query.order_by(column.asc()),
+        };
+    }
+
+    query
+}
+
+fn sort_label<M: Model, U>(order: Order<M>, lists: &[&[Field<M, U>]]) -> String {
+    if is_key::<M>(order.column) {
+        return match order.descending {
+            true => "Newest first".to_owned(),
+            false => "Oldest first".to_owned(),
+        };
+    }
+    for fields in lists {
+        if let Some(field) = fields
+            .iter()
+            .find(|field| field.attribute == order.column && !field.label.is_empty())
+        {
+            return field.label.to_owned();
+        }
+    }
+
+    sentence_case(order.column)
+}
+
+/// `created_at` becomes `Created at`: underscores become spaces and only the
+/// first character is upper-cased.
+fn sentence_case(column: &str) -> String {
+    let words = column.replace('_', " ");
+    let mut characters = words.chars();
+    match characters.next() {
+        Some(first) => first.to_uppercase().chain(characters).collect(),
+        None => String::new(),
     }
 }
 
@@ -64,7 +218,7 @@ mod tests {
     use laravel::time::civil::Date;
     use serde_json::{Value, json};
 
-    use super::{declared_sort, sort_prop};
+    use super::{Order, sentence_case, sort_of};
     use crate::field::{Field, SelectOption};
     use crate::media::MediaHooks;
 
@@ -182,10 +336,25 @@ mod tests {
         let field: CarField = crate::translatable::text("Name", Car::name);
 
         assert!(!field.is_sortable());
+        let fields = [field];
         assert_eq!(
-            sort_prop(declared_sort(&[field], Some("name"), Some("asc")).as_ref()),
-            Value::Null
+            sort_of(&fields, Some("name"), Some("asc"), Vec::new()).prop(&[&fields]),
+            newest_first()
         );
+    }
+
+    fn newest_first() -> Value {
+        json!({
+            "field": "id", "direction": "desc", "label": "Newest first", "default": true,
+            "default_field": "id", "default_direction": "desc",
+        })
+    }
+
+    fn chosen(field: &str, direction: &str, label: &str) -> Value {
+        json!({
+            "field": field, "direction": direction, "label": label, "default": false,
+            "default_field": "id", "default_direction": "desc",
+        })
     }
 
     #[test]
@@ -202,65 +371,239 @@ mod tests {
                 "ascending",
                 Some("mileage"),
                 Some("asc"),
-                json!({ "field": "mileage", "direction": "asc" }),
+                chosen("mileage", "asc", "Mileage"),
             ),
             (
                 "descending",
                 Some("make"),
                 Some("desc"),
-                json!({ "field": "make", "direction": "desc" }),
+                chosen("make", "desc", "Make"),
             ),
             (
                 "undeclared column",
                 Some("password"),
                 Some("asc"),
-                Value::Null,
+                newest_first(),
             ),
             (
                 "the id column is not a field",
                 Some("id"),
                 Some("asc"),
-                Value::Null,
+                newest_first(),
             ),
             (
                 "hidden from the index",
                 Some("vin"),
                 Some("asc"),
-                Value::Null,
+                newest_first(),
             ),
-            ("turned off", Some("notes"), Some("asc"), Value::Null),
-            ("no column", Some("features"), Some("asc"), Value::Null),
-            ("missing direction", Some("mileage"), None, Value::Null),
-            ("empty direction", Some("mileage"), Some(""), Value::Null),
+            ("turned off", Some("notes"), Some("asc"), newest_first()),
+            ("no column", Some("features"), Some("asc"), newest_first()),
+            ("missing direction", Some("mileage"), None, newest_first()),
+            ("empty direction", Some("mileage"), Some(""), newest_first()),
             (
                 "unknown direction",
                 Some("mileage"),
                 Some("up"),
-                Value::Null,
+                newest_first(),
             ),
             (
                 "upper-case direction",
                 Some("mileage"),
                 Some("ASC"),
-                Value::Null,
+                newest_first(),
             ),
             (
                 "injection through the field",
                 Some("id;drop table cars"),
                 Some("asc"),
-                Value::Null,
+                newest_first(),
             ),
             (
                 "injection through the direction",
                 Some("mileage"),
                 Some("asc;--"),
-                Value::Null,
+                newest_first(),
             ),
-            ("empty", None, None, Value::Null),
+            ("empty", None, None, newest_first()),
         ];
         for (name, attribute, direction, want) in cases {
-            let got = sort_prop(declared_sort(&fields, attribute, direction).as_ref());
+            let got = sort_of(&fields, attribute, direction, Vec::new()).prop(&[&fields]);
             assert_eq!(got, want, "{name}");
+        }
+    }
+
+    fn label_fields() -> Vec<CarField> {
+        vec![
+            Field::number("Mileage", Car::mileage),
+            Field::text("VIN", Car::vin).hide_from_index(),
+        ]
+    }
+
+    #[test]
+    fn the_default_order_and_its_tiebreak() {
+        let fields = label_fields();
+        let cases: Vec<(
+            &str,
+            Vec<Order<Car>>,
+            Option<&str>,
+            Option<&str>,
+            Vec<Order<Car>>,
+        )> = vec![
+            (
+                "nothing declared",
+                vec![],
+                None,
+                None,
+                vec![Order::desc(Car::id)],
+            ),
+            (
+                "a declared column",
+                vec![Order::asc(Car::vin)],
+                None,
+                None,
+                vec![Order::asc(Car::vin), Order::desc(Car::id)],
+            ),
+            (
+                "several declared columns",
+                vec![Order::desc(Car::mileage), Order::asc(Car::vin)],
+                None,
+                None,
+                vec![
+                    Order::desc(Car::mileage),
+                    Order::asc(Car::vin),
+                    Order::desc(Car::id),
+                ],
+            ),
+            (
+                "oldest first",
+                vec![Order::asc(Car::id)],
+                None,
+                None,
+                vec![Order::asc(Car::id)],
+            ),
+            (
+                "ending in id",
+                vec![Order::desc(Car::mileage), Order::asc(Car::id)],
+                None,
+                None,
+                vec![Order::desc(Car::mileage), Order::asc(Car::id)],
+            ),
+            (
+                "id ahead of another column",
+                vec![Order::asc(Car::id), Order::desc(Car::mileage)],
+                None,
+                None,
+                vec![Order::asc(Car::id), Order::desc(Car::mileage)],
+            ),
+            (
+                "a chosen sort replaces the default",
+                vec![Order::asc(Car::vin)],
+                Some("mileage"),
+                Some("asc"),
+                vec![Order::asc(Car::mileage), Order::desc(Car::id)],
+            ),
+            (
+                "a chosen sort replaces oldest first",
+                vec![Order::asc(Car::id)],
+                Some("mileage"),
+                Some("desc"),
+                vec![Order::desc(Car::mileage), Order::desc(Car::id)],
+            ),
+        ];
+        for (name, defaults, attribute, direction, want) in cases {
+            assert_eq!(
+                sort_of(&fields, attribute, direction, defaults).orders(),
+                want,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_sort_label() {
+        let fields = label_fields();
+        let cases: Vec<(&str, Vec<Order<Car>>, Value)> = vec![
+            ("newest first", vec![Order::desc(Car::id)], newest_first()),
+            (
+                "oldest first",
+                vec![Order::asc(Car::id)],
+                json!({ "field": "id", "direction": "asc", "label": "Oldest first", "default": true, "default_field": "id", "default_direction": "asc" }),
+            ),
+            (
+                "a field hidden from the index",
+                vec![Order::asc(Car::vin)],
+                json!({ "field": "vin", "direction": "asc", "label": "VIN", "default": true, "default_field": "vin", "default_direction": "asc" }),
+            ),
+            (
+                "a column with no field",
+                vec![Order::desc(Car::updated_at)],
+                json!({ "field": "updated_at", "direction": "desc", "label": "Updated at", "default": true, "default_field": "updated_at", "default_direction": "desc" }),
+            ),
+            (
+                "only the first column",
+                vec![Order::desc(Car::mileage), Order::asc(Car::vin)],
+                json!({ "field": "mileage", "direction": "desc", "label": "Mileage", "default": true, "default_field": "mileage", "default_direction": "desc" }),
+            ),
+        ];
+        for (name, defaults, want) in cases {
+            assert_eq!(
+                sort_of(&fields, None, None, defaults).prop(&[&fields]),
+                want,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_sort_label_prefers_the_first_field_list() {
+        let lens_fields: Vec<CarField> = vec![Field::number("Odometer", Car::mileage)];
+        let resource_fields = label_fields();
+        let lists: [&[CarField]; 2] = [&lens_fields, &resource_fields];
+
+        let own = sort_of(&lens_fields, None, None, vec![Order::desc(Car::mileage)]).prop(&lists);
+        assert_eq!(own["label"], "Odometer", "want the lens's own label");
+        let resource = sort_of(&lens_fields, None, None, vec![Order::asc(Car::vin)]).prop(&lists);
+        assert_eq!(
+            resource["label"], "VIN",
+            "want the resource's label for a column the lens doesn't declare"
+        );
+    }
+
+    #[test]
+    fn the_id_label_wins_over_a_field_for_id() {
+        let fields: Vec<CarField> = vec![Field::number("Identifier", Car::mileage)];
+        let mut fields = fields;
+        fields[0].attribute = "id";
+
+        let got = sort_of(&fields, None, None, vec![Order::asc(Car::id)]).prop(&[&fields]);
+        assert_eq!(got["label"], "Oldest first");
+    }
+
+    #[test]
+    fn a_field_without_a_label_is_skipped() {
+        let unlabelled: Vec<CarField> = vec![Field::text("", Car::vin)];
+        let labelled = label_fields();
+
+        let got = sort_of(&unlabelled, None, None, vec![Order::asc(Car::vin)])
+            .prop(&[&unlabelled, &labelled]);
+        assert_eq!(got["label"], "VIN");
+        let alone =
+            sort_of(&unlabelled, None, None, vec![Order::asc(Car::vin)]).prop(&[&unlabelled]);
+        assert_eq!(alone["label"], "Vin");
+    }
+
+    #[test]
+    fn sentence_case_upper_cases_only_the_first_character() {
+        for (column, want) in [
+            ("created_at", "Created at"),
+            ("vin", "Vin"),
+            ("license_plate_number", "License plate number"),
+            ("_hidden", " hidden"),
+            ("été_prévu", "Été prévu"),
+            ("", ""),
+        ] {
+            assert_eq!(sentence_case(column), want, "{column:?}");
         }
     }
 }

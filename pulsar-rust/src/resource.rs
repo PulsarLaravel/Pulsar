@@ -16,7 +16,7 @@ use crate::field::{Field, SelectOption, View, searchable_condition};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
-use crate::sorting::{SortChoice, declared_sort, sort_prop, sorted_by};
+use crate::sorting::{ListSort, Order, default_sort, missing_order_column, sort_of, sorted};
 use crate::spreadsheet::Cell;
 use crate::tools::{ToolKind, ToolOutcome, ToolSpec};
 
@@ -63,6 +63,12 @@ pub trait Resource: Send + Sync + 'static {
     }
 
     fn actions() -> Vec<Action<Self::Model, Self::User>> {
+        Vec::new()
+    }
+
+    /// The default order of the resource's index, relation cards, export, list
+    /// tool and global search. With none, newest first.
+    fn order_by() -> Vec<Order<Self::Model>> {
         Vec::new()
     }
 
@@ -338,6 +344,7 @@ where
 
         validate_parents::<R>()?;
         validate_translatable::<R>()?;
+        validate_order::<R>()?;
         validate_filters::<R>()?;
         validate_lenses::<R>()?;
 
@@ -707,6 +714,16 @@ async fn filtered<R: Resource>(
     Ok((query, descriptors))
 }
 
+fn validate_order<R: Resource>() -> Result<(), String> {
+    match missing_order_column(&R::order_by()) {
+        Some(column) => Err(format!(
+            "panel: {:?} orders by {column:?}, which isn't a column",
+            R::KEY
+        )),
+        None => Ok(()),
+    }
+}
+
 fn validate_lenses<R: Resource>() -> Result<(), String> {
     let mut seen = HashSet::new();
     for lens in R::lenses() {
@@ -722,6 +739,13 @@ fn validate_lenses<R: Resource>() -> Result<(), String> {
                 "panel: two lenses on {:?} use the key {:?}",
                 R::KEY,
                 lens.key
+            ));
+        }
+        if let Some(column) = missing_order_column(&lens.orders) {
+            return Err(format!(
+                "panel: lens {:?} on {:?} orders by {column:?}, which isn't a column",
+                lens.key,
+                R::KEY
             ));
         }
     }
@@ -762,11 +786,13 @@ async fn lens_page<R: Resource>(
 fn requested_sort<M: Model, U>(
     fields: &[Field<M, U>],
     params: &HashMap<String, String>,
-) -> Option<SortChoice> {
-    declared_sort(
+    defaults: Vec<Order<M>>,
+) -> ListSort<M> {
+    sort_of(
         fields,
         params.get("sort").map(String::as_str),
         params.get("direction").map(String::as_str),
+        defaults,
     )
 }
 
@@ -782,21 +808,24 @@ async fn list_page<R: Resource>(
     let fields = R::fields();
     let mut query = R::scope(user, R::query()).await?;
     let mut shown = None;
+    let mut defaults = R::order_by();
     let is_lens = lens.is_some();
     if let Some(lens) = lens {
         query = (lens.query)(user, query);
         shown = lens.fields;
+        if !lens.orders.is_empty() {
+            defaults = lens.orders;
+        }
     }
     let shown = shown.unwrap_or_else(R::fields);
-    let sort = requested_sort(&shown, params);
+    let sort = requested_sort(&shown, params, defaults);
     let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
     }
 
     let total = query.clone().count().await?;
-    let records = sorted_by(query, sort.as_ref())
-        .order_by(<R::Model as Model>::META.key.desc())
+    let records = sorted(query, &sort)
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE)
         .get()
@@ -823,7 +852,7 @@ async fn list_page<R: Resource>(
             "last_page": total.div_ceil(PAGE_SIZE).max(1),
         },
         "search": search,
-        "sort": sort_prop(sort.as_ref()),
+        "sort": sort.prop(&[&shown, &fields]),
         "filters": filters,
         "lenses": lens_links::<R>(),
         "actions": describe_actions::<R>(user).await?,
@@ -999,10 +1028,8 @@ async fn global_search<R: Resource>(user: &R::User, term: &str) -> laravel::Resu
     let mut results = Vec::new();
     let mut offset = 0;
     while offset < GLOBAL_SEARCH_SCAN {
-        let records = R::scope(user, R::query())
-            .await?
-            .filter(condition.clone())
-            .order_by(<R::Model as Model>::META.key.desc())
+        let query = R::scope(user, R::query()).await?.filter(condition.clone());
+        let records = sorted(query, &default_sort(R::order_by()))
             .limit(GLOBAL_SEARCH_BATCH)
             .offset(offset)
             .get()
@@ -1044,11 +1071,8 @@ async fn export_rows<R: Resource>(
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);
     }
-    let sort = requested_sort(&fields, params);
-    let records = sorted_by(query, sort.as_ref())
-        .order_by(<R::Model as Model>::META.key.desc())
-        .get()
-        .await?;
+    let sort = requested_sort(&fields, params, R::order_by());
+    let records = sorted(query, &sort).get().await?;
 
     let columns: Vec<_> = fields
         .iter()
@@ -1104,11 +1128,15 @@ pub(crate) async fn relation_index<R: Resource>(
         scoped = scoped.filter(condition);
     }
 
-    let sort = declared_sort(&fields, query.sort.as_deref(), query.direction.as_deref());
+    let sort = sort_of(
+        &fields,
+        query.sort.as_deref(),
+        query.direction.as_deref(),
+        R::order_by(),
+    );
 
     let total = scoped.clone().count().await?;
-    let records = sorted_by(scoped, sort.as_ref())
-        .order_by(<R::Model as Model>::META.key.desc())
+    let records = sorted(scoped, &sort)
         .limit(RELATION_PAGE_SIZE)
         .offset((query.page - 1) * RELATION_PAGE_SIZE)
         .get()
@@ -1137,7 +1165,7 @@ pub(crate) async fn relation_index<R: Resource>(
             "last_page": total.div_ceil(RELATION_PAGE_SIZE).max(1),
         },
         "search": query.search,
-        "sort": sort_prop(sort.as_ref()),
+        "sort": sort.prop(&[&R::fields()]),
         "create_href": create_href,
     }))
 }

@@ -9,7 +9,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
 use laravel::validation::InvalidInput;
-use panel::{Action, ActionInput, Field, Filter, Kind, Lens, Message, NotificationAction, Resource, SelectOption};
+use panel::{Action, ActionInput, Field, Filter, Kind, Lens, Message, NotificationAction, Order, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
@@ -103,10 +103,9 @@ impl Resource for VehiclesResource {
     fn lenses() -> Vec<Lens<Vehicle, User>> {
         vec![
             Lens::new("high-mileage", "High mileage", |_user, query| {
-                query
-                    .filter(Vehicle::mileage.ge(20_000))
-                    .order_by(Vehicle::mileage.desc())
+                query.filter(Vehicle::mileage.ge(20_000))
             })
+            .order_by(vec![Order::desc(Vehicle::mileage)])
             .fields(vec![
                 Field::number("Year", Vehicle::year),
                 Field::text("Make", Vehicle::make),

@@ -5,7 +5,7 @@ use laravel::auth::Access;
 use laravel::db::{Builder, col};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, ToSpan};
-use panel::{Action, ActionInput, Field, Lens, Resource, SelectOption};
+use panel::{Action, ActionInput, Field, Lens, Order, Resource, SelectOption};
 use serde_json::{Value, json};
 use spatie_calendar_links::Link;
 
@@ -60,8 +60,10 @@ impl Resource for ReservationsResource {
 
     fn lenses() -> Vec<Lens<Reservation, User>> {
         vec![
-            Lens::new("overdue", "Overdue returns", overdue_returns),
-            Lens::new("airport-pickups", "Upcoming airport pickups", airport_pickups),
+            Lens::new("overdue", "Overdue returns", overdue_returns)
+                .order_by(vec![Order::asc(Reservation::ends_at)]),
+            Lens::new("airport-pickups", "Upcoming airport pickups", airport_pickups)
+                .order_by(vec![Order::asc(Reservation::starts_at)]),
         ]
     }
 
@@ -152,7 +154,6 @@ fn overdue_returns(_user: &User, query: Builder<Reservation>) -> Builder<Reserva
     query
         .filter(Reservation::status.eq("active"))
         .filter(Reservation::ends_at.lt(laravel::now().timestamp()))
-        .order_by(Reservation::ends_at.asc())
 }
 
 fn airport_pickups(_user: &User, query: Builder<Reservation>) -> Builder<Reservation> {
@@ -164,7 +165,6 @@ fn airport_pickups(_user: &User, query: Builder<Reservation>) -> Builder<Reserva
         .filter(col("flight_number").ne(""))
         .filter(Reservation::starts_at.ge(now))
         .filter(Reservation::starts_at.le(now.plus(48.hours())))
-        .order_by(Reservation::starts_at.asc())
 }
 
 fn damage_photos_field() -> Field<Reservation, User> {

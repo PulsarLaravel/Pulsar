@@ -63,6 +63,7 @@ pub use resource::{
     Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
 };
 pub use share::Share;
+pub use sorting::Order;
 pub use spreadsheet::{Cell, Spreadsheets};
 pub use teams::{
     PanelContext, Team, in_panel, panel_user_id, set_team, team_id, tool_call, tool_conversation,
