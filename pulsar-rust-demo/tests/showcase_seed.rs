@@ -9,7 +9,7 @@ use app::seeders;
 async fn showcase_seeds_a_big_fleet_that_follows_the_rules(app: Application) -> laravel::Result<()> {
     app.seed(seeders::showcase).await;
 
-    assert_eq!(Company::query().count().await?, 15);
+    assert_eq!(Company::query().count().await?, 53);
     assert_eq!(
         User::query()
             .filter(User::email.eq("admin@example.com"))
@@ -22,7 +22,7 @@ async fn showcase_seeds_a_big_fleet_that_follows_the_rules(app: Application) -> 
         .order_by("id")
         .get()
         .await?;
-    assert!(reservations.len() > 5000, "{} reservations", reservations.len());
+    assert!(reservations.len() > 40_000, "{} reservations", reservations.len());
 
     for reservation in reservations.iter().step_by(10) {
         assert!(

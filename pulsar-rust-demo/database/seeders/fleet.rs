@@ -1,6 +1,8 @@
+use std::io::Read;
+
 use laravel::db::{self, Json, seeder};
 use laravel::hash;
-use laravel::model::create;
+use laravel::model::{MorphType, create, row};
 use laravel::numeric::Decimal;
 use laravel::time::civil::Date;
 use laravel::time::{SignedDuration, Timestamp};
@@ -9,13 +11,16 @@ use spatie_medialibrary::{MediaLibrary, ModelRef};
 use spatie_tags::{Taggable, Tags};
 
 use crate::fleet::{ReservationInput, validate_reservation};
-use crate::models::{Company, Driver, Location, Reservation, Unavailability, User, Vehicle};
+use crate::models::{Company, Driver, Location, Reservation, Unavailability, Unavailable, User, Vehicle};
 
 const FLEET_SEED: &str = include_str!("../../../docs/fleet-seed.json");
 
-const SHOWCASE_SEED: &str = include_str!("../../../docs/showcase-seed.json");
+const SHOWCASE_SEED: &[u8] = include_bytes!("../../../docs/showcase-seed.json.gz");
 
 const DAY: i64 = 86_400;
+
+/// Rows per bulk insert, so the widest table stays under SQLite's 32,766 bound parameters.
+const CHUNK: usize = 1_000;
 
 #[derive(Deserialize)]
 struct FleetSeed {
@@ -181,9 +186,11 @@ pub async fn fleet() -> laravel::Result<()> {
 }
 
 pub(super) async fn seed_showcase_data(now: Timestamp) -> laravel::Result<()> {
-    let seed: FleetSeed = serde_json::from_str(SHOWCASE_SEED)?;
+    let mut json = String::new();
+    flate2::read::GzDecoder::new(SHOWCASE_SEED).read_to_string(&mut json)?;
+    let seed: FleetSeed = serde_json::from_str(&json)?;
 
-    seed_dataset(seed.shifted_to(now)?, false).await
+    insert_dataset(seed.shifted_to(now)?).await
 }
 
 impl FleetSeed {
@@ -289,14 +296,152 @@ async fn seed_dataset(seed: FleetSeed, validate: bool) -> laravel::Result<()> {
     for reservation in seed.reservations {
         seed_reservation(reservation, validate).await?;
     }
-    let tags = Tags::new("en")?;
-    for assigned in seed.tags {
+
+    seed_tags_and_media(seed.tags, seed.media).await
+}
+
+/// Inserts a big dataset in multi-row statements, without validating its bookings.
+async fn insert_dataset(seed: FleetSeed) -> laravel::Result<()> {
+    let mut companies = seed.companies.into_iter().map(|company| {
+        row!(Company {
+            id: company.id,
+            name: company.name,
+            primary_contact: company.primary_contact,
+            phone: company.phone,
+            website: company.website,
+        })
+    });
+    while Company::insert(companies.by_ref().take(CHUNK)).await? > 0 {}
+
+    let opening_hours = seed.opening_hours;
+    let mut locations = seed.locations.into_iter().map(|location| {
+        row!(Location {
+            id: location.id,
+            company_id: location.company_id,
+            name: location.name,
+            address: location.address,
+            city: location.city,
+            timezone: location.timezone,
+            phone: location.phone,
+            opening_hours: Json(opening_hours.clone()),
+            pickup_instructions: Json(location.pickup_instructions),
+        })
+    });
+    while Location::insert(locations.by_ref().take(CHUNK)).await? > 0 {}
+
+    let mut vehicles = seed.vehicles.into_iter().map(|vehicle| {
+        row!(Vehicle {
+            id: vehicle.id,
+            location_id: vehicle.location_id,
+            year: vehicle.year,
+            make: vehicle.make,
+            model: vehicle.model,
+            vin: vehicle.vin,
+            license_plate: vehicle.license_plate,
+            color: vehicle.color,
+            mileage: vehicle.mileage,
+            fuel_type: vehicle.fuel_type,
+            seats: vehicle.seats,
+            status: vehicle.status,
+            notes: vehicle.notes,
+        })
+    });
+    while Vehicle::insert(vehicles.by_ref().take(CHUNK)).await? > 0 {}
+
+    let drivers = seed
+        .drivers
+        .into_iter()
+        .map(|driver| {
+            let rating: Decimal = driver.rating.parse()?;
+            Ok(row!(Driver {
+                id: driver.id,
+                location_id: driver.location_id,
+                name: driver.name,
+                phone: driver.phone,
+                email: driver.email,
+                license_number: driver.license_number,
+                license_expiry: driver.license_expiry,
+                rating: rating,
+                status: driver.status,
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
+    let mut drivers = drivers.into_iter();
+    while Driver::insert(drivers.by_ref().take(CHUNK)).await? > 0 {}
+
+    let password = hash::make("password").await?;
+    let mut users = seed.users.into_iter().map(|user| {
+        row!(User {
+            id: user.id,
+            company_id: user.company_id,
+            name: user.name,
+            email: user.email,
+            email_verified_at: Some(seed.seed_now),
+            password: password.clone(),
+            title: user.title,
+            phone: user.phone,
+        })
+    });
+    while User::insert(users.by_ref().take(CHUNK)).await? > 0 {}
+
+    let unavailabilities = seed
+        .unavailabilities
+        .into_iter()
+        .map(|row| {
+            let Some(unavailable_type) = MorphType::<Unavailable>::parse(&row.unavailable_type) else {
+                return Err(laravel::Error::msg(format!(
+                    "{} can't be unavailable",
+                    row.unavailable_type
+                )));
+            };
+            Ok(row!(Unavailability {
+                id: row.id,
+                unavailable_type: unavailable_type,
+                unavailable_id: row.unavailable_id,
+                starts_at: row.starts_at,
+                ends_at: row.ends_at,
+                reason: row.reason,
+                notes: row.notes,
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
+    let mut unavailabilities = unavailabilities.into_iter();
+    while Unavailability::insert(unavailabilities.by_ref().take(CHUNK)).await? > 0 {}
+
+    let mut reservations = seed.reservations.into_iter().map(|row| {
+        let checked_out = row.status == "active" || row.status == "completed";
+        let checked_in = row.status == "completed";
+        row!(Reservation {
+            id: row.id,
+            user_id: row.user_id,
+            vehicle_id: row.vehicle_id,
+            driver_id: row.driver_id,
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+            status: row.status,
+            flight_number: row.flight_number,
+            check_out_at: checked_out.then_some(row.starts_at),
+            check_out_odometer: row.check_out_odometer,
+            check_out_fuel: checked_out.then_some(100_i64),
+            check_in_at: checked_in.then_some(row.ends_at),
+            check_in_odometer: row.check_in_odometer,
+            check_in_fuel: checked_in.then_some(85_i64),
+        })
+    });
+    while Reservation::insert(reservations.by_ref().take(CHUNK)).await? > 0 {}
+
+    seed_tags_and_media(seed.tags, seed.media).await
+}
+
+async fn seed_tags_and_media(tags: Vec<SeedTags>, media: Vec<SeedMedia>) -> laravel::Result<()> {
+    let tag_store = Tags::new("en")?;
+    for assigned in tags {
         let names: Vec<&str> = assigned.names.iter().map(String::as_str).collect();
         Taggable::new(&assigned.taggable_type, assigned.taggable_id)
-            .sync_names_with_type(&tags, &names, Some(&assigned.r#type))
+            .sync_names_with_type(&tag_store, &names, Some(&assigned.r#type))
             .await?;
     }
-    for media in seed.media {
+    for media in media {
         seed_media(media).await?;
     }
 

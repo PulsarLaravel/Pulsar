@@ -11,6 +11,7 @@ name = "app"
 
 [dependencies]
 laravel-rust = { version = "0.2", features = ["database-sqlite", "redis", "sqs"] }
+flate2 = "1.1.11"
 mimalloc = "0.1"
 panel = { version = "0.0.0", path = "../pulsar-rust", features = ["spatie-permission", "spatie-activitylog", "spatie-markdown", "spatie-tags", "spatie-medialibrary", "spatie-simple-excel", "spatie-translatable"] }
 spatie-laravel-permission = "0.1.3"

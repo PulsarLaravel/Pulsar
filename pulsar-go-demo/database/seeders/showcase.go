@@ -1,6 +1,8 @@
 package seeders
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -11,12 +13,17 @@ import (
 	"go.laravel.com/event"
 )
 
-//go:embed showcase-seed.json
-var showcaseSeedJSON []byte
+//go:embed showcase-seed.json.gz
+var showcaseSeedGzip []byte
 
 func loadShowcaseSeed() (fleetSeed, error) {
 	var seed fleetSeed
-	err := json.Unmarshal(showcaseSeedJSON, &seed)
+	reader, err := gzip.NewReader(bytes.NewReader(showcaseSeedGzip))
+	if err != nil {
+		return seed, err
+	}
+	defer reader.Close()
+	err = json.NewDecoder(reader).Decode(&seed)
 
 	return seed, err
 }

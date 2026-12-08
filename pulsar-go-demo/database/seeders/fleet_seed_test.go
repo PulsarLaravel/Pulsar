@@ -34,12 +34,12 @@ func TestFleetMediaMatchesCanonicalFiles(t *testing.T) {
 }
 
 func TestShowcaseSeedMatchesCanonicalDataset(t *testing.T) {
-	canonical, err := os.ReadFile("../../../docs/showcase-seed.json")
+	canonical, err := os.ReadFile("../../../docs/showcase-seed.json.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(canonical) != string(showcaseSeedJSON) {
-		t.Fatal("database/seeders/showcase-seed.json is out of date; run node scripts/sync-fleet-seed.mjs from the repo root")
+	if string(canonical) != string(showcaseSeedGzip) {
+		t.Fatal("database/seeders/showcase-seed.json.gz is out of date; run node scripts/sync-fleet-seed.mjs from the repo root")
 	}
 }
 

@@ -15,12 +15,12 @@ func TestShowcaseSeedsABigFleetThatFollowsTheRules(t *testing.T) {
 	ctx := client.Context()
 
 	companies, err := model.Query[models.Company]().Count(ctx)
-	if err != nil || companies != 15 {
-		t.Fatalf("companies = %d, %v, want 15", companies, err)
+	if err != nil || companies != 53 {
+		t.Fatalf("companies = %d, %v, want 53", companies, err)
 	}
 	reservations, err := model.Query[models.Reservation]().WhereNe("status", "cancelled").OrderBy("id").Get(ctx)
-	if err != nil || len(reservations) < 5000 {
-		t.Fatalf("reservations = %d, %v, want thousands", len(reservations), err)
+	if err != nil || len(reservations) < 40000 {
+		t.Fatalf("reservations = %d, %v, want tens of thousands", len(reservations), err)
 	}
 	admins, err := model.Query[models.User]().WhereEq("email", "admin@example.com").Count(ctx)
 	if err != nil || admins != 1 {
@@ -50,8 +50,8 @@ func TestPlainSeedBuildsTheShowcaseWithOneDemoAdmin(t *testing.T) {
 	ctx := client.Context()
 
 	companies, err := model.Query[models.Company]().Count(ctx)
-	if err != nil || companies != 15 {
-		t.Fatalf("companies = %d, %v, want the showcase's 15", companies, err)
+	if err != nil || companies != 53 {
+		t.Fatalf("companies = %d, %v, want the showcase's 50 and the fixture's 3", companies, err)
 	}
 	admins, err := model.Query[models.User]().WhereEq("email", "admin@example.com").Count(ctx)
 	if err != nil || admins != 1 {

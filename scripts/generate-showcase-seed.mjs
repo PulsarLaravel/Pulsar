@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -50,9 +51,19 @@ function iso(time) {
     return new Date(time).toISOString().replace('.000Z', 'Z')
 }
 
+const formatters = new Map()
+
+function formatter(timezone) {
+    if (!formatters.has(timezone)) {
+        formatters.set(timezone, new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+    }
+
+    return formatters.get(timezone)
+}
+
 function offsetAt(time, timezone) {
     const parts = Object.fromEntries(
-        new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        formatter(timezone)
             .formatToParts(new Date(time))
             .map((part) => [part.type, part.value]),
     )
@@ -114,6 +125,41 @@ const CITIES = {
     'Honolulu': ['Pacific/Honolulu', '+1 808'],
     'Cancún': ['America/Cancun', '+52 998'],
     'Palo Alto': ['America/Los_Angeles', '+1 650'],
+    'Atlanta': ['America/New_York', '+1 404'],
+    'Philadelphia': ['America/New_York', '+1 215'],
+    'Dallas': ['America/Chicago', '+1 214'],
+    'Minneapolis': ['America/Chicago', '+1 612'],
+    'Nashville': ['America/Chicago', '+1 615'],
+    'Phoenix': ['America/Phoenix', '+1 602'],
+    'Salt Lake City': ['America/Denver', '+1 801'],
+    'Portland': ['America/Los_Angeles', '+1 503'],
+    'Vancouver': ['America/Vancouver', '+1 604'],
+    'Montreal': ['America/Toronto', '+1 514'],
+    'Mexico City': ['America/Mexico_City', '+52 55'],
+    'Buenos Aires': ['America/Argentina/Buenos_Aires', '+54 11'],
+    'Madrid': ['Europe/Madrid', '+34 91'],
+    'Barcelona': ['Europe/Madrid', '+34 93'],
+    'Lisbon': ['Europe/Lisbon', '+351 21'],
+    'Amsterdam': ['Europe/Amsterdam', '+31 20'],
+    'Brussels': ['Europe/Brussels', '+32 2'],
+    'Zurich': ['Europe/Zurich', '+41 44'],
+    'Vienna': ['Europe/Vienna', '+43 1'],
+    'Munich': ['Europe/Berlin', '+49 89'],
+    'Berlin': ['Europe/Berlin', '+49 30'],
+    'Copenhagen': ['Europe/Copenhagen', '+45 33'],
+    'Stockholm': ['Europe/Stockholm', '+46 8'],
+    'Oslo': ['Europe/Oslo', '+47 22'],
+    'Edinburgh': ['Europe/London', '+44 131'],
+    'Manchester': ['Europe/London', '+44 161'],
+    'Dubai': ['Asia/Dubai', '+971 4'],
+    'Tokyo': ['Asia/Tokyo', '+81 3'],
+    'Hong Kong': ['Asia/Hong_Kong', '+852 2'],
+    'Seoul': ['Asia/Seoul', '+82 2'],
+    'Mumbai': ['Asia/Kolkata', '+91 22'],
+    'Sydney': ['Australia/Sydney', '+61 2'],
+    'Melbourne': ['Australia/Melbourne', '+61 3'],
+    'Auckland': ['Pacific/Auckland', '+64 9'],
+    'Cape Town': ['Africa/Johannesburg', '+27 21'],
 }
 
 const STREETS = ['Airport Blvd', 'Harbor Dr', 'Commerce St', 'Terminal Rd', 'Market St', 'Park Ave', 'Riverside Dr', 'Kingsway', 'Station Rd', 'Bay St', 'Grand Ave', 'Lakeshore Dr']
@@ -173,6 +219,35 @@ function phone(prefix) {
     return `${prefix} 555 ${String(between(1000, 9999))}`
 }
 
+const COMPANY_COUNT = 50
+
+const NAME_STEMS = ['Northgate', 'Pinecrest', 'Redwood', 'Stonebridge', 'Clearwater', 'Brightwell', 'Summit', 'Oakhaven', 'Falconer', 'Granite', 'Westbrook', 'Evergreen', 'Keystone', 'Sterling', 'Crescent', 'Riverbend', 'Ashford', 'Bayview', 'Cobalt', 'Driftwood', 'Elmstead', 'Foxglove', 'Goldcrest', 'Highmark', 'Juniper', 'Kestrel', 'Larkspur', 'Maplewood', 'Nimbus', 'Orchard', 'Peregrine', 'Quayside', 'Ravenscroft', 'Saltmarsh', 'Tidewater', 'Upland', 'Verity', 'Willowbrook', 'Yarrow', 'Zenith', 'Beacon', 'Cedarline', 'Ember', 'Fairhaven']
+
+const NAME_SECTORS = ['Logistics', 'Health', 'Capital', 'Insurance', 'Pharmaceuticals', 'Engineering', 'Foods', 'Robotics', 'Semiconductors', 'Hospitality', 'Legal', 'Consulting', 'Biotech', 'Shipping', 'Energy', 'Telecom', 'Retail', 'Studios', 'Holdings', 'Partners', 'Software', 'Aviation', 'Realty', 'Wealth Management', 'Labs', 'Motors', 'Systems', 'Advisory', 'Group', 'Ventures']
+
+const AREAS = ['Airport', 'Downtown', 'Central Station', 'Harbourfront', 'Business District', 'Old Town', 'Convention Center', 'Tech Park', 'Riverside', 'Uptown', 'Midtown', 'Waterfront', 'Financial District', 'West End']
+
+function withExtraSites(company) {
+    const [name, contact, domain, sites] = company
+    const taken = sites.map(([city]) => city)
+    const extra = sample(Object.keys(CITIES).filter((city) => !taken.includes(city)), Math.min(between(1, 2), 6 - sites.length))
+
+    return [name, contact, domain, [...sites, ...extra.map((city) => [city, `${city} ${pick(AREAS)}`])]]
+}
+
+function generatedCompanies(count) {
+    const cities = Object.keys(CITIES)
+
+    return sample(NAME_STEMS, count).map((stem) => [
+        `${stem} ${pick(NAME_SECTORS)}`,
+        chance(0.15)
+            ? `Dr. ${person()}`
+            : person(),
+        stem.toLowerCase(),
+        sample(cities, between(3, 6)).map((city) => [city, `${city} ${pick(AREAS)}`]),
+    ])
+}
+
 const seed = {
     seed_now: fleet.seed_now,
     opening_hours: fleet.opening_hours,
@@ -197,6 +272,8 @@ const ids = {
     reservation: nextId(fleet.reservations),
 }
 
+COMPANIES.splice(0, COMPANIES.length, ...COMPANIES.map(withExtraSites), ...generatedCompanies(COMPANY_COUNT - COMPANIES.length))
+
 const busy = new Map()
 
 function isFree(key, starts, ends) {
@@ -204,7 +281,10 @@ function isFree(key, starts, ends) {
 }
 
 function hold(key, starts, ends) {
-    busy.set(key, [...(busy.get(key) ?? []), [starts, ends]])
+    if (!busy.has(key)) {
+        busy.set(key, [])
+    }
+    busy.get(key).push([starts, ends])
 }
 
 const usedEmails = new Set(fleet.users.map((user) => user.email).concat(fleet.drivers.map((driver) => driver.email)))
@@ -250,7 +330,7 @@ for (const [name, contact, domain, sites] of COMPANIES) {
         seed.locations.push(location)
 
         const drivers = []
-        for (let count = between(2, 5); count > 0; count -= 1) {
+        for (let count = between(3, 7); count > 0; count -= 1) {
             const fullName = person()
             const driver = {
                 id: ids.driver++,
@@ -272,7 +352,7 @@ for (const [name, contact, domain, sites] of COMPANIES) {
             }
         }
 
-        for (let count = between(5, 12); count > 0; count -= 1) {
+        for (let count = between(8, 16); count > 0; count -= 1) {
             const [make, model, vinPrefix, fuel, seats] = pick(VEHICLES)
             const vehicle = {
                 id: ids.vehicle++,
@@ -401,6 +481,7 @@ entries.forEach(([key, value], index) => {
 })
 lines.push('}')
 
-writeFileSync(join(root, 'docs/showcase-seed.json'), `${lines.join('\n')}\n`)
+writeFileSync(join(root, 'docs/showcase-seed.json.gz'), gzipSync(`${lines.join('\n')}\n`, { level: 9 }))
+rmSync(join(root, 'docs/showcase-seed.json'), { force: true })
 
 console.log(Object.fromEntries(Object.entries(seed).filter(([, value]) => Array.isArray(value)).map(([key, value]) => [key, value.length])))

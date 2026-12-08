@@ -89,27 +89,36 @@ func seedDataset(ctx context.Context, seed fleetSeed, validate bool) error {
 		seed.Users[index].EmailVerifiedAt = &seed.SeedNow
 	}
 
-	if err := createAll(ctx, seed.Companies); err != nil {
+	if err := writeAll(ctx, seed.Companies, validate); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Locations); err != nil {
+	if err := writeAll(ctx, seed.Locations, validate); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Vehicles); err != nil {
+	if err := writeAll(ctx, seed.Vehicles, validate); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Drivers); err != nil {
+	if err := writeAll(ctx, seed.Drivers, validate); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Users); err != nil {
+	if err := writeAll(ctx, seed.Users, validate); err != nil {
 		return err
 	}
-	if err := createAll(ctx, seed.Unavailabilities); err != nil {
+	if err := writeAll(ctx, seed.Unavailabilities, validate); err != nil {
 		return err
 	}
 
-	for _, reservation := range seed.Reservations {
-		if err := seedReservation(ctx, reservation, validate); err != nil {
+	if validate {
+		for _, reservation := range seed.Reservations {
+			if err := seedReservation(ctx, reservation, validate); err != nil {
+				return err
+			}
+		}
+	} else {
+		for index := range seed.Reservations {
+			checkedOut(&seed.Reservations[index])
+		}
+		if err := model.InsertMany(ctx, seed.Reservations); err != nil {
 			return err
 		}
 	}
@@ -164,6 +173,15 @@ func seedReservation(ctx context.Context, reservation models.Reservation, valida
 		}
 	}
 
+	checkedOut(&reservation)
+
+	return model.Create(ctx, &reservation)
+}
+
+// checkedOut fills in the check-out and check-in a reservation's status
+// implies: active and completed bookings left on a full tank, and
+// completed ones came back at 85%.
+func checkedOut(reservation *models.Reservation) {
 	fullTank, returnedFuel := int64(100), int64(85)
 	if reservation.Status == "active" || reservation.Status == "completed" {
 		reservation.CheckOutAt = &reservation.StartsAt
@@ -173,7 +191,16 @@ func seedReservation(ctx context.Context, reservation models.Reservation, valida
 		reservation.CheckInAt = &reservation.EndsAt
 		reservation.CheckInFuel = &returnedFuel
 	}
-	return model.Create(ctx, &reservation)
+}
+
+// writeAll creates the fixture's rows one model at a time, and inserts a
+// big dataset's in multi-row statements.
+func writeAll[M any](ctx context.Context, rows []M, oneByOne bool) error {
+	if oneByOne {
+		return createAll(ctx, rows)
+	}
+
+	return model.InsertMany(ctx, rows)
 }
 
 func createAll[M any](ctx context.Context, rows []M) error {
