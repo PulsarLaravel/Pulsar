@@ -152,7 +152,7 @@ lower case.
 | number `max` | `The {label} field must not be greater than {max}.` |
 | select | `The selected {label} is invalid.` |
 | unique | `The {label} has already been taken.` |
-| type | `The {label} field must be a whole number.` / `… must be a text value.` (plan 1's coercion) |
+| type | `The {label} field must be a whole number.` / `… must be a text value.` (a value that can't be read as the field's type) |
 | login failure | `email`: `These credentials do not match our records.` |
 | login throttle | `email`: `Too many login attempts. Please try again in {seconds} seconds.` |
 
