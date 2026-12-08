@@ -48,7 +48,14 @@ type relationLink struct {
 	via        string
 }
 
-type relationParams func(attribute string) (string, pagination.Page)
+type relationQuery struct {
+	search    string
+	page      pagination.Page
+	sort      string
+	direction string
+}
+
+type relationParams func(attribute string) relationQuery
 
 type viaParent struct {
 	key string
@@ -286,7 +293,7 @@ func relationOptions(ctx context.Context, field Field) ([]map[string]any, error)
 	return optionMaps(options), nil
 }
 
-func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, parentID int64, search string, page pagination.Page) (map[string]any, error) {
+func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, parentID int64, params relationQuery) (map[string]any, error) {
 	query, err := res.scoped(ctx)
 	if err != nil {
 		return nil, err
@@ -295,7 +302,11 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 	if link.typeColumn != "" {
 		query = query.WhereEq(link.typeColumn, link.typeValue)
 	}
-	paginator, err := res.searched(query, search).OrderByDesc("id").Paginate(ctx, page)
+	shown := slices.DeleteFunc(slices.Clone(res.Fields), func(field Field) bool {
+		return field.attribute == link.hide
+	})
+	sort := declaredSort(shown, params.sort, params.direction)
+	paginator, err := sortedBy(res.searched(query, params.search), sort).OrderByDesc("id").Paginate(ctx, params.page)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +338,8 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 		"fields":      fields,
 		"rows":        rows,
 		"pagination":  map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
-		"search":      search,
+		"search":      params.search,
+		"sort":        sort.prop(),
 		"create_href": createHref,
 	}, nil
 }
@@ -356,9 +368,9 @@ func (res Resource[M, U]) relationProps(ctx context.Context, id int64, params re
 			hidden[field.attribute] = true
 			continue
 		}
-		search, page := params(field.attribute)
+		query := params(field.attribute)
 		load := func(ctx context.Context) (map[string]any, error) {
-			return target.relationIndex(ctx, link, id, search, page)
+			return target.relationIndex(ctx, link, id, query)
 		}
 		if field.collapsed || field.tab != "" {
 			props["relations."+field.attribute] = inertia.Optional(load)

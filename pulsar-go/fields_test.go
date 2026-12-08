@@ -52,7 +52,7 @@ func TestDescriptorShapes(t *testing.T) {
 			name:  "grouped number with a suffix",
 			field: Number("Mileage", "mileage").Required().Min(0).Suffix("mi").Grouped(),
 			want: map[string]any{
-				"attribute": "mileage", "label": "Mileage", "component": "number", "required": true,
+				"attribute": "mileage", "label": "Mileage", "component": "number", "required": true, "sortable": true,
 				"min": int64(0), "suffix": "mi", "grouped": true,
 				"visibility": map[string]bool{"index": true, "detail": true, "form": true},
 			},
@@ -61,7 +61,7 @@ func TestDescriptorShapes(t *testing.T) {
 			name:  "plain number",
 			field: Number("Year", "year"),
 			want: map[string]any{
-				"attribute": "year", "label": "Year", "component": "number", "required": false,
+				"attribute": "year", "label": "Year", "component": "number", "required": false, "sortable": true,
 				"visibility": map[string]bool{"index": true, "detail": true, "form": true},
 			},
 		},
@@ -69,7 +69,7 @@ func TestDescriptorShapes(t *testing.T) {
 			name:  "datetime is read-only",
 			field: DateTime("Updated", "updated_at"),
 			want: map[string]any{
-				"attribute": "updated_at", "label": "Updated", "component": "datetime", "required": false,
+				"attribute": "updated_at", "label": "Updated", "component": "datetime", "required": false, "sortable": true,
 				"visibility": map[string]bool{"index": true, "detail": true, "form": false},
 			},
 		},
@@ -77,7 +77,7 @@ func TestDescriptorShapes(t *testing.T) {
 			name:  "select lists its options",
 			field: Select("Fuel", "fuel_type", noOptions),
 			want: map[string]any{
-				"attribute": "fuel_type", "label": "Fuel", "component": "select", "required": false,
+				"attribute": "fuel_type", "label": "Fuel", "component": "select", "required": false, "sortable": true,
 				"options":    []map[string]any{{"value": "ev", "label": "EV"}},
 				"visibility": map[string]bool{"index": true, "detail": true, "form": true},
 			},

@@ -325,8 +325,8 @@ func (res Resource[M, U]) actionTool(action Action[M, U], prefix, many string, s
 	}
 }
 
-func firstRelationPages(string) (string, pagination.Page) {
-	return "", pagination.Page{Number: 1, Size: relationPerPage}
+func firstRelationPages(string) relationQuery {
+	return relationQuery{page: pagination.Page{Number: 1, Size: relationPerPage}}
 }
 
 func (res Resource[M, U]) recordTitle(ctx context.Context, id int64) (string, bool, error) {

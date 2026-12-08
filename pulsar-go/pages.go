@@ -93,8 +93,15 @@ func (p *Panel) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	props, crumb, err := definition.show(r.Context(), id, func(attribute string) (string, pagination.Page) {
-		return r.URL.Query().Get(attribute + "_search"), r.PageNamed(attribute+"_page", relationPerPage)
+	props, crumb, err := definition.show(r.Context(), id, func(attribute string) relationQuery {
+		query := r.URL.Query()
+
+		return relationQuery{
+			search:    query.Get(attribute + "_search"),
+			page:      r.PageNamed(attribute+"_page", relationPerPage),
+			sort:      query.Get(attribute + "_sort"),
+			direction: query.Get(attribute + "_direction"),
+		}
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -281,7 +288,6 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		if err != nil {
 			return nil, err
 		}
-		query = lens.ordered(query)
 		if lens.Fields != nil {
 			view.Fields = lens.Fields
 		}
@@ -290,7 +296,12 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	if err != nil {
 		return nil, err
 	}
-	paginator, err := res.searched(query, search).OrderByDesc("id").Paginate(ctx, page)
+	sort := declaredSort(view.Fields, params.Get("sort"), params.Get("direction"))
+	query = res.searched(query, search)
+	if sort == nil && lens != nil {
+		query = lens.ordered(query)
+	}
+	paginator, err := sortedBy(query, sort).OrderByDesc("id").Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -324,6 +335,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"rows":       rows,
 		"pagination": map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":     search,
+		"sort":       sort.prop(),
 		"filters":    filters,
 		"lenses":     res.lensLinks(ctx),
 		"actions":    actions,

@@ -32,6 +32,7 @@ type Field struct {
 	grouped    bool
 	unique     bool
 	searchable bool
+	unsortable bool
 	options    func(ctx context.Context) ([]Option, error)
 	messages   map[string]string
 	hideIndex  bool
@@ -400,6 +401,12 @@ func (f Field) Searchable() Field {
 	return f
 }
 
+func (f Field) Sortable(on bool) Field {
+	f.unsortable = !on
+
+	return f
+}
+
 func (f Field) HideFromIndex() Field {
 	f.hideIndex = true
 
@@ -454,6 +461,7 @@ func (f Field) Descriptor(ctx context.Context) (map[string]any, error) {
 		"label":     f.label,
 		"component": f.component,
 		"required":  f.required,
+		"sortable":  f.sortable(),
 		"visibility": map[string]bool{
 			"index":  !f.hideIndex,
 			"detail": !f.hideDetail,
