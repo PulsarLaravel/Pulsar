@@ -71,22 +71,17 @@ export function useNotifications(config: PanelNotifications, live: PanelLive | n
         if (!live) {
             return;
         }
-        let stop: () => void;
-        try {
-            stop = subscribePrivate(
-                `panel.notifications.${userId}`,
-                'panel.notified',
-                () => void refreshLatest.current(),
-                (now) => {
-                    setConnected(now);
-                    if (now) {
-                        void refreshLatest.current();
-                    }
-                },
-            );
-        } catch {
-            return;
-        }
+        const stop = subscribePrivate(
+            `panel.notifications.${userId}`,
+            'panel.notified',
+            () => void refreshLatest.current(),
+            (now) => {
+                setConnected(now);
+                if (now) {
+                    void refreshLatest.current();
+                }
+            },
+        );
 
         return () => {
             stop();

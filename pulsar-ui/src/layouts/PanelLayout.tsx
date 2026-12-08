@@ -18,13 +18,13 @@ import type { Breadcrumb, Filter, SharedProps, TeamContext } from '@/protocol';
 
 function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
     if (team.options.length < 2) {
-        return <span className="truncate text-[13px] font-medium">{team.current?.label}</span>;
+        return <span className="max-w-44 shrink-0 truncate text-[13px] font-medium">{team.current?.label}</span>;
     }
 
     return (
         <NativeSelect
             aria-label="Team"
-            className="h-7 w-auto [field-sizing:content] border-0 bg-transparent pr-7 pl-1.5 text-[13px] font-medium shadow-none hover:bg-muted"
+            className="h-7 w-auto max-w-44 shrink-0 [field-sizing:content] border-0 bg-transparent pr-7 pl-1.5 text-[13px] font-medium shadow-none hover:bg-muted"
             value={team.current?.id ?? ''}
             onChange={(event) => router.post(`${path}/team`, { team: event.target.value })}
         >
@@ -68,11 +68,11 @@ function UserMenu({ name, email, tokensUrl, logout }: { name?: string; email?: s
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <button type="button" aria-label="Account" className="flex items-center gap-2 rounded-md py-1 pr-2 pl-1 text-[13px] hover:bg-muted">
-                    <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-foreground text-[11px] font-semibold text-background">
+                <button type="button" aria-label="Account" className="flex shrink-0 items-center gap-2 rounded-md py-1 pr-2 pl-1 text-[13px] hover:bg-muted">
+                    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground text-[11px] font-semibold text-background">
                         {initials(name ?? '?')}
                     </span>
-                    {name && <span className="hidden font-medium sm:inline">{name}</span>}
+                    {name && <span className="hidden max-w-32 truncate font-medium whitespace-nowrap xl:inline">{name}</span>}
                     <ChevronsUpDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
                 </button>
             </PopoverTrigger>
@@ -171,25 +171,33 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                             ? <PanelLeftOpen aria-hidden="true" className="size-4" />
                             : <PanelLeftClose aria-hidden="true" className="size-4" />}
                     </Button>
-                    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[13px] whitespace-nowrap">
                         {team && (
                             <>
                                 <TeamSwitcher team={team} path={panel.path} />
-                                <span aria-hidden="true" className="text-border">/</span>
+                                <span aria-hidden="true" className="shrink-0 text-border">/</span>
                             </>
                         )}
                         {breadcrumbs
                             ? <Breadcrumbs items={breadcrumbs} />
                             : <span aria-current="page" className="truncate text-muted-foreground">{title}</span>}
                     </nav>
-                    <div className="ml-auto flex items-center gap-2">
-                        <div className="w-72">
+                    <div className="ml-auto flex min-w-0 items-center gap-2">
+                        <div className="w-44 min-w-32 shrink xl:w-56 2xl:w-72">
                             <GlobalSearch panelPath={panel.path} />
                         </div>
                         {panel.ai_url && (
-                            <Button type="button" variant="outline" size="sm" onClick={() => setAssisting((open) => !open)}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                aria-label="Assistant"
+                                title="Assistant"
+                                className="shrink-0"
+                                onClick={() => setAssisting((open) => !open)}
+                            >
                                 <Sparkles aria-hidden="true" className="size-4" />
-                                Assistant
+                                <span className="hidden xl:inline">Assistant</span>
                             </Button>
                         )}
                         <ThemeMenu />

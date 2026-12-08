@@ -110,7 +110,7 @@ export function NotificationBell({ config, live, userId, team, panelPath }: Noti
                         size="icon"
                         aria-label={`Notifications, ${unread} unread`}
                         title="Notifications"
-                        className="relative size-8 text-muted-foreground"
+                        className="relative size-8 shrink-0 text-muted-foreground"
                     >
                         <Bell aria-hidden="true" className="size-4" />
                         {unread > 0 && (

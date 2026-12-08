@@ -42,7 +42,7 @@ export function ThemeMenu() {
                     size="icon"
                     aria-label={`Theme: ${current.label}`}
                     title={`Theme: ${current.label}`}
-                    className="size-8 text-muted-foreground"
+                    className="size-8 shrink-0 text-muted-foreground"
                 >
                     <current.Icon aria-hidden="true" className="size-4" />
                 </Button>

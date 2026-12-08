@@ -125,3 +125,25 @@ test('the theme button sits before the account menu', () => {
     const account = screen.getByRole('button', { name: 'Account' });
     expect(theme.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+test('the bell sits between the theme button and the account menu, and hides without notifications', () => {
+    const { unmount } = dashboardIn(null);
+
+    const theme = screen.getByRole('button', { name: /^Theme:/ });
+    const bell = screen.getByRole('button', { name: /^Notifications, / });
+    const account = screen.getByRole('button', { name: 'Account' });
+    expect(theme.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bell.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    renderPage('Panel/Dashboard', Dashboard, { ...example<DashboardProps>('Panel/Dashboard'), notifications: null });
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument();
+});
+
+test('a crowded header truncates instead of wrapping', () => {
+    dashboardIn({ current: acme, options: [acme, globex] });
+
+    expect(within(screen.getByRole('button', { name: 'Account' })).getByText('Ada Admin')).toHaveClass('truncate', 'whitespace-nowrap');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveClass('min-w-0', 'flex-1', 'overflow-hidden', 'whitespace-nowrap');
+    expect(screen.getByRole('combobox', { name: /search/i }).parentElement?.parentElement).toHaveClass('min-w-32', 'shrink');
+});

@@ -104,7 +104,14 @@ export function subscribePrivate(
     onEvent: () => void,
     onState: (connected: boolean) => void,
 ): () => void {
-    const echo = resolveEcho();
+    let echo: Echo<'reverb'>;
+    try {
+        echo = resolveEcho();
+    } catch {
+        onState(false);
+
+        return () => {};
+    }
     const connection = echo.connector.pusher.connection;
     const changed = ({ current }: { current: string }) => {
         if (current !== 'connected') {

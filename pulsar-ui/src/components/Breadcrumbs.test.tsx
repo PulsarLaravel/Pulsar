@@ -46,3 +46,13 @@ test('a page without breadcrumbs shows its title in the trail', () => {
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(trail).getByText('Tokens')).toHaveAttribute('aria-current', 'page');
 });
+
+test('middle breadcrumbs collapse on narrower screens and the ends stay', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Companies' })).not.toHaveClass('hidden');
+    expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toHaveClass('hidden', '2xl:inline');
+    expect(within(trail).getByText('FLT-0001')).not.toHaveClass('hidden');
+    expect(within(trail).getByText('…')).toHaveClass('2xl:hidden');
+});
