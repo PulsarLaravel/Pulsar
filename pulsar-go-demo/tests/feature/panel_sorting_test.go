@@ -34,12 +34,35 @@ func reversed(ids []float64) []float64 {
 	return flipped
 }
 
-func sortableOf(t *testing.T, fields []any, attribute string) any {
+// asType reads a decoded prop as T, failing the test, rather than panicking,
+// when it is something else.
+func asType[T any](t *testing.T, value any, what string) T {
 	t.Helper()
+	typed, ok := value.(T)
+	if !ok {
+		var zero T
+		t.Fatalf("%s = %#v, want a %T", what, value, zero)
+	}
+
+	return typed
+}
+
+func fieldsOf(t *testing.T, page inertiaPage) []map[string]any {
+	t.Helper()
+	fields := []map[string]any{}
+	for index, field := range asType[[]any](t, page.Props["fields"], "fields") {
+		fields = append(fields, asType[map[string]any](t, field, fmt.Sprintf("fields[%d]", index)))
+	}
+
+	return fields
+}
+
+func sortableOf(t *testing.T, page inertiaPage, attribute string) any {
+	t.Helper()
+	fields := fieldsOf(t, page)
 	for _, field := range fields {
-		descriptor := field.(map[string]any)
-		if descriptor["attribute"] == attribute {
-			return descriptor["sortable"]
+		if field["attribute"] == attribute {
+			return field["sortable"]
 		}
 	}
 	t.Fatalf("no %q field in %v", attribute, fields)
@@ -79,9 +102,8 @@ func TestIndexWithoutASortIsNewestFirstAndSaysSo(t *testing.T) {
 	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}) {
 		t.Fatalf("rows = %v, want newest first", ids)
 	}
-	fields := page.Props["fields"].([]any)
 	for attribute, want := range map[string]bool{"make": true, "mileage": true, "location_id": true, "status": true} {
-		if got := sortableOf(t, fields, attribute); got != want {
+		if got := sortableOf(t, page, attribute); got != want {
 			t.Fatalf("%s sortable = %v, want %v", attribute, got, want)
 		}
 	}
@@ -154,7 +176,7 @@ func TestAFieldTurnedUnsortableIsIgnored(t *testing.T) {
 	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}) {
 		t.Fatalf("rows = %v, want the default order", ids)
 	}
-	if sortable := sortableOf(t, page.Props["fields"].([]any), "mileage"); sortable != false {
+	if sortable := sortableOf(t, page, "mileage"); sortable != false {
 		t.Fatalf("mileage sortable = %v, want false", sortable)
 	}
 }
@@ -187,13 +209,13 @@ func TestSortingByARepeatedValueNeverRepeatsARowAcrossPages(t *testing.T) {
 			t.Fatalf("vehicle %v is on both pages", row["id"])
 		}
 		seen[row["id"]] = true
-		status := row["values"].(map[string]any)["status"].(string)
+		status := asType[string](t, asType[map[string]any](t, row["values"], "values")["status"], "status")
 		if status < previous {
 			t.Fatalf("status %q follows %q", status, previous)
 		}
 		previous = status
 	}
-	if first[0]["id"].(float64) <= first[1]["id"].(float64) {
+	if asType[float64](t, first[0]["id"], "id") <= asType[float64](t, first[1]["id"], "id") {
 		t.Fatalf("equal statuses should be newest first, got %v then %v", first[0]["id"], first[1]["id"])
 	}
 }
@@ -291,7 +313,7 @@ func TestTranslatableFieldsDoNotSort(t *testing.T) {
 	acting := client.ActingAs(&admin)
 
 	detail := visitPanelPage(t, acting, "/admin/resources/locations/1")
-	if sortable := sortableOf(t, detail.Props["fields"].([]any), "pickup_instructions"); sortable != false {
+	if sortable := sortableOf(t, detail, "pickup_instructions"); sortable != false {
 		t.Fatalf("pickup_instructions sortable = %v, want false", sortable)
 	}
 
@@ -311,10 +333,10 @@ func TestUserTitleDoesNotSort(t *testing.T) {
 	acting := client.ActingAs(&admin)
 
 	plain := visitPanelPage(t, acting, "/admin/resources/users")
-	if sortable := sortableOf(t, plain.Props["fields"].([]any), "title"); sortable != false {
+	if sortable := sortableOf(t, plain, "title"); sortable != false {
 		t.Fatalf("title sortable = %v, want false", sortable)
 	}
-	if sortable := sortableOf(t, plain.Props["fields"].([]any), "name"); sortable != true {
+	if sortable := sortableOf(t, plain, "name"); sortable != true {
 		t.Fatalf("name sortable = %v, want true", sortable)
 	}
 
@@ -332,10 +354,16 @@ func TestEveryOtherColumnOnTheVehiclesIndexSorts(t *testing.T) {
 
 	page := sortedVehicles(t, client, "")
 
-	for _, attribute := range []string{"year", "make", "model", "license_plate", "location_id", "mileage", "fuel_type", "status", "updated_at"} {
-		if sortable := sortableOf(t, page.Props["fields"].([]any), attribute); sortable != true {
-			t.Fatalf("%s sortable = %v, want true", attribute, sortable)
+	attributes := []string{}
+	for _, field := range fieldsOf(t, page) {
+		attribute := asType[string](t, field["attribute"], "attribute")
+		attributes = append(attributes, attribute)
+		if sortable := asType[bool](t, field["sortable"], attribute+" sortable"); !sortable {
+			t.Errorf("%s sortable = false, want true", attribute)
 		}
+	}
+	if want := []string{"year", "make", "model", "license_plate", "location_id", "mileage", "fuel_type", "status", "updated_at"}; !slices.Equal(attributes, want) {
+		t.Fatalf("index columns = %v, want %v", attributes, want)
 	}
 }
 
@@ -538,7 +566,7 @@ func TestATenantSortsOnlyTheirOwnRows(t *testing.T) {
 	if ids := rowIDsOf(rowsOf(t, descending)); !slices.Equal(ids, []float64{2, 5, 4, 1, 3}) {
 		t.Errorf("rows = %v, want Acme's vehicles, highest mileage first", ids)
 	}
-	if total := descending.Props["pagination"].(map[string]any)["total"]; total != float64(5) {
+	if total := asType[map[string]any](t, descending.Props["pagination"], "pagination")["total"]; total != float64(5) {
 		t.Errorf("total = %v, want 5", total)
 	}
 
