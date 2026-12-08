@@ -227,6 +227,25 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self
     }
 
+    /// Registers `R` in place of the resource already registered under its key,
+    /// keeping its place in the menu, or adds it when none is. A test can take
+    /// an app's real panel and swap one resource for a variant this way.
+    pub fn replacing_resource<R: Resource<User = U>>(mut self) -> Self
+    where
+        u64: laravel::model::ComparableTo<<R::Model as laravel::model::Model>::Key>,
+    {
+        let replacement: Arc<dyn ErasedResource<U>> = Arc::new(Erased::<R>::default());
+        match self
+            .resources
+            .iter()
+            .position(|resource| resource.key() == R::KEY)
+        {
+            Some(index) => self.resources[index] = replacement,
+            None => self.resources.push(replacement),
+        }
+        self
+    }
+
     pub fn teams<F, Fut>(mut self, teams: F) -> Self
     where
         F: Fn(U) -> Fut + Send + Sync + 'static,
