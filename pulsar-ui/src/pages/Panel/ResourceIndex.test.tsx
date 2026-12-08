@@ -299,7 +299,7 @@ test('clearing a search clears the bulk selection and drops the search from the 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search Cars' }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search Cars' }), '{Enter}');
 
-    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?', expect.anything());
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars', expect.anything());
     expect(screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0);
 });
 
@@ -365,7 +365,7 @@ test.each([
 
 test.each([
     ['ascending', 'asc' as const, '/admin/resources/cars?sort=year&direction=desc'],
-    ['descending', 'desc' as const, '/admin/resources/cars?'],
+    ['descending', 'desc' as const, '/admin/resources/cars'],
 ])('after a fresh load onto a chosen %s sort, another column moves on in its cycle', async (_name, direction, url) => {
     const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, {
         ...props(),

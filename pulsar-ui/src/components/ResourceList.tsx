@@ -26,7 +26,9 @@ export function listUrl(base: string, search: string, filters: Record<string, st
         params.set('page', String(page));
     }
 
-    return `${base}?${params}`;
+    const query = params.toString();
+
+    return query === '' ? base : `${base}?${query}`;
 }
 
 type ResourceListProps = ResourceIndexProps & {

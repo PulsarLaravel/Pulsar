@@ -1,7 +1,7 @@
+import { mergeDataIntoQueryString } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mergeDataIntoQueryString } from '@inertiajs/core';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import ResourceDetail from '@/pages/Panel/ResourceDetail';
