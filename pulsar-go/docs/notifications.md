@@ -6,7 +6,9 @@ read, delete or clear them. They're stored in the database, so they survive a re
 ## Install
 
 The `panel_notifications` table ships with the package. Plain `laravel migrate` creates it, so there's nothing to register.
-An app that already runs Pulsar must run the migration once after updating. Until it runs, the bell has no table to read.
+
+> **Run `laravel migrate` before you load the panel after upgrading.** An app that already runs Pulsar gets the table
+> from this migration. Until it runs, every signed-in panel page fails with `no such table: panel_notifications`.
 
 ## Opting a user in
 
@@ -73,7 +75,7 @@ When [live pages](live.md) are on and Reverb is running, sending a notification 
 authorized request, so the notification text never travels over the socket. A user may only join their own channel.
 A failed ping is reported and never fails the send.
 
-Without Reverb the bell still works by polling. Every N seconds, the browser asks for the unread count, but only while the tab is visible and
+Without Reverb the bell still works by polling. Every N seconds, the browser fetches the list, but only while the tab is visible and
 the socket isn't connected. The interval is 15 seconds by default and can't go below 1:
 
 ```go
