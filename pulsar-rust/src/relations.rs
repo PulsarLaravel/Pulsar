@@ -5,7 +5,7 @@ use laravel::auth::Authenticatable;
 use laravel::model::{Column, ComparableTo, Model};
 use serde_json::{Value, json};
 
-use crate::field::SelectOption;
+use crate::field::{SelectOption, qualified};
 use crate::resource::{BoxFuture, Link, Resource, relation_index};
 
 #[derive(Default)]
@@ -141,7 +141,7 @@ impl<U: Authenticatable> Children<U> {
             index: Arc::new(move |user, query| {
                 let link = Link {
                     hide: foreign_key,
-                    conditions: vec![laravel::db::col(foreign_key).eq(query.parent_id)],
+                    conditions: vec![qualified::<R::Model>(foreign_key).eq(query.parent_id)],
                     creatable: true,
                 };
 
@@ -203,8 +203,8 @@ fn morph_link<R: Resource>(name: &'static str, query: &RelationQuery) -> laravel
     Ok(Link {
         hide: name,
         conditions: vec![
-            laravel::db::col(type_column).eq(value),
-            laravel::db::col(id_column).eq(query.parent_id),
+            qualified::<R::Model>(type_column).eq(value),
+            qualified::<R::Model>(id_column).eq(query.parent_id),
         ],
         creatable: false,
     })

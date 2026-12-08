@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::model::create;
@@ -186,9 +188,22 @@ async fn sorts_that_are_not_allowed_are_ignored(app: Application) -> laravel::Re
     Ok(())
 }
 
-struct MileageUnsortable;
+/// A change to the demo's vehicles resource, for one test's panel.
+trait VehiclesVariant: Send + Sync + 'static {
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
+    }
 
-impl Resource for MileageUnsortable {
+    fn narrow(query: Builder<Vehicle>) -> Builder<Vehicle> {
+        query
+    }
+}
+
+/// The demo's vehicles resource with a variant's fields and its scope narrowed
+/// by the variant.
+struct Vehicles<V>(PhantomData<fn() -> V>);
+
+impl<V: VehiclesVariant> Resource for Vehicles<V> {
     type Model = Vehicle;
     type User = User;
 
@@ -197,13 +212,7 @@ impl Resource for MileageUnsortable {
     const NAME: &'static str = VehiclesResource::NAME;
 
     fn fields() -> Vec<Field<Vehicle, User>> {
-        VehiclesResource::fields()
-            .into_iter()
-            .map(|field| match field.attribute {
-                "mileage" => field.sortable(false),
-                _ => field,
-            })
-            .collect()
+        V::fields()
     }
 
     fn query() -> Builder<Vehicle> {
@@ -231,7 +240,7 @@ impl Resource for MileageUnsortable {
     }
 
     async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
-        VehiclesResource::scope(user, query).await
+        Ok(V::narrow(VehiclesResource::scope(user, query).await?))
     }
 
     async fn view_any(user: &User) -> laravel::Result<Access> {
@@ -255,14 +264,77 @@ impl Resource for MileageUnsortable {
     }
 }
 
-fn app_with_mileage_unsortable() -> Application {
+/// The demo's locations resource. A has-many card reads through the resource
+/// type it names, so its vehicles card points at the variant.
+struct Locations<V>(PhantomData<fn() -> V>);
+
+impl<V: VehiclesVariant> Resource for Locations<V> {
+    type Model = Location;
+    type User = User;
+
+    const KEY: &'static str = LocationsResource::KEY;
+    const LABEL: &'static str = LocationsResource::LABEL;
+    const NAME: &'static str = LocationsResource::NAME;
+
+    fn fields() -> Vec<Field<Location, User>> {
+        LocationsResource::fields()
+            .into_iter()
+            .map(|field| match field.attribute {
+                "vehicles" => Field::has_many::<Vehicles<V>>("Vehicles", Vehicle::location_id),
+                _ => field,
+            })
+            .collect()
+    }
+
+    fn query() -> Builder<Location> {
+        LocationsResource::query()
+    }
+
+    fn record_id(location: &Location) -> u64 {
+        location.id
+    }
+
+    fn title(location: &Location) -> String {
+        LocationsResource::title(location)
+    }
+
+    async fn scope(user: &User, query: Builder<Location>) -> laravel::Result<Builder<Location>> {
+        LocationsResource::scope(user, query).await
+    }
+
+    async fn defaults(user: &User, values: laravel::db::Values) -> laravel::Result<laravel::db::Values> {
+        LocationsResource::defaults(user, values).await
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        LocationsResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<Access> {
+        LocationsResource::create(user).await
+    }
+
+    async fn update(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::update(user, location).await
+    }
+
+    async fn delete(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::delete(user, location).await
+    }
+
+    async fn view(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::view(user, location).await
+    }
+}
+
+fn app_with_vehicles<V: VehiclesVariant>() -> Application {
     let provider = panel::PanelServiceProvider::new()
         .name("Fleet Rust")
         .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<MileageUnsortable>()
+        .resource::<Vehicles<V>>()
         .resource::<CompaniesResource>()
         .resource::<DriversResource>()
-        .resource::<LocationsResource>()
+        .resource::<Locations<V>>()
         .resource::<ReservationsResource>()
         .resource::<UnavailabilitiesResource>()
         .resource::<UsersResource<FleetPermissions>>()
@@ -271,9 +343,28 @@ fn app_with_mileage_unsortable() -> Application {
         .permissions::<FleetPermissions>()
         .markdown()
         .teams(teams)
-        .gate(|_user: &User| panel::team_id().is_some());
+        .gate(|_user: &User| panel::team_id().is_some())
+        .spreadsheets(app::testing::json_spreadsheets());
 
     app::testing::configure_with(provider).create()
+}
+
+struct MileageUnsortable;
+
+impl VehiclesVariant for MileageUnsortable {
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
+            .into_iter()
+            .map(|field| match field.attribute {
+                "mileage" => field.sortable(false),
+                _ => field,
+            })
+            .collect()
+    }
+}
+
+fn app_with_mileage_unsortable() -> Application {
+    app_with_vehicles::<MileageUnsortable>()
 }
 
 #[laravel::test(app = app_with_mileage_unsortable)]
@@ -492,158 +583,21 @@ async fn every_other_column_on_the_vehicles_index_sorts(app: Application) -> lar
     Ok(())
 }
 
-/// The vehicles resource with a scope that hides the Teslas and lists by
-/// licence plate. Plates run FLT-0001 upward, so its order is oldest first:
-/// unlike both newest first and any mileage order.
-struct OrderedScopeVehicles;
+/// A scope that hides the Teslas and lists by licence plate. Plates run
+/// FLT-0001 upward, so its order is oldest first: unlike both newest first and
+/// any mileage order.
+struct OrderedScope;
 
-impl Resource for OrderedScopeVehicles {
-    type Model = Vehicle;
-    type User = User;
-
-    const KEY: &'static str = VehiclesResource::KEY;
-    const LABEL: &'static str = VehiclesResource::LABEL;
-    const NAME: &'static str = VehiclesResource::NAME;
-
-    fn fields() -> Vec<Field<Vehicle, User>> {
-        VehiclesResource::fields()
-    }
-
-    fn query() -> Builder<Vehicle> {
-        VehiclesResource::query()
-    }
-
-    fn actions() -> Vec<panel::Action<Vehicle, User>> {
-        VehiclesResource::actions()
-    }
-
-    fn filters() -> Vec<panel::Filter<Vehicle, User>> {
-        VehiclesResource::filters()
-    }
-
-    fn lenses() -> Vec<panel::Lens<Vehicle, User>> {
-        VehiclesResource::lenses()
-    }
-
-    fn record_id(vehicle: &Vehicle) -> u64 {
-        vehicle.id
-    }
-
-    fn title(vehicle: &Vehicle) -> String {
-        VehiclesResource::title(vehicle)
-    }
-
-    async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
-        Ok(VehiclesResource::scope(user, query)
-            .await?
+impl VehiclesVariant for OrderedScope {
+    fn narrow(query: Builder<Vehicle>) -> Builder<Vehicle> {
+        query
             .filter(Vehicle::make.ne("Tesla"))
-            .order_by(Vehicle::license_plate.asc()))
-    }
-
-    async fn view_any(user: &User) -> laravel::Result<Access> {
-        VehiclesResource::view_any(user).await
-    }
-
-    async fn create(user: &User) -> laravel::Result<Access> {
-        VehiclesResource::create(user).await
-    }
-
-    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
-        VehiclesResource::update(user, vehicle).await
-    }
-
-    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
-        VehiclesResource::delete(user, vehicle).await
-    }
-
-    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
-        VehiclesResource::view(user, vehicle).await
-    }
-}
-
-/// A has-many card reads through the resource type it names, so the locations
-/// resource has to point its vehicles card at the scoped vehicles.
-struct LocationsWithOrderedVehicles;
-
-impl Resource for LocationsWithOrderedVehicles {
-    type Model = Location;
-    type User = User;
-
-    const KEY: &'static str = LocationsResource::KEY;
-    const LABEL: &'static str = LocationsResource::LABEL;
-    const NAME: &'static str = LocationsResource::NAME;
-
-    fn fields() -> Vec<Field<Location, User>> {
-        LocationsResource::fields()
-            .into_iter()
-            .map(|field| match field.attribute {
-                "vehicles" => Field::has_many::<OrderedScopeVehicles>("Vehicles", Vehicle::location_id),
-                _ => field,
-            })
-            .collect()
-    }
-
-    fn query() -> Builder<Location> {
-        LocationsResource::query()
-    }
-
-    fn record_id(location: &Location) -> u64 {
-        location.id
-    }
-
-    fn title(location: &Location) -> String {
-        LocationsResource::title(location)
-    }
-
-    async fn scope(user: &User, query: Builder<Location>) -> laravel::Result<Builder<Location>> {
-        LocationsResource::scope(user, query).await
-    }
-
-    async fn defaults(user: &User, values: laravel::db::Values) -> laravel::Result<laravel::db::Values> {
-        LocationsResource::defaults(user, values).await
-    }
-
-    async fn view_any(user: &User) -> laravel::Result<Access> {
-        LocationsResource::view_any(user).await
-    }
-
-    async fn create(user: &User) -> laravel::Result<Access> {
-        LocationsResource::create(user).await
-    }
-
-    async fn update(user: &User, location: &Location) -> laravel::Result<Access> {
-        LocationsResource::update(user, location).await
-    }
-
-    async fn delete(user: &User, location: &Location) -> laravel::Result<Access> {
-        LocationsResource::delete(user, location).await
-    }
-
-    async fn view(user: &User, location: &Location) -> laravel::Result<Access> {
-        LocationsResource::view(user, location).await
+            .order_by(Vehicle::license_plate.asc())
     }
 }
 
 fn app_with_an_ordered_scope() -> Application {
-    let provider = panel::PanelServiceProvider::new()
-        .name("Fleet Rust")
-        .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
-        .resource::<OrderedScopeVehicles>()
-        .resource::<CompaniesResource>()
-        .resource::<DriversResource>()
-        .resource::<LocationsWithOrderedVehicles>()
-        .resource::<ReservationsResource>()
-        .resource::<UnavailabilitiesResource>()
-        .resource::<UsersResource<FleetPermissions>>()
-        .activity::<FleetActivity>()
-        .tool::<FindAvailableVehicles>()
-        .permissions::<FleetPermissions>()
-        .markdown()
-        .teams(teams)
-        .gate(|_user: &User| panel::team_id().is_some())
-        .spreadsheets(app::testing::json_spreadsheets());
-
-    app::testing::configure_with(provider).create()
+    app_with_vehicles::<OrderedScope>()
 }
 
 #[laravel::test(app = app_with_an_ordered_scope)]
@@ -709,6 +663,118 @@ async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::R
         exported_ids(&app, "/admin/resources/vehicles/export/csv?sort=mileage&direction=desc").await?,
         &by_mileage_desc,
     );
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}
+
+/// A scope that joins vehicles to themselves, so every column name is on two
+/// tables and only a qualified column reads.
+struct SelfJoiningScope;
+
+impl VehiclesVariant for SelfJoiningScope {
+    fn narrow(query: Builder<Vehicle>) -> Builder<Vehicle> {
+        query.join(
+            "vehicles as twins",
+            laravel::db::col("twins.id").eq(laravel::db::col("vehicles.id")),
+        )
+    }
+}
+
+fn app_with_a_self_joining_scope() -> Application {
+    app_with_vehicles::<SelfJoiningScope>()
+}
+
+#[laravel::test(app = app_with_a_self_joining_scope)]
+async fn sort_filter_and_search_qualify_their_columns(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    let wifi = spatie_tags::Tags::new("en")?
+        .find("Wi-Fi", Some("features"))
+        .await?
+        .expect("Wi-Fi is seeded");
+    let mut failures = Vec::new();
+
+    let checks: Vec<(String, Option<Vec<u64>>)> = vec![
+        (
+            "?sort=mileage&direction=asc".into(),
+            Some(VEHICLE_IDS_BY_MILEAGE.to_vec()),
+        ),
+        ("?filter_status=maintenance".into(), Some(vec![4])),
+        ("?filter_location_id=1".into(), Some(vec![2, 1])),
+        ("?filter_fuel_type=ev".into(), Some(vec![9, 3])),
+        (format!("?filter_feature={}", wifi.id), Some(vec![6, 2, 1])),
+        (
+            "?filter_available_from=2026-12-07&filter_available_to=2026-12-08&sort=mileage&direction=asc".into(),
+            None,
+        ),
+        ("?search=audi&sort=mileage&direction=desc".into(), Some(vec![12, 7])),
+    ];
+    for (query, want) in checks {
+        let path = format!("/admin/resources/vehicles{query}");
+        let response = app
+            .get(&path)
+            .acting_as(&admin)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", panel::asset_version())
+            .await;
+        if response.status() != 200 {
+            let text = response.text();
+            failures.push(format!(
+                "{query} answered {}: {}",
+                response.status(),
+                text.split("<title>")
+                    .nth(1)
+                    .and_then(|rest| rest.split("</title>").next())
+                    .unwrap_or(&text)
+            ));
+            continue;
+        }
+        let props: Value = serde_json::from_str::<Value>(&response.text()).expect("a page object")["props"].clone();
+        if let Some(want) = want
+            && row_ids(&props) != want
+        {
+            failures.push(format!("{query}: rows = {:?}, want {want:?}", row_ids(&props)));
+        }
+    }
+
+    let relation_path = "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_direction=asc&vehicles_search=a";
+    let response = app
+        .get(relation_path)
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", panel::asset_version())
+        .header("x-inertia-partial-data", "relations.vehicles")
+        .header("x-inertia-partial-component", "Panel/ResourceDetail")
+        .await;
+    if response.status() == 200 {
+        let page: Value = serde_json::from_str(&response.text()).expect("a page object");
+        let ids = row_ids(&page["props"]["relations"]["vehicles"]);
+        if ids != [1, 2] {
+            failures.push(format!("relation rows = {ids:?}, want lowest mileage first"));
+        }
+    } else {
+        failures.push(format!("relation answered {}", response.status()));
+    }
+
+    let response = app
+        .get("/admin/resources/vehicles/export/csv?search=audi&sort=mileage&direction=asc")
+        .acting_as(&admin)
+        .await;
+    if response.status() == 200 {
+        let exported = exported_ids(
+            &app,
+            "/admin/resources/vehicles/export/csv?search=audi&sort=mileage&direction=asc",
+        )
+        .await?;
+        if exported != [7, 12] {
+            failures.push(format!(
+                "exported ids = {exported:?}, want the Audis, lowest mileage first"
+            ));
+        }
+    } else {
+        failures.push(format!("export answered {}", response.status()));
+    }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())

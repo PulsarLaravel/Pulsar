@@ -2,7 +2,7 @@ use laravel::db::Builder;
 use laravel::model::Model;
 use serde_json::{Value, json};
 
-use crate::field::{Field, View};
+use crate::field::{Field, View, qualified};
 
 pub(crate) struct SortChoice {
     column: &'static str,
@@ -44,12 +44,12 @@ pub(crate) fn sort_prop(choice: Option<&SortChoice>) -> Value {
 /// Orders by the chosen column ahead of the id tiebreak. A chosen sort replaces
 /// any order the scope, `R::query()` or a lens already set; without one, theirs
 /// stand.
-pub(crate) fn sorted_by<M>(query: Builder<M>, choice: Option<&SortChoice>) -> Builder<M> {
+pub(crate) fn sorted_by<M: Model>(query: Builder<M>, choice: Option<&SortChoice>) -> Builder<M> {
     let Some(choice) = choice else {
         return query;
     };
     let query = query.unordered();
-    let column = laravel::db::col(choice.column);
+    let column = qualified::<M>(choice.column);
     match choice.descending {
         true => query.order_by(column.desc()),
         false => query.order_by(column.asc()),

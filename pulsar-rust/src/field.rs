@@ -621,7 +621,7 @@ impl<M: Model, U> Field<M, U> {
             equals: Arc::new(move |value: Value| {
                 let typed: T = serde_json::from_value(value).ok()?;
 
-                Some(laravel::db::col(attribute).eq(typed))
+                Some(qualified::<M>(attribute).eq(typed))
             }),
         }
     }
@@ -762,11 +762,10 @@ impl<M: Model, U> Field<M, U> {
                 options: None,
                 apply: Arc::new(move |_user, mut query, input| {
                     if let Some(from) = input.from {
-                        query =
-                            query.filter(laravel::db::col(attribute).date().ge(from.to_string()));
+                        query = query.filter(qualified::<M>(attribute).date().ge(from.to_string()));
                     }
                     if let Some(to) = input.to {
-                        query = query.filter(laravel::db::col(attribute).date().le(to.to_string()));
+                        query = query.filter(qualified::<M>(attribute).date().le(to.to_string()));
                     }
 
                     query
@@ -1343,13 +1342,19 @@ pub enum View {
     Form,
 }
 
+/// The column on the model's own table, such as `"vehicles"."make"`, so a
+/// scope that joins a table sharing the column name stays unambiguous.
+pub(crate) fn qualified<M: Model>(column: &str) -> laravel::db::Expr {
+    laravel::db::col(format!("{}.{column}", M::META.table))
+}
+
 pub fn searchable_condition<M: Model, U>(
     fields: &[Field<M, U>],
     term: &str,
 ) -> Option<laravel::db::Condition> {
     let mut condition: Option<laravel::db::Condition> = None;
     for field in fields.iter().filter(|field| field.is_searchable()) {
-        let next = laravel::db::col(field.attribute).contains(term);
+        let next = qualified::<M>(field.attribute).contains(term);
         condition = Some(match condition {
             Some(previous) => previous | next,
             None => next,

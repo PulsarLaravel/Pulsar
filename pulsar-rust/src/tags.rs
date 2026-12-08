@@ -3,7 +3,7 @@ use laravel::model::Model;
 use serde_json::Value;
 use spatie_tags::{Tag, Taggable, Tags};
 
-use crate::field::{Field, SelectOption};
+use crate::field::{Field, SelectOption, qualified};
 use crate::filter::Filter;
 use crate::resource::Resource;
 
@@ -71,7 +71,7 @@ pub fn filter<R: Resource>(
                 .filter(col("taggable_type").eq(<R::Model as Model>::META.morph))
                 .filter(col("tag_id").eq(tag));
 
-            query.filter(col(<R::Model as Model>::META.key.name()).is_in(owners))
+            query.filter(qualified::<R::Model>(<R::Model as Model>::META.key.name()).is_in(owners))
         },
     )
 }
