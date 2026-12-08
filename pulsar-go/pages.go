@@ -302,7 +302,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		defaults = lens.OrderBy
 	}
 	sort := sortOf(view.Fields, params.Get("sort"), params.Get("direction"), defaults)
-	paginator, err := sorted(res.searched(query, search), sort).Paginate(ctx, page)
+	paginator, err := sorted(res.searched(ctx, query, search), sort).Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -528,17 +528,22 @@ func (res Resource[M, U]) scoped(ctx context.Context) (*model.Builder[M], error)
 	return res.Scope(ctx, auth.User[U](ctx), query)
 }
 
-func (res Resource[M, U]) searched(query *model.Builder[M], search string) *model.Builder[M] {
+// searched keeps rows whose searchable columns contain the search. The raw
+// condition names each column with its table, quoted for the connection's
+// dialect, so a joined table sharing a column name or a table named with a
+// reserved word both work.
+func (res Resource[M, U]) searched(ctx context.Context, query *model.Builder[M], search string) *model.Builder[M] {
 	terms := res.searchableAttributes()
 	if search == "" || len(terms) == 0 {
 		return query
 	}
 	pattern := "%" + escapeLike(search) + "%"
+	dialect := db.From(ctx).Dialect()
 	table := tableOf[M]()
 
 	return query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
 		for index, attribute := range terms {
-			condition := "LOWER(" + table + "." + attribute + ") LIKE LOWER(?) ESCAPE '\\'"
+			condition := "LOWER(" + dialect.Quote(table+"."+attribute) + ") LIKE LOWER(?) ESCAPE '\\'"
 			if index == 0 {
 				group = group.WhereRaw(condition, pattern)
 				continue
@@ -561,15 +566,38 @@ func (res Resource[M, U]) searchableAttributes() []string {
 	return attributes
 }
 
-// tableOf names M's table as the model package does: its TableName method, or
-// the table named after the type. A raw condition qualifies its columns with
-// it, so a Scope that joins a table sharing a column name stays unambiguous.
+// tableOf names M's table as the model package does: its TableName method,
+// else the table named after the type, or after the related model a join-row
+// element embeds (struct { Role; Join Membership `model:"join"` }).
 func tableOf[M any]() string {
 	if named, ok := any(new(M)).(interface{ TableName() string }); ok {
 		return named.TableName()
 	}
+	model := reflect.TypeFor[M]()
+	if related, ok := joinRowElement(model); ok {
+		return db.TableName(related.Name())
+	}
 
-	return db.TableName(reflect.TypeFor[M]().Name())
+	return db.TableName(model.Name())
+}
+
+// joinRowElement returns the related model a join-row element embeds: a struct
+// of two fields, the embedded model and a struct tagged model:"join".
+func joinRowElement(t reflect.Type) (reflect.Type, bool) {
+	if t.Kind() != reflect.Struct || t.NumField() != 2 {
+		return nil, false
+	}
+	var embedded, join reflect.Type
+	for field := range t.Fields() {
+		switch {
+		case field.Tag.Get("model") == "join" && field.Type.Kind() == reflect.Struct:
+			join = field.Type
+		case field.Anonymous && field.Type.Kind() == reflect.Struct && field.IsExported():
+			embedded = field.Type
+		}
+	}
+
+	return embedded, embedded != nil && join != nil
 }
 
 func escapeLike(term string) string {

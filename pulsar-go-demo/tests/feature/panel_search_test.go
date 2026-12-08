@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"panel.local/panel"
 
@@ -176,5 +177,44 @@ func TestGlobalSearchNeedsTwoCharactersAndTreatsWildcardsLiterally(t *testing.T)
 
 	if len(short) != 0 || len(wild) != 0 {
 		t.Fatalf("short = %v, wild = %v", short, wild)
+	}
+}
+
+// reservedOrder lives in a table named with a reserved word, so a search
+// condition that names its table unquoted is a syntax error.
+type reservedOrder struct {
+	ID   int64
+	Name string
+}
+
+func (reservedOrder) TableName() string { return "order" }
+
+func allowAll(context.Context, *models.User) error { return nil }
+
+func TestSearchQuotesAReservedTableName(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) {
+		options.Resources = append(options.Resources, panel.Resource[reservedOrder, models.User]{
+			Key: "orders", Label: "Orders", Name: "Order",
+			Fields: []panel.Field{panel.Text("Name", "name").Searchable()},
+			Policy: panel.Policy[reservedOrder, models.User]{
+				ViewAny: allowAll,
+				View:    func(*reservedOrder) auth.Ability[models.User] { return allowAll },
+			},
+		})
+	})
+	ctx := client.Context()
+	if _, err := db.Exec(ctx, `create table "order" (id integer primary key, name text not null)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `insert into "order" (id, name) values (1, 'Alpha'), (2, 'Beta'), (3, 'Alphabet')`); err != nil {
+		t.Fatal(err)
+	}
+	admin := fleetUser(t, ctx, "admin@fleet.test")
+
+	if ids := listedIDs(t, client, &admin, "/admin/resources/orders?search=alpha"); !slices.Equal(ids, []int64{3, 1}) {
+		t.Errorf("index search = %v, want [3 1]", ids)
+	}
+	if ids := groupIDs(searchFor(t, client, &admin, "alpha"), "orders"); !slices.Equal(ids, []int64{3, 1}) {
+		t.Errorf("global search = %v, want [3 1]", ids)
 	}
 }
