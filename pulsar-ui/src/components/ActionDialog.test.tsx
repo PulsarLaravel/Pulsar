@@ -91,6 +91,7 @@ test('an action with a media field uploads to its own url and posts the upload r
                     label: 'Damage photos',
                     component: 'images',
                     required: false,
+                    sortable: false,
                     visibility: { index: false, detail: false, form: true },
                     accept: ['image/png'],
                     max_size: 10485760,

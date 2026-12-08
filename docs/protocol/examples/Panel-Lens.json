@@ -43,6 +43,7 @@
             "label": "Year",
             "component": "number",
             "required": true,
+            "sortable": true,
             "min": 1990,
             "max": 2100,
             "visibility": {
@@ -56,6 +57,7 @@
             "label": "Make",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 60,
             "visibility": {
                 "index": true,
@@ -68,6 +70,7 @@
             "label": "Model",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 60,
             "visibility": {
                 "index": true,
@@ -80,6 +83,7 @@
             "label": "License plate",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 12,
             "visibility": {
                 "index": true,
@@ -92,6 +96,7 @@
             "label": "Location",
             "component": "belongs_to",
             "required": true,
+            "sortable": true,
             "resource": "locations",
             "visibility": {
                 "index": true,
@@ -104,6 +109,7 @@
             "label": "Mileage",
             "component": "number",
             "required": true,
+            "sortable": true,
             "min": 0,
             "suffix": "mi",
             "grouped": true,
@@ -118,6 +124,7 @@
             "label": "Fuel type",
             "component": "select",
             "required": true,
+            "sortable": true,
             "options": [
                 {
                     "value": "gas",
@@ -147,6 +154,7 @@
             "label": "Status",
             "component": "badge",
             "required": false,
+            "sortable": true,
             "map": {
                 "available": "success",
                 "out": "info",
@@ -193,6 +201,7 @@
         "last_page": 1
     },
     "search": "FLT-0001",
+    "sort": null,
     "filters": [
         {
             "key": "location_id",
@@ -289,6 +298,7 @@
                     "label": "From",
                     "component": "date",
                     "required": true,
+                    "sortable": true,
                     "visibility": {
                         "index": false,
                         "detail": false,
@@ -300,6 +310,7 @@
                     "label": "Until",
                     "component": "date",
                     "required": true,
+                    "sortable": true,
                     "visibility": {
                         "index": false,
                         "detail": false,
@@ -311,6 +322,7 @@
                     "label": "Reason",
                     "component": "select",
                     "required": true,
+                    "sortable": true,
                     "options": [
                         {
                             "value": "cleaning",

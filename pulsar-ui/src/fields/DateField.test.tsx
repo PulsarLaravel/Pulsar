@@ -11,6 +11,7 @@ const field: FieldDescriptor = {
     label: 'License expiry',
     component: 'date',
     required: true,
+    sortable: true,
     visibility: { index: true, detail: true, form: true },
 };
 

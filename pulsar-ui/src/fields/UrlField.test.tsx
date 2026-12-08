@@ -10,6 +10,7 @@ const website: FieldDescriptor = {
     label: 'Website',
     component: 'url',
     required: false,
+    sortable: true,
     link_text: null,
     visibility: { index: false, detail: true, form: true },
 };

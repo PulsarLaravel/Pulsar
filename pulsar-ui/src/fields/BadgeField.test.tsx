@@ -10,6 +10,7 @@ const field: FieldDescriptor = {
     label: 'Status',
     component: 'badge',
     required: false,
+    sortable: true,
     map: { out: 'info' },
     visibility: { index: true, detail: true, form: false },
 };

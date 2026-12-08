@@ -10,6 +10,7 @@ const field: FieldDescriptor = {
     label: 'Applies to',
     component: 'morph_to',
     required: false,
+    sortable: false,
     types: [
         { value: 'car', resource: 'cars', label: 'Car' },
         { value: 'driver', resource: 'drivers', label: 'Driver' },

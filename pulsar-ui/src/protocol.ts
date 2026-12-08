@@ -20,6 +20,7 @@ export type ResourceIndexProps = SharedProps & {
     rows: ResourceRow[];
     pagination: Pagination;
     search: string;
+    sort: Sort;
     filters: Filter[];
     lenses: LensLink[];
     actions: ResourceActions;
@@ -57,6 +58,10 @@ export type FieldDescriptor = {
         | 'file'
         | 'url';
     required: boolean;
+    /**
+     * True when the column header can sort the index. False for kinds with no column (has_many, morph_many, morph_to, computed, file and media, tags) and when the resource turns it off.
+     */
+    sortable: boolean;
     min?: number | string;
     max?: number | string;
     suffix?: string;
@@ -118,6 +123,16 @@ export type FieldValue =
  * via the `definition` "actionKeys".
  */
 export type RunnableActions = string[];
+/**
+ * The sort applied to the rows, or null for the default order (id descending).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "sort".
+ */
+export type Sort = null | {
+    field: string;
+    direction: 'asc' | 'desc';
+};
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "filter".
@@ -450,6 +465,7 @@ export interface RelationIndex {
     rows: ResourceRow[];
     pagination: Pagination;
     search: string;
+    sort: Sort;
     create_href: null | string;
 }
 /**

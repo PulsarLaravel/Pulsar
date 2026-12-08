@@ -44,6 +44,7 @@
             "label": "Name",
             "component": "text",
             "required": true,
+            "sortable": true,
             "visibility": {
                 "index": true,
                 "detail": true,
@@ -55,6 +56,7 @@
             "label": "Managed in",
             "component": "badge",
             "required": false,
+            "sortable": true,
             "map": {
                 "code": "neutral",
                 "panel": "info"
@@ -70,6 +72,7 @@
             "label": "Permissions",
             "component": "checklist",
             "required": false,
+            "sortable": true,
             "options": [
                 {
                     "value": "view cars",

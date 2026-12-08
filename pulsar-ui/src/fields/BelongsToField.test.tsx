@@ -11,6 +11,7 @@ const field: FieldDescriptor = {
     label: 'Location',
     component: 'belongs_to',
     required: true,
+    sortable: true,
     resource: 'locations',
     options: [
         { value: 3, label: 'Acme JFK Garage' },

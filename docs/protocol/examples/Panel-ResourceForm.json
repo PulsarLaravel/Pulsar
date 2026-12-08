@@ -44,6 +44,7 @@
             "label": "Year",
             "component": "number",
             "required": true,
+            "sortable": true,
             "min": 1990,
             "max": 2100,
             "visibility": {
@@ -57,6 +58,7 @@
             "label": "Make",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 60,
             "visibility": {
                 "index": true,
@@ -69,6 +71,7 @@
             "label": "Model",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 60,
             "visibility": {
                 "index": true,
@@ -81,6 +84,7 @@
             "label": "VIN",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 17,
             "visibility": {
                 "index": false,
@@ -93,6 +97,7 @@
             "label": "License plate",
             "component": "text",
             "required": true,
+            "sortable": true,
             "max": 12,
             "visibility": {
                 "index": true,
@@ -105,6 +110,7 @@
             "label": "Location",
             "component": "belongs_to",
             "required": true,
+            "sortable": true,
             "resource": "locations",
             "options": [
                 {
@@ -131,6 +137,7 @@
             "label": "Color",
             "component": "color",
             "required": false,
+            "sortable": true,
             "visibility": {
                 "index": false,
                 "detail": true,
@@ -142,6 +149,7 @@
             "label": "Mileage",
             "component": "number",
             "required": true,
+            "sortable": true,
             "min": 0,
             "suffix": "mi",
             "grouped": true,
@@ -156,6 +164,7 @@
             "label": "Fuel type",
             "component": "select",
             "required": true,
+            "sortable": true,
             "options": [
                 {
                     "value": "gas",
@@ -185,6 +194,7 @@
             "label": "Seats",
             "component": "number",
             "required": true,
+            "sortable": true,
             "min": 1,
             "max": 9,
             "visibility": {

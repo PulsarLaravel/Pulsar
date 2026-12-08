@@ -16,6 +16,7 @@ test('a checklist submits the ticked option values, or none', () => {
         label: 'Roles',
         component: 'checklist' as const,
         required: false,
+        sortable: true,
         options: [{ value: 1, label: 'One' }, { value: 2, label: 'Two' }],
         visibility: { index: false, detail: true, form: true },
     };
@@ -30,6 +31,7 @@ test('tags submit their trimmed names, or none', () => {
         label: 'Features',
         component: 'tags' as const,
         required: false,
+        sortable: false,
         visibility: { index: false, detail: true, form: true },
     };
 
@@ -43,6 +45,7 @@ test('media fields submit their kept ids and upload tokens, or none', () => {
         label: 'Photos',
         component: 'images' as const,
         required: false,
+        sortable: false,
         visibility: { index: false, detail: true, form: true },
     };
 

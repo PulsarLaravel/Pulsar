@@ -11,6 +11,7 @@ const field: FieldDescriptor = {
     label: 'Color',
     component: 'color',
     required: false,
+    sortable: true,
     visibility: { index: false, detail: true, form: true },
 };
 

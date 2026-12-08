@@ -17,6 +17,7 @@ const reservations: FieldDescriptor = {
     label: 'Reservations',
     component: 'has_many',
     required: false,
+    sortable: false,
     resource: 'reservations',
     visibility: { index: false, detail: true, form: false },
     collapsed: false,
@@ -40,6 +41,7 @@ function relation(total: number): RelationIndex {
         rows: index.rows,
         pagination: { page: 1, per_page: 10, total, last_page: 1 },
         search: '',
+        sort: null,
         create_href: null,
     };
 }

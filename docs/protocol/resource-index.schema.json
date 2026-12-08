@@ -14,6 +14,7 @@
                 "rows",
                 "pagination",
                 "search",
+                "sort",
                 "filters",
                 "lenses",
                 "actions",
@@ -39,6 +40,9 @@
                 },
                 "search": {
                     "type": "string"
+                },
+                "sort": {
+                    "$ref": "field.schema.json#/$defs/sort"
                 },
                 "filters": {
                     "type": "array",

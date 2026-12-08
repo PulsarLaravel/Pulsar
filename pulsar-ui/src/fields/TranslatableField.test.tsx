@@ -10,6 +10,7 @@ const instructions: FieldDescriptor = {
     label: 'Pickup instructions',
     component: 'text',
     required: true,
+    sortable: true,
     max: 500,
     locales: ['en', 'fr'],
     visibility: { index: false, detail: true, form: true },

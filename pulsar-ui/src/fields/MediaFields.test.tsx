@@ -15,6 +15,7 @@ const logo: FieldDescriptor = {
     label: 'Logo',
     component: 'image',
     required: false,
+    sortable: false,
     accept: ['image/png', 'image/jpeg'],
     max_size: 1048576,
     upload_url: '/admin/uploads/companies/logo',

@@ -14,6 +14,7 @@ const carsField: FieldDescriptor = {
     label: 'Cars',
     component: 'has_many',
     required: false,
+    sortable: false,
     resource: 'cars',
     visibility: { index: false, detail: true, form: false },
 };
@@ -27,6 +28,7 @@ function carsRelation(overrides: Partial<RelationIndex> = {}): RelationIndex {
         rows: [2, 1].map((id) => ({ ...index.rows[0], id })),
         pagination: { page: 1, per_page: 10, total: 12, last_page: 2 },
         search: '',
+        sort: null,
         create_href: '/admin/resources/cars/new?via=locations&via_id=1',
         ...overrides,
     };

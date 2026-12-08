@@ -121,17 +121,19 @@ Error responses:
   - `rows: [{id, values, can: {view, update, delete}}]`
   - `pagination: {page, per_page, total, last_page}`
   - `search`
-  - Order is `id` descending. `per_page` is 25.
+  - `sort: {field, direction} | null`: the applied sort, `null` for the default order (see **Sorting**)
+  - Default order is `id` descending. `per_page` is 25.
   - `export_url`: `{p}/resources/{key}/export`, or `null` without the spreadsheet integration.
   - `import_url`: `{p}/resources/{key}/import`, or `null` without the integration or when `create` is refused.
   - A lens page carries both as `null`: lenses don't export or import.
+  - A lens page carries `sort` too, with the same rules.
 - `Panel/ResourceDetail`: `resource`, `fields` (those visible on detail), and
   `record: {id, title, values, can: {update, delete}}`. `title` is the resource's title for the record
   (default `"{singular} #{id}"`).
   - `relations`: one relation index per `has_many` or `morph_many` field, keyed by its attribute. A card that is
     neither collapsed nor in a tab is a deferred prop. A collapsed card and every tabbed card are optional props the
     client asks for with a partial reload when the card or tab opens. Each index is
-    `{resource, fields, rows, pagination, search, create_href}`. `per_page` is 10. The fields leave out the one
+    `{resource, fields, rows, pagination, search, sort, create_href}`. `per_page` is 10. The fields leave out the one
     pointing back at the parent. Search and paging are partial reloads with `<attribute>_search` and
     `<attribute>_page`. `create_href` is `null` when the user may not create the related resource.
 - `Panel/ResourceForm`: `resource`, `mode`, `fields` (those visible on the form), `values`, and
@@ -167,6 +169,24 @@ lower case.
 `value` reports what was applied: the select value, `true`, `{from, to}` with either side `null`, or `null` when the
 filter is inactive. A value outside a select's options, a boolean other than `1`, a date that isn't `YYYY-MM-DD` and
 an unknown `filter_*` key are all ignored. A date range on a timestamp column includes the whole `to` day.
+
+**Sorting** (index, lens and relation indexes). Every field descriptor carries `sortable: boolean`, and the page
+carries `sort: {field, direction} | null`. The query params are:
+
+- `sort=<attribute>&direction=asc|desc` on an index or lens
+- `<attribute>_sort=<attribute>&<attribute>_direction=asc|desc` on a relation card, as a partial reload like its search
+
+`sort` reports what was applied, and `null` means the default order. The default is `id` descending. A chosen sort
+orders by that column and then by `id` descending, so rows with equal values keep a stable order. An unknown field,
+a field with `sortable: false`, a missing `direction` and a direction other than `asc` or `desc` are all ignored: the
+default order applies and `sort` is `null`. `belongs_to` sorts by its foreign-key column. On a lens, a chosen sort
+replaces the lens's own order, and with no sort the lens order applies. Sorting runs inside the same policy, scope,
+search and filter query, so it never changes which rows are visible. Export honours `sort` and `direction` the same
+way.
+
+`sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
+boolean, `belongs_to` and the like). It is `false` for kinds with no column (`has_many`, `morph_many`, `morph_to`,
+computed fields, file and media fields, tags), and a resource can turn it off for any other field.
 
 **Lenses.** `lenses` lists `{key, label, href}` links to the resource's lenses. A lens page carries the index
 payload plus `lens: {key, label}`. An unknown lens is a 404, and a lens needs the same `ViewAny` as the index.
@@ -252,7 +272,7 @@ on `team`.
 
 Both need the spreadsheet integration; without it the routes answer 404.
 
-- **Export** downloads every record the index shows for its `search` and `filter_*` params, across all pages, in index
+- **Export** downloads every record the index shows for its `search`, `filter_*`, `sort` and `direction` params, across all pages, in index
   order, leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
   `id` and then each column field visible on the detail page, by attribute. Cells hold stored values: integers for
   number and belongs-to fields, `YYYY-MM-DD` for dates, ISO 8601 UTC for datetimes, text otherwise. In CSV, text

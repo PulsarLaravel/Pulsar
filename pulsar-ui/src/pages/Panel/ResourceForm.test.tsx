@@ -60,6 +60,7 @@ test('a checklist submits the ticked values as an array', async () => {
         label: 'Tags',
         component: 'checklist' as const,
         required: false,
+        sortable: true,
         options: [
             { value: 'airport', label: 'Airport', group: 'Service' },
             { value: 'net-30', label: 'Net 30', group: 'Billing' },

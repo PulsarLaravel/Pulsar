@@ -11,6 +11,7 @@ const field: FieldDescriptor = {
     label: 'Features',
     component: 'tags',
     required: false,
+    sortable: false,
     options: [
         { value: 'Wi-Fi', label: 'Wi-Fi' },
         { value: 'Privacy glass', label: 'Privacy glass' },

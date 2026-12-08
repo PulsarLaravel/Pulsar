@@ -9,9 +9,9 @@ export const checkOut: ResourceAction = {
     destructive: false,
     confirm: null,
     fields: [
-        { attribute: 'odometer', label: 'Odometer', component: 'number', required: true, min: 0, visibility },
-        { attribute: 'fuel', label: 'Fuel', component: 'number', required: true, min: 0, max: 100, visibility },
-        { attribute: 'notes', label: 'Notes', component: 'text', required: false, max: 500, visibility },
+        { attribute: 'odometer', label: 'Odometer', component: 'number', required: true, sortable: true, min: 0, visibility },
+        { attribute: 'fuel', label: 'Fuel', component: 'number', required: true, sortable: true, min: 0, max: 100, visibility },
+        { attribute: 'notes', label: 'Notes', component: 'text', required: false, sortable: true, max: 500, visibility },
     ],
 };
 

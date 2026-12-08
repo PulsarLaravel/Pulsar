@@ -10,6 +10,7 @@ const field: FieldDescriptor = {
     label: 'Notes',
     component: 'markdown',
     required: false,
+    sortable: true,
     rendered: true,
     visibility: { index: false, detail: true, form: true },
 };

@@ -9,6 +9,7 @@
         "label",
         "component",
         "required",
+        "sortable",
         "visibility"
     ],
     "properties": {
@@ -45,6 +46,10 @@
         },
         "required": {
             "type": "boolean"
+        },
+        "sortable": {
+            "type": "boolean",
+            "description": "True when the column header can sort the index. False for kinds with no column (has_many, morph_many, morph_to, computed, file and media, tags) and when the resource turns it off."
         },
         "min": {
             "type": [
@@ -451,6 +456,35 @@
                 }
             }
         },
+        "sort": {
+            "title": "Sort",
+            "description": "The sort applied to the rows, or null for the default order (id descending).",
+            "oneOf": [
+                {
+                    "type": "null"
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "field",
+                        "direction"
+                    ],
+                    "properties": {
+                        "field": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "direction": {
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
         "relationIndex": {
             "title": "RelationIndex",
             "type": "object",
@@ -461,6 +495,7 @@
                 "rows",
                 "pagination",
                 "search",
+                "sort",
                 "create_href"
             ],
             "properties": {
@@ -481,6 +516,9 @@
                 },
                 "search": {
                     "type": "string"
+                },
+                "sort": {
+                    "$ref": "#/$defs/sort"
                 },
                 "create_href": {
                     "oneOf": [

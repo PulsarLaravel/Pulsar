@@ -17,6 +17,7 @@ const activityField: FieldDescriptor = {
     label: 'Activity',
     component: 'morph_many',
     required: false,
+    sortable: false,
     resource: 'activity',
     visibility: { index: false, detail: true, form: false },
     collapsed: true,
@@ -34,6 +35,7 @@ function relation(): RelationIndex {
         rows: index.rows,
         pagination: { page: 1, per_page: 10, total: 4, last_page: 1 },
         search: '',
+        sort: null,
         create_href: null,
     };
 }

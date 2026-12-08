@@ -20,6 +20,7 @@ const carsField: FieldDescriptor = {
     label: 'Cars',
     component: 'has_many',
     required: false,
+    sortable: false,
     resource: 'cars',
     visibility: { index: false, detail: true, form: false },
     collapsed: false,
@@ -35,6 +36,7 @@ function detail(): ResourceDetailProps {
         rows: index.rows,
         pagination: { page: 1, per_page: 10, total: 1, last_page: 1 },
         search: '',
+        sort: null,
         create_href: createHref,
     };
 

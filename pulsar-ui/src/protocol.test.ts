@@ -83,6 +83,7 @@ describe('protocol', () => {
                 rows: index.rows,
                 pagination: { page: 1, per_page: 10, total: 1, last_page: 1 },
                 search: '',
+                sort: null,
                 create_href: null,
             },
         };
@@ -118,6 +119,7 @@ describe('protocol', () => {
             label: 'Rating',
             component: 'decimal',
             required: false,
+            sortable: true,
             places: 2,
             min: '0',
             max: '5',
@@ -133,18 +135,19 @@ describe('protocol', () => {
         const detail = example('Panel-ResourceDetail');
         const visibility = { index: false, detail: true, form: false };
         detail.fields.push(
-            { attribute: 'location_id', label: 'Location', component: 'belongs_to', required: true, resource: 'locations', locked: true, visibility },
-            { attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', required: false, resource: 'unavailabilities', collapsed: false, tab: null, visibility },
+            { attribute: 'location_id', label: 'Location', component: 'belongs_to', required: true, sortable: true, resource: 'locations', locked: true, visibility },
+            { attribute: 'unavailabilities', label: 'Unavailabilities', component: 'morph_many', required: false, sortable: false, resource: 'unavailabilities', collapsed: false, tab: null, visibility },
             {
                 attribute: 'unavailable',
                 label: 'Applies to',
                 component: 'morph_to',
                 required: false,
+                sortable: false,
                 types: [{ value: 'car', resource: 'cars', label: 'Car' }],
                 visibility,
             },
-            { attribute: 'status', label: 'Status', component: 'badge', required: false, map: { out: 'info' }, visibility },
-            { attribute: 'color', label: 'Color', component: 'color', required: false, visibility },
+            { attribute: 'status', label: 'Status', component: 'badge', required: false, sortable: true, map: { out: 'info' }, visibility },
+            { attribute: 'color', label: 'Color', component: 'color', required: false, sortable: true, visibility },
         );
         const ajv = validator();
 
@@ -162,7 +165,7 @@ describe('protocol', () => {
     test('a relation card says whether it starts collapsed and which tab it joins', () => {
         const detail = example('Panel-ResourceDetail');
         const visibility = { index: false, detail: true, form: false };
-        detail.fields.push({ attribute: 'reservations', label: 'Reservations', component: 'has_many', required: false, resource: 'reservations', visibility });
+        detail.fields.push({ attribute: 'reservations', label: 'Reservations', component: 'has_many', required: false, sortable: false, resource: 'reservations', visibility });
         const ajv = validator();
 
         expect(ajv.validate(schemaId('resource-detail'), detail)).toBe(false);

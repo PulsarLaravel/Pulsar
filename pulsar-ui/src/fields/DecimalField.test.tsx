@@ -10,6 +10,7 @@ const field: FieldDescriptor = {
     label: 'Rating',
     component: 'decimal',
     required: false,
+    sortable: true,
     places: 2,
     min: '0',
     max: '5',

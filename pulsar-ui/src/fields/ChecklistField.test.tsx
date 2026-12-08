@@ -11,6 +11,7 @@ const field: FieldDescriptor = {
     label: 'Permissions',
     component: 'checklist',
     required: false,
+    sortable: true,
     options: [
         { value: 'view cars', label: 'View', group: 'Cars' },
         { value: 'update cars', label: 'Update', group: 'Cars' },
