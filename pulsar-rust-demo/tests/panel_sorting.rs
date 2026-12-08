@@ -231,8 +231,9 @@ trait VehiclesVariant: Send + Sync + 'static {
     }
 }
 
-/// The demo's vehicles resource with a variant's fields and its scope narrowed
-/// by the variant.
+/// The demo's vehicles resource with a variant's fields, default order and
+/// lenses, and its scope narrowed by the variant. Every other trait item
+/// forwards to the demo's resource.
 struct Vehicles<V>(PhantomData<fn() -> V>);
 
 impl<V: VehiclesVariant> Resource for Vehicles<V> {
@@ -242,6 +243,11 @@ impl<V: VehiclesVariant> Resource for Vehicles<V> {
     const KEY: &'static str = VehiclesResource::KEY;
     const LABEL: &'static str = VehiclesResource::LABEL;
     const NAME: &'static str = VehiclesResource::NAME;
+    const GLOBALLY_SEARCHABLE: bool = VehiclesResource::GLOBALLY_SEARCHABLE;
+    const GROUP: Option<&'static str> = VehiclesResource::GROUP;
+    const ICON: Option<&'static str> = VehiclesResource::ICON;
+    const ADMIN: bool = VehiclesResource::ADMIN;
+    const LIVE: bool = VehiclesResource::LIVE;
 
     fn fields() -> Vec<Field<Vehicle, User>> {
         V::fields()
@@ -279,6 +285,10 @@ impl<V: VehiclesVariant> Resource for Vehicles<V> {
         Ok(V::narrow(VehiclesResource::scope(user, query).await?))
     }
 
+    async fn defaults(user: &User, values: laravel::db::Values) -> laravel::Result<laravel::db::Values> {
+        VehiclesResource::defaults(user, values).await
+    }
+
     async fn view_any(user: &User) -> laravel::Result<Access> {
         VehiclesResource::view_any(user).await
     }
@@ -311,6 +321,11 @@ impl<V: VehiclesVariant> Resource for Locations<V> {
     const KEY: &'static str = LocationsResource::KEY;
     const LABEL: &'static str = LocationsResource::LABEL;
     const NAME: &'static str = LocationsResource::NAME;
+    const GLOBALLY_SEARCHABLE: bool = LocationsResource::GLOBALLY_SEARCHABLE;
+    const GROUP: Option<&'static str> = LocationsResource::GROUP;
+    const ICON: Option<&'static str> = LocationsResource::ICON;
+    const ADMIN: bool = LocationsResource::ADMIN;
+    const LIVE: bool = LocationsResource::LIVE;
 
     fn fields() -> Vec<Field<Location, User>> {
         LocationsResource::fields()
@@ -320,6 +335,22 @@ impl<V: VehiclesVariant> Resource for Locations<V> {
                 _ => field,
             })
             .collect()
+    }
+
+    fn filters() -> Vec<panel::Filter<Location, User>> {
+        LocationsResource::filters()
+    }
+
+    fn lenses() -> Vec<Lens<Location, User>> {
+        LocationsResource::lenses()
+    }
+
+    fn actions() -> Vec<panel::Action<Location, User>> {
+        LocationsResource::actions()
+    }
+
+    fn order_by() -> Vec<Order<Location>> {
+        LocationsResource::order_by()
     }
 
     fn query() -> Builder<Location> {
@@ -1196,4 +1227,34 @@ fn a_bad_lens_order_fails_boot() {
 #[test]
 fn the_demo_orders_boot() {
     panel::Erased::<VehiclesResource>::default().validate().expect("the demo boots");
+}
+
+struct Unchanged;
+
+impl VehiclesVariant for Unchanged {}
+
+fn app_with_unchanged_vehicles() -> Application {
+    app_with_vehicles::<Unchanged>()
+}
+
+#[laravel::test(app = app_with_unchanged_vehicles)]
+async fn the_test_variants_keep_the_demo_resources_settings(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let props = sorted_vehicles(&app, "").await?;
+
+    let entry = |key: &str| {
+        props["navigation"]
+            .as_array()
+            .expect("navigation is a list")
+            .iter()
+            .find(|entry| entry["key"] == key)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {key} entry"))
+    };
+    for (key, group, icon) in [("vehicles", "Fleet", "car"), ("locations", "Fleet", "map-pin")] {
+        let entry = entry(key);
+        assert_eq!((entry["group"].clone(), entry["icon"].clone()), (json!(group), json!(icon)), "{key}");
+    }
+    Ok(())
 }
