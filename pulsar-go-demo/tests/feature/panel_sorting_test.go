@@ -282,3 +282,23 @@ func TestExportFollowsTheSort(t *testing.T) {
 		t.Fatalf("exported ids = %v, want the default order for a field the index doesn't show", ids)
 	}
 }
+
+func TestTranslatableFieldsDoNotSort(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+
+	detail := visitPanelPage(t, acting, "/admin/resources/locations/1")
+	if sortable := sortableOf(t, detail.Props["fields"].([]any), "pickup_instructions"); sortable != false {
+		t.Fatalf("pickup_instructions sortable = %v, want false", sortable)
+	}
+
+	plain := visitPanelPage(t, acting, "/admin/resources/locations")
+	sorted := visitPanelPage(t, acting, "/admin/resources/locations?sort=pickup_instructions&direction=asc")
+	if sorted.Props["sort"] != nil {
+		t.Fatalf("sort = %#v, want null", sorted.Props["sort"])
+	}
+	if ids, want := rowIDsOf(rowsOf(t, sorted)), rowIDsOf(rowsOf(t, plain)); !slices.Equal(ids, want) {
+		t.Fatalf("rows = %v, want the default order %v", ids, want)
+	}
+}

@@ -10,7 +10,7 @@ type sortChoice struct {
 }
 
 func (f Field) sortable() bool {
-	return f.isColumn() && !f.unsortable
+	return f.isColumn() && !f.translatable() && !f.unsortable
 }
 
 func declaredSort(fields []Field, attribute, direction string) *sortChoice {

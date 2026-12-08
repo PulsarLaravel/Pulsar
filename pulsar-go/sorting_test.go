@@ -36,6 +36,7 @@ func TestSortableDefaultsByKind(t *testing.T) {
 		{"checklist", Checklist("Roles", "roles", options, func(context.Context, sortingRecord) ([]any, error) { return nil, nil }, func(context.Context, sortingRecord, []any) error { return nil }), false},
 		{"tags", Tags("Features", "features", func(context.Context) ([]string, error) { return nil, nil }, func(context.Context, sortingRecord) ([]string, error) { return nil, nil }, func(context.Context, sortingRecord, []string) error { return nil }), false},
 		{"media", Images("Photos", "photos", MediaHooks[sortingRecord]{}), false},
+		{"translatable", Translatable(Text("Name", "name").Locales("en", "fr"), func(context.Context, sortingRecord) (any, error) { return "", nil }), false},
 		{"turned off", Text("Make", "make").Sortable(false), false},
 		{"turned back on", Text("Make", "make").Sortable(false).Sortable(true), true},
 		{"turned on without a column", HasMany("Vehicles", "vehicles", "vehicles", "location_id").Sortable(true), false},
@@ -60,6 +61,7 @@ func TestDeclaredSortReadsOnlySortableIndexFields(t *testing.T) {
 		BelongsTo("Location", "location_id", "locations"),
 		Text("VIN", "vin").HideFromIndex(),
 		Text("Notes", "notes").Sortable(false),
+		Translatable(Text("Name", "name").Locales("en", "fr"), func(context.Context, sortingRecord) (any, error) { return "", nil }),
 		HasMany("Reservations", "reservations", "reservations", "vehicle_id"),
 	}
 
@@ -77,6 +79,7 @@ func TestDeclaredSortReadsOnlySortableIndexFields(t *testing.T) {
 		{"hidden from the index", "vin", "asc", nil},
 		{"turned off", "notes", "asc", nil},
 		{"no column", "reservations", "asc", nil},
+		{"translatable", "name", "asc", nil},
 		{"missing direction", "mileage", "", nil},
 		{"unknown direction", "mileage", "up", nil},
 		{"upper-case direction", "mileage", "ASC", nil},
