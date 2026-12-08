@@ -53,11 +53,12 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
 
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        setSelected([]);
         const term = String(new FormData(event.currentTarget).get('search') ?? '');
         router.visit(listUrl(listBase, term, active, sort), { preserveState: true });
     }
 
-    // Rows reorder or vanish when the sort or filters change, so a selection made on the old list no longer applies.
+    // Rows reorder or vanish when the search, sort or filters change, so a selection made on the old list no longer applies.
     function changeFilters(next: Record<string, string>) {
         setSelected([]);
         router.visit(listUrl(listBase, search, next, sort), { preserveState: true, preserveScroll: true });

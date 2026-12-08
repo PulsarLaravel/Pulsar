@@ -276,6 +276,13 @@ test.each([
         await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
         await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
     }],
+    ['submitting a search', async () => { await userEvent.type(screen.getByRole('searchbox', { name: 'Search Cars' }), 'Benz{Enter}'); }],
+    ['clearing a search', async () => {
+        const search = screen.getByRole('searchbox', { name: 'Search Cars' });
+        await userEvent.type(search, 'x{Enter}');
+        await userEvent.clear(search);
+        await userEvent.type(search, '{Enter}');
+    }],
 ])('%s clears the bulk selection, since rows reorder or vanish', async (_name, change) => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
     const row = screen.getByRole('row', { name: /FLT-0001/ });
