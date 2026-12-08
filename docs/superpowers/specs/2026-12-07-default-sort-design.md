@@ -17,7 +17,7 @@ highlighted so how will we know what is the thing that it's sorted by?"
    - With nothing declared, the default order is `id desc` (newest first), as today.
    - Every declared column must exist on the model. Boot validation fails otherwise, as Go already does for lenses.
 2. **The server always reports the effective order.**
-   - `sort` is never `null`. It becomes `{field, direction, label, default}`:
+   - `sort` is never `null`. It becomes `{field, direction, label, default, default_field, default_direction}`:
      - `field`: the attribute of the first order column (`"id"` for the fallback).
      - `direction`: `asc` or `desc`.
      - `label`: the declared field's label. For `id` it is `"Newest first"` (desc) or `"Oldest first"` (asc). For a
