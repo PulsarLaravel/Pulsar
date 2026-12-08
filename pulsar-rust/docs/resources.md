@@ -199,7 +199,7 @@ so paging through a sorted list never repeats or skips a row.
 Has-many, morph-many, morph-to, checklist, tags, media, computed and translatable fields are never sortable. A
 translatable field's column holds JSON. Turn sorting off for any other field with `.sortable(false)`:
 
-```go
+```rust
 Field::text("Title", User::title).max(120).sortable(false),
 ```
 
