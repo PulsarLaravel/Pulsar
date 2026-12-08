@@ -9,3 +9,6 @@ dist/
 .DS_Store
 !pulsar-go/dist/
 !pulsar-rust/dist/
+
+# A global "tags" ignore (ctags) would otherwise hide the Go tags integration.
+!pulsar-go/tags/
