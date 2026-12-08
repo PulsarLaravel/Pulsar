@@ -1873,7 +1873,7 @@
   {
     "name": "vehicles-sort-with-search",
     "method": "GET",
-    "path": "/admin/resources/vehicles?search=FLT-00&sort=mileage&direction=desc",
+    "path": "/admin/resources/vehicles?search=FLT-001&sort=mileage&direction=desc",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
@@ -1897,7 +1897,7 @@
   {
     "name": "vehicles-lens-sort",
     "method": "GET",
-    "path": "/admin/resources/vehicles/lenses/high-mileage?sort=year&direction=asc",
+    "path": "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
