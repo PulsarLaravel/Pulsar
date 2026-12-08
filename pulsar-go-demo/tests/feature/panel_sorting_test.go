@@ -302,3 +302,37 @@ func TestTranslatableFieldsDoNotSort(t *testing.T) {
 		t.Fatalf("rows = %v, want the default order %v", ids, want)
 	}
 }
+
+func TestUserTitleDoesNotSort(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+
+	plain := visitPanelPage(t, acting, "/admin/resources/users")
+	if sortable := sortableOf(t, plain.Props["fields"].([]any), "title"); sortable != false {
+		t.Fatalf("title sortable = %v, want false", sortable)
+	}
+	if sortable := sortableOf(t, plain.Props["fields"].([]any), "name"); sortable != true {
+		t.Fatalf("name sortable = %v, want true", sortable)
+	}
+
+	sorted := visitPanelPage(t, acting, "/admin/resources/users?sort=title&direction=asc")
+	if sorted.Props["sort"] != nil {
+		t.Fatalf("sort = %#v, want null", sorted.Props["sort"])
+	}
+	if ids, want := rowIDsOf(rowsOf(t, sorted)), rowIDsOf(rowsOf(t, plain)); !slices.Equal(ids, want) {
+		t.Fatalf("rows = %v, want the default order %v", ids, want)
+	}
+}
+
+func TestEveryOtherColumnOnTheVehiclesIndexSorts(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+
+	page := sortedVehicles(t, client, "")
+
+	for _, attribute := range []string{"year", "make", "model", "license_plate", "location_id", "mileage", "fuel_type", "status", "updated_at"} {
+		if sortable := sortableOf(t, page.Props["fields"].([]any), attribute); sortable != true {
+			t.Fatalf("%s sortable = %v, want true", attribute, sortable)
+		}
+	}
+}
