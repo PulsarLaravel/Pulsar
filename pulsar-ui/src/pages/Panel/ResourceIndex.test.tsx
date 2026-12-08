@@ -325,6 +325,16 @@ test('a default order on a hidden column names it and its direction in the foote
     expect(screen.getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(0);
 });
 
+test('a default on a visible column that cannot sort is named in the footer, not marked', () => {
+    const unsortable = props();
+    unsortable.fields = unsortable.fields.map((field) => field.attribute === 'status' ? { ...field, sortable: false } : field);
+    unsortable.sort = { field: 'status', direction: 'desc', label: 'Status', default: true, default_field: 'status', default_direction: 'desc' };
+    renderPage('Panel/ResourceIndex', ResourceIndex, unsortable);
+
+    expect(screen.getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(0);
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/^Showing 1–\d+ of \d+ · Sorted by Status, descending$/);
+});
+
 test('a chosen sort on a visible column marks it and leaves the footer to the range', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), sort: { field: 'year', direction: 'asc', label: 'Year', default: false, default_field: 'id', default_direction: 'desc' } });
 
@@ -344,12 +354,13 @@ test.each([
     await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
     expect(visits).toHaveBeenLastCalledWith(`/admin/resources/cars?search=FLT&sort=mileage&direction=${opposite}`, expect.anything());
     unmount();
-    vi.restoreAllMocks();
+    visits.mockClear();
 
-    const reloaded = renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: 'FLT', sort: mileageSort(opposite, false, direction) });
+    renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: 'FLT', sort: mileageSort(opposite, false, direction) });
     expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', opposite === 'asc' ? 'ascending' : 'descending');
     await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
-    expect(reloaded.visits).toHaveBeenCalledWith('/admin/resources/cars?search=FLT', expect.anything());
+    expect(visits).toHaveBeenCalledTimes(1);
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?search=FLT', expect.anything());
 });
 
 test.each([

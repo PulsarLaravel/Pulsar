@@ -51,8 +51,8 @@ shared definitions: timestamp, field values, select options and resource metadat
 | PUT | `{p}/resources/{key}/{id}` | `panel.update` | Redirect to the detail page, flash `toast` |
 | DELETE | `{p}/resources/{key}/{id}` | `panel.destroy` | Redirect to the index, flash `toast` |
 | POST | `{p}/resources/{key}/actions/{action}` | | Redirect back, flash `toast`; see Actions |
-| GET | `{p}/resources/{key}/export/{format}` | | `csv` or `xlsx` attachment of the index's records; same params as the index; see Export and import |
-| POST | `{p}/resources/{key}/import` | | multipart `file`; redirect to the index, flash `toast`; see Export and import |
+| GET | `{p}/resources/{key}/export/{format}` | | `csv` or `xlsx` file, index params; see Export and import |
+| POST | `{p}/resources/{key}/import` | | multipart `file`; redirect to index, flash `toast`; see Export and import |
 
 Error responses:
 - An unknown `{key}`, a missing record, or a policy that denies as not found → 404.
@@ -61,9 +61,9 @@ Error responses:
   gets a `422` whose `errors` hold every message per attribute, as a list.
 
 **Shared props** (every panel page, including Login):
-- `panel`: `{name, path, tokens_url, ai_url}`. `name` comes from the `Name` option and defaults to `"Admin"`. `tokens_url`
-  is `{p}/tokens` when MCP is enabled, otherwise `null`. `ai_url` is `{p}/ai` when an AI provider is installed, otherwise
-  `null`; see `ai.md`.
+- `panel`: `{name, path, tokens_url, ai_url}`. `name` comes from the `Name` option and defaults to `"Admin"`.
+  `tokens_url` is `{p}/tokens` when MCP is enabled, otherwise `null`. `ai_url` is `{p}/ai` when an AI provider is
+  installed, otherwise `null`; see `ai.md`.
 - `auth`: `{user: {id, name, email} | null}`
 - `navigation`: `[{key, label, href}]`. It lists only resources whose `ViewAny` allows the user, and is `[]` for
   guests.
@@ -152,7 +152,7 @@ lower case.
 | number `max` | `The {label} field must not be greater than {max}.` |
 | select | `The selected {label} is invalid.` |
 | unique | `The {label} has already been taken.` |
-| type | `The {label} field must be a whole number.` / `… must be a text value.` (as plan 1's coercion, with the label lower-cased) |
+| type | `The {label} field must be a whole number.` / `… must be a text value.` (plan 1's coercion) |
 | login failure | `email`: `These credentials do not match our records.` |
 | login throttle | `email`: `Too many login attempts. Please try again in {seconds} seconds.` |
 
@@ -189,9 +189,9 @@ and `default_direction` are the default order's first column and direction. They
 and `direction` when `default` is `true`, so a client showing a chosen sort still knows the default it returns to. A
 client marks the sorted column from `field` and `direction` in both cases. When the sorted column is not shown, the
 footer names the order: `id` gives `· Newest first` or `· Oldest first`, and any other hidden column gives
-`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`. Clicking the default column's heading toggles between the
-opposite of `default_direction` and the default. Any other heading cycles ascending, descending, then back to the
-default.
+`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`. Clicking the default column's heading toggles
+between the opposite of `default_direction` and the default. Any other heading cycles ascending, descending, then
+back to the default.
 
 A relation index reports the related resource's default order, the same as that resource's own index.
 
@@ -353,9 +353,9 @@ A notification:
 
 **Real time.** With live props on, a user may join the private channel `private-panel.notifications.{user id}`
 (authorized at `{p}/broadcasting/auth`, own id only). The server names it in the shared prop's `channel`, using the
-same id it authorizes and broadcasts to, so the UI never builds the name from `auth.user`. After storing a notification the backend broadcasts the event
-`panel.notified` with an empty payload; the UI then re-fetches `GET {p}/notifications`. Polling covers every case where
-the socket isn't connected.
+same id it authorizes and broadcasts to, so the UI never builds the name from `auth.user`. After storing a
+notification the backend broadcasts the event `panel.notified` with an empty payload; the UI then re-fetches
+`GET {p}/notifications`. Polling covers every case where the socket isn't connected.
 
 ## Global search
 

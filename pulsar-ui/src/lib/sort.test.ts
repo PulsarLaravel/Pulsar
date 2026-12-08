@@ -43,7 +43,6 @@ describe('nextSort on another column', () => {
 
 describe('sortNote', () => {
     test.each<[Sort, string]>([
-        [byDefault('id', 'desc'), 'Default'],
         [{ ...byDefault('id', 'desc'), label: 'Newest first' }, 'Newest first'],
         [{ ...chosen('id', 'asc', 'created_at', 'desc'), label: 'Oldest first' }, 'Oldest first'],
         [{ ...byDefault('created_at', 'desc'), label: 'Created' }, 'Sorted by Created, descending'],

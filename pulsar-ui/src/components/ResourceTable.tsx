@@ -26,7 +26,7 @@ type ResourceTableProps = {
     selection?: RowSelection;
     framed?: boolean;
     sort: Sort;
-    onSort?: (next: SortOrder | null) => void;
+    onSort: (next: SortOrder | null) => void;
 };
 
 type SortableHeadProps = {
@@ -106,7 +106,7 @@ function shownRange(pagination: Pagination, count: number) {
 }
 
 export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort, onSort }: ResourceTableProps) {
-    const sortShown = onSort !== undefined && fields.some((field) => field.sortable && field.attribute === sort.field);
+    const sortShown = fields.some((field) => field.sortable && field.attribute === sort.field);
     const base = `${panelPath}/resources/${resource.key}`;
     const singular = resource.singular_label.toLowerCase();
     const columns = selection
@@ -137,7 +137,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                                 <input type="checkbox" className="size-4 accent-primary" aria-label="Select all on this page" checked={allSelected} onChange={selection.toggleAll} />
                             </TableHead>
                         )}
-                        {fields.map((field) => (field.sortable && onSort
+                        {fields.map((field) => (field.sortable
                             ? <SortableHead key={field.attribute} field={field} sort={sort} onSort={onSort} />
                             : <TableHead key={field.attribute}>{field.label}</TableHead>))}
                         <TableHead>

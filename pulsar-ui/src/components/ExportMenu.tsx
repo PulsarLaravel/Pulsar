@@ -1,10 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { filterParams } from '@/components/FilterMenu';
-import { sortParams, type SortRequest } from '@/lib/sort';
-import type { Filter } from '@/protocol';
+import { sortParams } from '@/lib/sort';
+import type { Filter, Sort } from '@/protocol';
 
-export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[], sort: SortRequest = null) {
+export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[], sort: Sort) {
     const params = new URLSearchParams();
     if (search !== '') {
         params.set('search', search);
@@ -25,10 +25,10 @@ type ExportMenuProps = {
     url: string;
     search: string;
     filters: Filter[];
-    sort?: SortRequest;
+    sort: Sort;
 };
 
-export function ExportMenu({ url, search, filters, sort = null }: ExportMenuProps) {
+export function ExportMenu({ url, search, filters, sort }: ExportMenuProps) {
     return (
         <Popover>
             <PopoverTrigger asChild>
