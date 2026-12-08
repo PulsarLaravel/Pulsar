@@ -1821,5 +1821,103 @@
       "go",
       "rust"
     ]
+  },
+  {
+    "name": "vehicles-sort-mileage-asc",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?sort=mileage&direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-sort-mileage-desc",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?sort=mileage&direction=desc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-sort-unknown-ignored",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?sort=password&direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "users-sort-unsortable-ignored",
+    "method": "GET",
+    "path": "/admin/resources/users?sort=title&direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-sort-with-search",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?search=FLT-00&sort=mileage&direction=desc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-sort-injection",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?sort=id%3Bdrop%20table%20vehicles&direction=asc%3B--",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
+    "name": "vehicles-lens-sort",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/lenses/high-mileage?sort=year&direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "lens"
+  },
+  {
+    "name": "location-detail-vehicles-sort",
+    "method": "GET",
+    "path": "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.vehicles"
+    ]
   }
 ]
