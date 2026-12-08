@@ -789,10 +789,6 @@ async fn list_page<R: Resource>(
     }
     let shown = shown.unwrap_or_else(R::fields);
     let sort = requested_sort(&shown, params);
-    if is_lens && sort.is_some() {
-        // A lens orders inside its query; a chosen sort replaces that order.
-        query = query.unordered();
-    }
     let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
     if let Some(condition) = searchable_condition(&fields, search) {
         query = query.filter(condition);

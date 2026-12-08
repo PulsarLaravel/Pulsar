@@ -9,7 +9,7 @@ use app::admin::{
     CompaniesResource, DriversResource, FindAvailableVehicles, FleetActivity, FleetPermissions, LocationsResource,
     ReservationsResource, UnavailabilitiesResource, UsersResource, VehiclesResource, teams,
 };
-use app::models::{User, Vehicle};
+use app::models::{Location, User, Vehicle};
 use app::seeders;
 
 const VEHICLE_IDS_BY_MILEAGE: [u64; 12] = [7, 3, 11, 8, 1, 6, 9, 4, 12, 5, 2, 10];
@@ -489,5 +489,227 @@ async fn every_other_column_on_the_vehicles_index_sorts(app: Application) -> lar
     for field in fields {
         assert_eq!(field["sortable"], true, "{} sortable", field["attribute"]);
     }
+    Ok(())
+}
+
+/// The vehicles resource with a scope that hides the Teslas and lists by
+/// licence plate. Plates run FLT-0001 upward, so its order is oldest first:
+/// unlike both newest first and any mileage order.
+struct OrderedScopeVehicles;
+
+impl Resource for OrderedScopeVehicles {
+    type Model = Vehicle;
+    type User = User;
+
+    const KEY: &'static str = VehiclesResource::KEY;
+    const LABEL: &'static str = VehiclesResource::LABEL;
+    const NAME: &'static str = VehiclesResource::NAME;
+
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
+    }
+
+    fn query() -> Builder<Vehicle> {
+        VehiclesResource::query()
+    }
+
+    fn actions() -> Vec<panel::Action<Vehicle, User>> {
+        VehiclesResource::actions()
+    }
+
+    fn filters() -> Vec<panel::Filter<Vehicle, User>> {
+        VehiclesResource::filters()
+    }
+
+    fn lenses() -> Vec<panel::Lens<Vehicle, User>> {
+        VehiclesResource::lenses()
+    }
+
+    fn record_id(vehicle: &Vehicle) -> u64 {
+        vehicle.id
+    }
+
+    fn title(vehicle: &Vehicle) -> String {
+        VehiclesResource::title(vehicle)
+    }
+
+    async fn scope(user: &User, query: Builder<Vehicle>) -> laravel::Result<Builder<Vehicle>> {
+        Ok(VehiclesResource::scope(user, query)
+            .await?
+            .filter(Vehicle::make.ne("Tesla"))
+            .order_by(Vehicle::license_plate.asc()))
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        VehiclesResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<Access> {
+        VehiclesResource::create(user).await
+    }
+
+    async fn update(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::update(user, vehicle).await
+    }
+
+    async fn delete(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::delete(user, vehicle).await
+    }
+
+    async fn view(user: &User, vehicle: &Vehicle) -> laravel::Result<Access> {
+        VehiclesResource::view(user, vehicle).await
+    }
+}
+
+/// A has-many card reads through the resource type it names, so the locations
+/// resource has to point its vehicles card at the scoped vehicles.
+struct LocationsWithOrderedVehicles;
+
+impl Resource for LocationsWithOrderedVehicles {
+    type Model = Location;
+    type User = User;
+
+    const KEY: &'static str = LocationsResource::KEY;
+    const LABEL: &'static str = LocationsResource::LABEL;
+    const NAME: &'static str = LocationsResource::NAME;
+
+    fn fields() -> Vec<Field<Location, User>> {
+        LocationsResource::fields()
+            .into_iter()
+            .map(|field| match field.attribute {
+                "vehicles" => Field::has_many::<OrderedScopeVehicles>("Vehicles", Vehicle::location_id),
+                _ => field,
+            })
+            .collect()
+    }
+
+    fn query() -> Builder<Location> {
+        LocationsResource::query()
+    }
+
+    fn record_id(location: &Location) -> u64 {
+        location.id
+    }
+
+    fn title(location: &Location) -> String {
+        LocationsResource::title(location)
+    }
+
+    async fn scope(user: &User, query: Builder<Location>) -> laravel::Result<Builder<Location>> {
+        LocationsResource::scope(user, query).await
+    }
+
+    async fn defaults(user: &User, values: laravel::db::Values) -> laravel::Result<laravel::db::Values> {
+        LocationsResource::defaults(user, values).await
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        LocationsResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<Access> {
+        LocationsResource::create(user).await
+    }
+
+    async fn update(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::update(user, location).await
+    }
+
+    async fn delete(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::delete(user, location).await
+    }
+
+    async fn view(user: &User, location: &Location) -> laravel::Result<Access> {
+        LocationsResource::view(user, location).await
+    }
+}
+
+fn app_with_an_ordered_scope() -> Application {
+    let provider = panel::PanelServiceProvider::new()
+        .name("Fleet Rust")
+        .replacing_inertia::<app::http::middleware::HandleInertiaRequests>()
+        .resource::<OrderedScopeVehicles>()
+        .resource::<CompaniesResource>()
+        .resource::<DriversResource>()
+        .resource::<LocationsWithOrderedVehicles>()
+        .resource::<ReservationsResource>()
+        .resource::<UnavailabilitiesResource>()
+        .resource::<UsersResource<FleetPermissions>>()
+        .activity::<FleetActivity>()
+        .tool::<FindAvailableVehicles>()
+        .permissions::<FleetPermissions>()
+        .markdown()
+        .teams(teams)
+        .gate(|_user: &User| panel::team_id().is_some())
+        .spreadsheets(app::testing::json_spreadsheets());
+
+    app::testing::configure_with(provider).create()
+}
+
+#[laravel::test(app = app_with_an_ordered_scope)]
+async fn a_chosen_sort_replaces_the_scopes_order(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let by_plate: Vec<u64> = vec![1, 2, 4, 5, 6, 7, 8, 10, 11, 12];
+    let by_mileage_desc: Vec<u64> = vec![10, 2, 5, 12, 4, 6, 1, 8, 11, 7];
+    let mut failures = Vec::new();
+    let mut expect = |what: &str, got: Vec<u64>, want: &[u64]| {
+        if got != want {
+            failures.push(format!("{what}: got {got:?}, want {want:?}"));
+        }
+    };
+
+    let plain = row_ids(&sorted_vehicles(&app, "").await?);
+    expect("unsorted index, the scope's plate order", plain.clone(), &by_plate);
+    let sorted = row_ids(&sorted_vehicles(&app, "?sort=mileage&direction=desc").await?);
+    expect("sorted index, highest mileage first", sorted.clone(), &by_mileage_desc);
+    let mut sorted_set = sorted.clone();
+    sorted_set.sort_unstable();
+    let mut plain_set = plain.clone();
+    plain_set.sort_unstable();
+    expect("the rows the sort shows", sorted_set, &plain_set);
+
+    let lens = "/admin/resources/vehicles/lenses/high-mileage";
+    expect(
+        "unsorted lens, the scope's order ahead of the lens's",
+        row_ids(&page_at(&app, lens).await?),
+        &[2, 10],
+    );
+    expect(
+        "sorted lens, highest mileage first",
+        row_ids(&page_at(&app, &format!("{lens}?sort=mileage&direction=desc")).await?),
+        &[10, 2],
+    );
+
+    let location = "/admin/resources/locations/1";
+    expect(
+        "unsorted relation, the scope's plate order",
+        row_ids(&relation_of(&app, location, "vehicles").await?),
+        &[1, 2],
+    );
+    expect(
+        "sorted relation, highest mileage first",
+        row_ids(
+            &relation_of(
+                &app,
+                &format!("{location}?vehicles_sort=mileage&vehicles_direction=desc"),
+                "vehicles",
+            )
+            .await?,
+        ),
+        &[2, 1],
+    );
+
+    expect(
+        "unsorted export, the scope's plate order",
+        exported_ids(&app, "/admin/resources/vehicles/export/csv").await?,
+        &by_plate,
+    );
+    expect(
+        "sorted export, highest mileage first",
+        exported_ids(&app, "/admin/resources/vehicles/export/csv?sort=mileage&direction=desc").await?,
+        &by_mileage_desc,
+    );
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())
 }
