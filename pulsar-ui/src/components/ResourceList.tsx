@@ -6,10 +6,10 @@ import { BulkActions } from '@/components/BulkActions';
 import { FilterMenu, filterParams } from '@/components/FilterMenu';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
-import { chosenSort, type ChosenSort } from '@/lib/sort';
+import { sortParams, type SortOrder, type SortRequest } from '@/lib/sort';
 import type { ResourceIndexProps } from '@/protocol';
 
-export function listUrl(base: string, search: string, filters: Record<string, string>, sort: ChosenSort, page?: number) {
+export function listUrl(base: string, search: string, filters: Record<string, string>, sort: SortRequest, page?: number) {
     const params = new URLSearchParams();
     if (search !== '') {
         params.set('search', search);
@@ -17,9 +17,10 @@ export function listUrl(base: string, search: string, filters: Record<string, st
     for (const [name, value] of Object.entries(filters)) {
         params.set(name, value);
     }
-    if (sort) {
-        params.set('sort', sort.field);
-        params.set('direction', sort.direction);
+    const order = sortParams(sort);
+    if (order) {
+        params.set('sort', order.field);
+        params.set('direction', order.direction);
     }
     if (page !== undefined) {
         params.set('page', String(page));
@@ -33,8 +34,7 @@ type ResourceListProps = ResourceIndexProps & {
     toolbar?: ReactNode;
 };
 
-export function ResourceList({ panel, resource, fields, rows, pagination, search, sort: pageSort, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
-    const sort = chosenSort(pageSort);
+export function ResourceList({ panel, resource, fields, rows, pagination, search, sort, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
     const active = filterParams(filters);
     const [selected, setSelected] = useState<number[]>([]);
     const chosen = rows.filter((row) => selected.includes(row.id));
@@ -66,7 +66,7 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
         router.visit(listUrl(listBase, search, next, sort), { preserveState: true, preserveScroll: true });
     }
 
-    function changeSort(next: ChosenSort) {
+    function changeSort(next: SortOrder | null) {
         setSelected([]);
         router.visit(listUrl(listBase, search, active, next), { preserveState: true, preserveScroll: true });
     }

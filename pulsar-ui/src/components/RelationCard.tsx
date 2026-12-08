@@ -5,22 +5,23 @@ import { CreateButton } from '@/components/CreateDialog';
 import { RelationLoading, RelationShell } from '@/components/RelationShell';
 import { ResourceTable } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
-import { chosenSort, type ChosenSort } from '@/lib/sort';
+import { sortParams, type SortRequest } from '@/lib/sort';
 import type { FieldDescriptor, RelationIndex } from '@/protocol';
 
 export function relationProp(attribute: string) {
     return `relations.${attribute}`;
 }
 
-function reloadRelation(attribute: string, search: string, sort: ChosenSort, page: number) {
-    // An undefined value drops the param from the current URL, which clears a sort.
+function reloadRelation(attribute: string, search: string, sort: SortRequest, page: number) {
+    const order = sortParams(sort);
+    // An undefined value drops the param from the current URL, which returns to the default order.
     router.reload({
         only: [relationProp(attribute)],
         data: {
             [`${attribute}_search`]: search,
             [`${attribute}_page`]: page,
-            [`${attribute}_sort`]: sort?.field,
-            [`${attribute}_direction`]: sort?.direction,
+            [`${attribute}_sort`]: order?.field,
+            [`${attribute}_direction`]: order?.direction,
         },
     });
 }
@@ -28,7 +29,7 @@ function reloadRelation(attribute: string, search: string, sort: ChosenSort, pag
 export function RelationToolbar({ attribute, label, relation }: { attribute: string; label: string; relation: RelationIndex }) {
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        reloadRelation(attribute, String(new FormData(event.currentTarget).get('search') ?? ''), chosenSort(relation.sort), 1);
+        reloadRelation(attribute, String(new FormData(event.currentTarget).get('search') ?? ''), relation.sort, 1);
     }
 
     return (
@@ -50,8 +51,8 @@ export function RelationTable({ panelPath, attribute, relation }: { panelPath: s
             fields={relation.fields}
             rows={relation.rows}
             pagination={relation.pagination}
-            onPage={(page) => reloadRelation(attribute, relation.search, chosenSort(relation.sort), page)}
-            sort={chosenSort(relation.sort)}
+            onPage={(page) => reloadRelation(attribute, relation.search, relation.sort, page)}
+            sort={relation.sort}
             onSort={(next) => reloadRelation(attribute, relation.search, next, 1)}
         />
     );

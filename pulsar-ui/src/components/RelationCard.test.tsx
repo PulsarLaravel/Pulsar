@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mergeDataIntoQueryString } from '@inertiajs/core';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -174,4 +174,40 @@ test('undefined sort data drops the sort params from the URL Inertia builds', ()
 
     expect(url).not.toContain('cars_sort');
     expect(url).not.toContain('cars_direction');
+});
+
+test('a relation names its default id order in the footer and marks no heading', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation()));
+
+    const card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/Showing 1–2 of 12 · Newest first/);
+    expect(within(card).getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(0);
+});
+
+test('a relation names a default order on a hidden column with its direction', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'created_at', direction: 'asc', label: 'Created', default: true } })));
+
+    const card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/Showing 1–2 of 12 · Sorted by Created, ascending/);
+});
+
+test('a relation marks a default visible column and cycles from it back to the default', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
+    const relation = carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Mileage', default: true } });
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(relation));
+    const card = () => screen.getByRole('region', { name: 'Cars' });
+
+    expect(within(card()).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(within(card()).getByRole('navigation', { name: 'Pagination' })).not.toHaveTextContent('·');
+
+    for (const step of ['desc', 'asc'] as const) {
+        await userEvent.click(within(card()).getByRole('button', { name: 'Mileage' }));
+        expect(reload.mock.lastCall?.[0]).toMatchObject({ data: { cars_sort: 'mileage', cars_direction: step } });
+        await act(async () => router.replaceProp('relations', { cars: { ...relation, sort: { field: 'mileage', direction: step, label: 'Mileage', default: false } } }));
+    }
+
+    await userEvent.click(within(card()).getByRole('button', { name: 'Mileage' }));
+    const data = (reload.mock.lastCall?.[0] as { data: Record<string, unknown> }).data;
+    expect(data).toHaveProperty('cars_sort', undefined);
+    expect(data).toHaveProperty('cars_direction', undefined);
 });

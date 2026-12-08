@@ -44,6 +44,19 @@ test('the export links carry the current search and filters', async () => {
     }
 });
 
+test.each([
+    ['the default order sends no sort, since the server applies it', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: true }, null, null],
+    ['a chosen order sends its sort and direction', { field: 'mileage', direction: 'desc' as const, label: 'Mileage', default: false }, 'mileage', 'desc'],
+])('%s', async (_name, sort, field, direction) => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+    const params = new URL(screen.getByRole('link', { name: 'CSV' }).getAttribute('href') ?? '', 'http://panel.test').searchParams;
+    expect(params.get('sort')).toBe(field);
+    expect(params.get('direction')).toBe(direction);
+});
+
 test('a user who may not import sees only the export menu', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props({ import_url: null }));
 

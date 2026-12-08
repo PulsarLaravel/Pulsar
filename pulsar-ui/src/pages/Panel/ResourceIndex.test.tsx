@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { router } from '@inertiajs/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -63,7 +64,7 @@ test('pagination reads previous, the range, then next, and keeps the search', ()
     renderPage('Panel/ResourceIndex', ResourceIndex, paged);
 
     const navigation = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(navigation).toHaveTextContent(/^Previous\s*Showing 26–\d+ of 60\s*Next$/);
+    expect(navigation).toHaveTextContent(/^Previous\s*Showing 26–\d+ of 60 · Newest first\s*Next$/);
     expect(within(navigation).getByRole('link', { name: 'Previous' })).toHaveAttribute(
         'href',
         '/admin/resources/cars?search=FLT&page=1',
@@ -92,11 +93,11 @@ test('the last page disables next and the first page disables previous', () => {
     expect(within(firstNavigation).getByRole('button', { name: 'Previous' })).toBeDisabled();
 });
 
-test('a single page shows only its range', () => {
+test('a single page shows only its range and order', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
 
     const footer = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(footer).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
+    expect(footer).toHaveTextContent(/^Showing 1–\d+ of \d+ · Newest first$/);
     expect(within(footer).queryByRole('button')).not.toBeInTheDocument();
     expect(within(footer).queryByRole('link')).not.toBeInTheDocument();
 });
@@ -179,7 +180,7 @@ test('the footer has no page numbers, only previous and next around the range', 
     renderPage('Panel/ResourceIndex', ResourceIndex, paged);
 
     const navigation = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(navigation).getByText('Showing 101–101 of 320')).toBeInTheDocument();
+    expect(within(navigation).getByText('Showing 101–101 of 320 · Newest first')).toBeInTheDocument();
     expect(within(navigation).queryByRole('link', { name: /^Page \d+$/ })).not.toBeInTheDocument();
     expect(within(navigation).getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/admin/resources/cars?page=6');
 });
@@ -301,4 +302,54 @@ test('clearing a search clears the bulk selection and drops the search from the 
 
     expect(visits).toHaveBeenCalledWith('/admin/resources/cars?', expect.anything());
     expect(screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0);
+});
+
+test('a default order on a visible column marks its heading, and the footer does not repeat it', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), sort: { field: 'mileage', direction: 'desc', label: 'Mileage', default: true } });
+
+    expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('columnheader', { name: 'Year' })).not.toHaveAttribute('aria-sort');
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
+});
+
+test('the default id order names itself in the footer and marks no heading', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/^Showing 1–\d+ of \d+ · Newest first$/);
+    expect(screen.getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(0);
+});
+
+test('a default order on a hidden column names it and its direction in the footer', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), sort: { field: 'created_at', direction: 'desc', label: 'Created', default: true } });
+
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/^Showing 1–\d+ of \d+ · Sorted by Created, descending$/);
+    expect(screen.getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(0);
+});
+
+test('a chosen sort on a visible column marks it and leaves the footer to the range', () => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), sort: { field: 'year', direction: 'asc', label: 'Year', default: false } });
+
+    expect(screen.getByRole('columnheader', { name: 'Year' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(/^Showing 1–\d+ of \d+$/);
+});
+
+const chosen = (direction: 'asc' | 'desc') => ({ field: 'mileage', direction, label: 'Mileage', default: false });
+
+test.each([
+    ['descending', 'desc' as const, ['asc', 'desc']],
+    ['ascending', 'asc' as const, ['desc', 'asc']],
+])('a heading showing a %s default cycles through the other direction, its own, then back to the default', async (_name, direction, steps) => {
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, { ...props(), search: 'FLT', sort: { field: 'mileage', direction, label: 'Mileage', default: true } });
+    const heading = () => screen.getByRole('button', { name: 'Mileage' });
+
+    for (const step of steps as Array<'asc' | 'desc'>) {
+        await userEvent.click(heading());
+        expect(visits).toHaveBeenLastCalledWith(`/admin/resources/cars?search=FLT&sort=mileage&direction=${step}`, expect.anything());
+        await act(async () => router.replace({ props: (current) => ({ ...current, search: 'FLT', sort: chosen(step) }), preserveState: true }));
+        expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', step === 'asc' ? 'ascending' : 'descending');
+    }
+
+    await userEvent.click(heading());
+    expect(visits).toHaveBeenLastCalledWith('/admin/resources/cars?search=FLT', expect.anything());
+    expect(visits).toHaveBeenCalledTimes(3);
 });

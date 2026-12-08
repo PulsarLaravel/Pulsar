@@ -1,13 +1,13 @@
 import { Link, router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Pencil } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { type MouseEvent, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { componentsFor } from '@/fields';
-import type { ChosenSort } from '@/lib/sort';
+import { nextSort, sortNote, type SortOrder } from '@/lib/sort';
 import { cn } from '@/lib/utils';
-import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow } from '@/protocol';
+import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow, Sort } from '@/protocol';
 
 export type RowSelection = {
     selected: number[];
@@ -25,25 +25,28 @@ type ResourceTableProps = {
     onPage?: (page: number) => void;
     selection?: RowSelection;
     framed?: boolean;
-    sort?: ChosenSort;
-    onSort?: (next: ChosenSort) => void;
+    sort: Sort;
+    onSort?: (next: SortOrder | null) => void;
 };
 
-/**
- * The sort after clicking a column heading: none, then ascending, then descending, then back to none.
- */
-export function nextSort(sort: ChosenSort, attribute: string): ChosenSort {
-    if (sort?.field !== attribute) {
-        return { field: attribute, direction: 'asc' };
+function useLastShownDefault(sort: Sort): SortOrder | null {
+    const [remembered, setRemembered] = useState<SortOrder | null>(null);
+    if (sort.default && (remembered?.field !== sort.field || remembered.direction !== sort.direction)) {
+        setRemembered({ field: sort.field, direction: sort.direction });
     }
 
-    return sort.direction === 'asc'
-        ? { field: attribute, direction: 'desc' }
-        : null;
+    return remembered;
 }
 
-function SortableHead({ field, sort, onSort }: { field: FieldDescriptor; sort: ChosenSort; onSort: (next: ChosenSort) => void }) {
-    const direction = sort?.field === field.attribute
+type SortableHeadProps = {
+    field: FieldDescriptor;
+    sort: Sort;
+    defaultOrder: SortOrder | null;
+    onSort: (next: SortOrder | null) => void;
+};
+
+function SortableHead({ field, sort, defaultOrder, onSort }: SortableHeadProps) {
+    const direction = sort.field === field.attribute
         ? sort.direction
         : null;
     const Icon = direction === 'asc'
@@ -62,7 +65,7 @@ function SortableHead({ field, sort, onSort }: { field: FieldDescriptor; sort: C
         >
             <button
                 type="button"
-                onClick={() => onSort(nextSort(sort, field.attribute))}
+                onClick={() => onSort(nextSort(sort, field.attribute, defaultOrder))}
                 className={cn(
                     'group/sort -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1 rounded-sm px-1 py-0.5 text-left font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
                     direction !== null && 'text-foreground',
@@ -112,7 +115,9 @@ function shownRange(pagination: Pagination, count: number) {
     return `${first}–${first + count - 1} of ${pagination.total}`;
 }
 
-export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort = null, onSort }: ResourceTableProps) {
+export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort, onSort }: ResourceTableProps) {
+    const defaultOrder = useLastShownDefault(sort);
+    const sortShown = onSort !== undefined && fields.some((field) => field.sortable && field.attribute === sort.field);
     const base = `${panelPath}/resources/${resource.key}`;
     const singular = resource.singular_label.toLowerCase();
     const columns = selection
@@ -144,7 +149,7 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                             </TableHead>
                         )}
                         {fields.map((field) => (field.sortable && onSort
-                            ? <SortableHead key={field.attribute} field={field} sort={sort} onSort={onSort} />
+                            ? <SortableHead key={field.attribute} field={field} sort={sort} defaultOrder={defaultOrder} onSort={onSort} />
                             : <TableHead key={field.attribute}>{field.label}</TableHead>))}
                         <TableHead>
                             <span className="sr-only">Actions</span>
@@ -222,7 +227,10 @@ export function ResourceTable({ panelPath, resource, fields, rows, pagination, p
                             onPage={onPage}
                         />
                     )}
-                    <span className="tabular-nums">Showing {shownRange(pagination, rows.length)}</span>
+                    <span className="tabular-nums">
+                        Showing {shownRange(pagination, rows.length)}
+                        {!sortShown && ` · ${sortNote(sort)}`}
+                    </span>
                     {pagination.last_page > 1 && (
                         <PageControl
                             page={pagination.page < pagination.last_page

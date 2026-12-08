@@ -1,10 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { filterParams } from '@/components/FilterMenu';
-import type { ChosenSort } from '@/lib/sort';
+import { sortParams, type SortRequest } from '@/lib/sort';
 import type { Filter } from '@/protocol';
 
-export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[], sort: ChosenSort = null) {
+export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, filters: Filter[], sort: SortRequest = null) {
     const params = new URLSearchParams();
     if (search !== '') {
         params.set('search', search);
@@ -12,9 +12,10 @@ export function exportUrl(base: string, format: 'csv' | 'xlsx', search: string, 
     for (const [name, value] of Object.entries(filterParams(filters))) {
         params.set(name, value);
     }
-    if (sort) {
-        params.set('sort', sort.field);
-        params.set('direction', sort.direction);
+    const order = sortParams(sort);
+    if (order) {
+        params.set('sort', order.field);
+        params.set('direction', order.direction);
     }
 
     return `${base}/${format}?${params}`;
@@ -24,7 +25,7 @@ type ExportMenuProps = {
     url: string;
     search: string;
     filters: Filter[];
-    sort?: ChosenSort;
+    sort?: SortRequest;
 };
 
 export function ExportMenu({ url, search, filters, sort = null }: ExportMenuProps) {
