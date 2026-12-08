@@ -121,8 +121,8 @@ Error responses:
   - `rows: [{id, values, can: {view, update, delete}}]`
   - `pagination: {page, per_page, total, last_page}`
   - `search`
-  - `sort: {field, direction} | null`: the applied sort, `null` for the default order (see **Sorting**)
-  - Default order is `id` descending. `per_page` is 25.
+  - `sort: {field, direction, label, default}`: the effective order, never `null` (see **Sorting**)
+  - Default order is the resource's declared order, then `id` descending. `per_page` is 25.
   - `export_url`: `{p}/resources/{key}/export`, or `null` without the spreadsheet integration.
   - `import_url`: `{p}/resources/{key}/import`, or `null` without the integration or when `create` is refused.
   - A lens page carries both as `null`: lenses don't export or import.
@@ -170,7 +170,7 @@ filter is inactive. A value outside a select's options, a boolean other than `1`
 an unknown `filter_*` key are all ignored. A date range on a timestamp column includes the whole `to` day.
 
 **Sorting** (index, lens and relation indexes). Every field descriptor carries `sortable: boolean`, and the page
-carries `sort: {field, direction} | null`. It applies in four places:
+carries `sort: {field, direction, label, default}`. It applies in four places:
 
 - the index, with `sort=<attribute>&direction=asc|desc`
 - a lens, with the same params and the same rules
@@ -179,13 +179,22 @@ carries `sort: {field, direction} | null`. It applies in four places:
   its `mileage` field.
 - export, which honours `sort` and `direction` the same way
 
-`sort` reports what was applied, and `null` means the default order. The default is `id` descending. A chosen sort
-orders by that column and then by `id` descending, so rows with equal values keep a stable order. An unknown field,
-a field with `sortable: false`, a field hidden from the index, a missing `direction` and a direction other than `asc`
-or `desc` are all ignored: the default order applies and `sort` is `null`. `belongs_to` sorts by its foreign-key
-column, and `select` and badge fields by the stored value, not the option label. On a lens, a chosen sort replaces
-the lens's own order, and with no sort the lens order applies. Sorting runs inside the same policy, scope, search and
-filter query, so it never changes which rows are visible.
+`sort` is the effective order and is never `null`. `label` names it for people (`Newest first`, `Oldest first`, or
+the column's label with a direction, such as `Mileage, high to low`). `default` is `true` when the order is the
+default and `false` when the visitor chose it. A client marks the sorted column from `field` and `direction` in
+both cases, and shows `label` in the footer when the default order sorts by a column the page does not show.
+
+With no chosen sort the order is the scope's order, then the lens's default or the resource's default, then `id`
+descending (unless the default already ends in `id`). With nothing declared, `sort` is
+`{field: "id", direction: "desc", label: "Newest first", default: true}`, and `id` ascending is labelled
+`Oldest first`. A chosen sort replaces every earlier order (scope, resource default, lens default) and then `id`
+descending follows, so rows with equal values keep a stable order. An unknown field, a field with
+`sortable: false`, a field hidden from the index, a missing `direction` and a direction other than `asc` or `desc`
+are all ignored: the default order applies and `sort.default` is `true`. `belongs_to` sorts by its foreign-key
+column, and `select` and badge fields by the stored value, not the option label. Declared order columns must be
+model columns. Sorting runs inside the same policy, scope, search and filter query, so it never changes which rows
+are visible. Returning to the default removes `sort` and `direction` (or `<relation>_sort` and
+`<relation>_direction`) from the URL.
 
 `sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
 boolean, `belongs_to` and the like). It is `false` for kinds with no column (`has_many`, `morph_many`, `morph_to`,

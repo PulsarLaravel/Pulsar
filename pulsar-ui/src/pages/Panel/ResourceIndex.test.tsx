@@ -10,7 +10,7 @@ import ResourceIndex from './ResourceIndex';
 afterEach(() => vi.restoreAllMocks());
 
 // The example shows an active sort; these tests start from the default order unless they set one.
-const props = (): ResourceIndexProps => ({ ...example<ResourceIndexProps>('Panel/ResourceIndex'), sort: null });
+const props = (): ResourceIndexProps => ({ ...example<ResourceIndexProps>('Panel/ResourceIndex'), sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true } });
 
 test('one column per index field', () => {
     renderPage('Panel/ResourceIndex', ResourceIndex, props());
@@ -213,9 +213,9 @@ function sortable(sort: ResourceIndexProps['sort']): ResourceIndexProps {
 }
 
 test.each([
-    [null, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=asc'],
-    [{ field: 'mileage', direction: 'asc' as const }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=desc'],
-    [{ field: 'mileage', direction: 'desc' as const }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas'],
+    [{ field: 'id', direction: 'desc' as const, label: 'Newest first', default: true }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=asc'],
+    [{ field: 'mileage', direction: 'asc' as const, label: 'Chosen', default: false }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas&sort=mileage&direction=desc'],
+    [{ field: 'mileage', direction: 'desc' as const, label: 'Chosen', default: false }, '/admin/resources/cars?search=FLT&filter_fuel_type=gas'],
 ])('from sort %o a click on the heading visits %s, keeping search and filters and dropping the page', async (sort, url) => {
     const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable(sort));
 
@@ -226,7 +226,7 @@ test.each([
 });
 
 test('clicking another heading sorts by it ascending', async () => {
-    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc', label: 'Chosen', default: false }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Year' }));
 
@@ -234,12 +234,12 @@ test('clicking another heading sorts by it ascending', async () => {
 });
 
 test('the sorted heading says so, and the others do not', () => {
-    const { unmount } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+    const { unmount } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc', label: 'Chosen', default: false }));
     expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'descending');
     expect(screen.getByRole('columnheader', { name: 'Year' })).not.toHaveAttribute('aria-sort');
     unmount();
 
-    renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'asc' }));
+    renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'asc', label: 'Chosen', default: false }));
     expect(screen.getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
 });
 
@@ -254,7 +254,7 @@ test('a heading that cannot sort is plain text', () => {
 });
 
 test('page links, searches and filters keep the sort', async () => {
-    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc' }));
+    const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, sortable({ field: 'mileage', direction: 'desc', label: 'Chosen', default: false }));
 
     expect(within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', { name: 'Next' })).toHaveAttribute(
         'href',

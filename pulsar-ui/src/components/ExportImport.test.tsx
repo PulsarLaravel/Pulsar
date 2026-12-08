@@ -75,7 +75,7 @@ test('import problems show as a list', async () => {
 });
 
 test('the export links carry the current sort', async () => {
-    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort: { field: 'mileage', direction: 'desc' } }));
+    renderPage('Panel/ResourceIndex', ResourceIndex, props({ search: '', sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false } }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
 

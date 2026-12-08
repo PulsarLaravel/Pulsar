@@ -4,11 +4,11 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { BulkActions } from '@/components/BulkActions';
 import { FilterMenu, filterParams } from '@/components/FilterMenu';
-import { ResourceTable } from '@/components/ResourceTable';
+import { ResourceTable, chosenSort, type ChosenSort } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
-import type { ResourceIndexProps, Sort } from '@/protocol';
+import type { ResourceIndexProps } from '@/protocol';
 
-export function listUrl(base: string, search: string, filters: Record<string, string>, sort: Sort, page?: number) {
+export function listUrl(base: string, search: string, filters: Record<string, string>, sort: ChosenSort, page?: number) {
     const params = new URLSearchParams();
     if (search !== '') {
         params.set('search', search);
@@ -32,7 +32,8 @@ type ResourceListProps = ResourceIndexProps & {
     toolbar?: ReactNode;
 };
 
-export function ResourceList({ panel, resource, fields, rows, pagination, search, sort, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
+export function ResourceList({ panel, resource, fields, rows, pagination, search, sort: pageSort, filters, lenses, actions, listBase, toolbar }: ResourceListProps) {
+    const sort = chosenSort(pageSort);
     const active = filterParams(filters);
     const [selected, setSelected] = useState<number[]>([]);
     const chosen = rows.filter((row) => selected.includes(row.id));
@@ -64,7 +65,7 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
         router.visit(listUrl(listBase, search, next, sort), { preserveState: true, preserveScroll: true });
     }
 
-    function changeSort(next: Sort) {
+    function changeSort(next: ChosenSort) {
         setSelected([]);
         router.visit(listUrl(listBase, search, active, next), { preserveState: true, preserveScroll: true });
     }

@@ -124,16 +124,6 @@ export type FieldValue =
  */
 export type RunnableActions = string[];
 /**
- * The sort applied to the rows, or null for the default order (id descending).
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "sort".
- */
-export type Sort = null | {
-    field: string;
-    direction: 'asc' | 'desc';
-};
-/**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "filter".
  */
@@ -454,6 +444,18 @@ export interface Pagination {
     per_page: number;
     total: number;
     last_page: number;
+}
+/**
+ * The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "sort".
+ */
+export interface Sort {
+    field: string;
+    direction: 'asc' | 'desc';
+    label: string;
+    default: boolean;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

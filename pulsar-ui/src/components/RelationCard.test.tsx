@@ -29,7 +29,7 @@ function carsRelation(overrides: Partial<RelationIndex> = {}): RelationIndex {
         rows: [2, 1].map((id) => ({ ...index.rows[0], id })),
         pagination: { page: 1, per_page: 10, total: 12, last_page: 2 },
         search: '',
-        sort: null,
+        sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true },
         create_href: '/admin/resources/cars/new?via=locations&via_id=1',
         ...overrides,
     };
@@ -133,7 +133,7 @@ test('sorting reloads only that relation with its own params, from its first pag
 
 test('a sorted relation marks its heading, sorts descending, then clears both params', async () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
-    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc' } })));
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'asc', label: 'Chosen', default: false } })));
 
     let card = screen.getByRole('region', { name: 'Cars' });
     expect(within(card).getByRole('columnheader', { name: 'Mileage' })).toHaveAttribute('aria-sort', 'ascending');
@@ -142,7 +142,7 @@ test('a sorted relation marks its heading, sorts descending, then clears both pa
     unmount();
     reload.mockClear();
 
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc' } })));
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'mileage', direction: 'desc', label: 'Chosen', default: false } })));
     card = screen.getByRole('region', { name: 'Cars' });
     await userEvent.click(within(card).getByRole('button', { name: 'Mileage' }));
     // Undefined drops the param from the URL Inertia reloads, so the default order comes back.
@@ -153,7 +153,7 @@ test('a sorted relation marks its heading, sorts descending, then clears both pa
 
 test('paging and searching a sorted relation keep its sort', async () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined as never);
-    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'year', direction: 'desc' } })));
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation({ sort: { field: 'year', direction: 'desc', label: 'Chosen', default: false } })));
 
     const card = screen.getByRole('region', { name: 'Cars' });
     await userEvent.click(within(card).getByRole('button', { name: 'Next' }));

@@ -458,32 +458,34 @@
         },
         "sort": {
             "title": "Sort",
-            "description": "The sort applied to the rows, or null for the default order (id descending).",
-            "oneOf": [
-                {
-                    "type": "null"
+            "description": "The effective order of the rows: the sort the visitor chose, or the default order. label names it for people; default is true when it is the default order, not a chosen one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "field",
+                "direction",
+                "label",
+                "default"
+            ],
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "minLength": 1
                 },
-                {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                        "field",
-                        "direction"
-                    ],
-                    "properties": {
-                        "field": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "direction": {
-                            "enum": [
-                                "asc",
-                                "desc"
-                            ]
-                        }
-                    }
+                "direction": {
+                    "enum": [
+                        "asc",
+                        "desc"
+                    ]
+                },
+                "label": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "default": {
+                    "type": "boolean"
                 }
-            ]
+            }
         },
         "relationIndex": {
             "title": "RelationIndex",

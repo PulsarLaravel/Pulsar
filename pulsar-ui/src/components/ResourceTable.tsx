@@ -24,14 +24,24 @@ type ResourceTableProps = {
     onPage?: (page: number) => void;
     selection?: RowSelection;
     framed?: boolean;
-    sort?: Sort;
-    onSort?: (next: Sort) => void;
+    sort?: ChosenSort;
+    onSort?: (next: ChosenSort) => void;
 };
+
+/**
+ * The order a visitor chose, or null for the default. The page's `sort` always reports the effective order, so this
+ * keeps the column sort behaviour as it was until the default column is shown too.
+ */
+export type ChosenSort = Pick<Sort, 'field' | 'direction'> | null;
+
+export function chosenSort(sort: Sort): ChosenSort {
+    return sort.default ? null : { field: sort.field, direction: sort.direction };
+}
 
 /**
  * The sort after clicking a column heading: none, then ascending, then descending, then back to none.
  */
-export function nextSort(sort: Sort, attribute: string): Sort {
+export function nextSort(sort: ChosenSort, attribute: string): ChosenSort {
     if (sort?.field !== attribute) {
         return { field: attribute, direction: 'asc' };
     }
@@ -41,7 +51,7 @@ export function nextSort(sort: Sort, attribute: string): Sort {
         : null;
 }
 
-function SortableHead({ field, sort, onSort }: { field: FieldDescriptor; sort: Sort; onSort: (next: Sort) => void }) {
+function SortableHead({ field, sort, onSort }: { field: FieldDescriptor; sort: ChosenSort; onSort: (next: ChosenSort) => void }) {
     const direction = sort?.field === field.attribute
         ? sort.direction
         : null;

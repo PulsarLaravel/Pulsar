@@ -201,7 +201,12 @@
         "last_page": 1
     },
     "search": "FLT-0001",
-    "sort": null,
+    "sort": {
+        "field": "id",
+        "direction": "desc",
+        "label": "Newest first",
+        "default": true
+    },
     "filters": [
         {
             "key": "location_id",

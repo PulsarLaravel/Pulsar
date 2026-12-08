@@ -3,15 +3,15 @@ import type { FormEvent } from 'react';
 
 import { CreateButton } from '@/components/CreateDialog';
 import { RelationLoading, RelationShell } from '@/components/RelationShell';
-import { ResourceTable } from '@/components/ResourceTable';
+import { ResourceTable, chosenSort, type ChosenSort } from '@/components/ResourceTable';
 import { Input } from '@/components/ui/input';
-import type { FieldDescriptor, RelationIndex, Sort } from '@/protocol';
+import type { FieldDescriptor, RelationIndex } from '@/protocol';
 
 export function relationProp(attribute: string) {
     return `relations.${attribute}`;
 }
 
-function reloadRelation(attribute: string, search: string, sort: Sort, page: number) {
+function reloadRelation(attribute: string, search: string, sort: ChosenSort, page: number) {
     // An undefined value drops the param from the current URL, which clears a sort.
     router.reload({
         only: [relationProp(attribute)],
@@ -27,7 +27,7 @@ function reloadRelation(attribute: string, search: string, sort: Sort, page: num
 export function RelationToolbar({ attribute, label, relation }: { attribute: string; label: string; relation: RelationIndex }) {
     function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        reloadRelation(attribute, String(new FormData(event.currentTarget).get('search') ?? ''), relation.sort, 1);
+        reloadRelation(attribute, String(new FormData(event.currentTarget).get('search') ?? ''), chosenSort(relation.sort), 1);
     }
 
     return (
@@ -49,8 +49,8 @@ export function RelationTable({ panelPath, attribute, relation }: { panelPath: s
             fields={relation.fields}
             rows={relation.rows}
             pagination={relation.pagination}
-            onPage={(page) => reloadRelation(attribute, relation.search, relation.sort, page)}
-            sort={relation.sort}
+            onPage={(page) => reloadRelation(attribute, relation.search, chosenSort(relation.sort), page)}
+            sort={chosenSort(relation.sort)}
             onSort={(next) => reloadRelation(attribute, relation.search, next, 1)}
         />
     );

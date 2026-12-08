@@ -83,7 +83,7 @@ describe('protocol', () => {
                 rows: index.rows,
                 pagination: { page: 1, per_page: 10, total: 1, last_page: 1 },
                 search: '',
-                sort: null,
+                sort: { field: 'id', direction: 'desc', label: 'Newest first', default: true },
                 create_href: null,
             },
         };

@@ -203,7 +203,9 @@
     "search": "FLT-0001",
     "sort": {
         "field": "mileage",
-        "direction": "desc"
+        "direction": "desc",
+        "label": "Mileage, high to low",
+        "default": false
     },
     "filters": [
         {
