@@ -24,6 +24,7 @@ for the task:
 | Adding the package, configuring it in `bootstrap/app.go`, removing the app's own login | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `Share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages, global search | `resources.md` |
+| Every field constructor and setting, and which fields each setting applies to | `fields.md` |
 | Breadcrumbs from parent links, collapsing relation cards, grouping them into tabs, creating from a card | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
@@ -61,7 +62,8 @@ the installed version.
 - Every resource needs a policy. `ViewAny` controls navigation and the list, `View`, `Update` and `Delete` control a
   record, and `Create` controls the create form.
 - Tenant limits go in the resource's `Scope`, so every query carries them. Don't filter in handlers.
-- Every column field sorts by default. Turn it off with `.Sortable(false)`; translatable, computed and relation fields never sort.
+- Every column field sorts by default. Turn it off with `.Sortable(false)`; translatable, computed and relation
+  fields never sort.
 - To let admins narrow a list, mark a `Select`, `Badge`, `BelongsTo`, `Date` or `DateTime` field `.Filterable()`.
   Write a custom filter (`panel.SelectFilter`, `panel.BooleanFilter`, `panel.DateRangeFilter` in `Filters`) only
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.

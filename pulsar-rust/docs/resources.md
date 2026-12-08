@@ -207,6 +207,9 @@ The URL carries `sort=<attribute>&direction=asc|desc`. A relation card on a deta
 `<attribute>_sort` and `<attribute>_direction`. An unknown or unsortable field, a field hidden from the index and a bad
 direction are all ignored, and the default order applies.
 
+A `belongs_to` column sorts by the stored foreign-key id, not the related record's title, and a select or badge
+sorts by the stored value, not the option label.
+
 Search and filters still apply to a sorted list. A lens's own order applies only when no sort is chosen. Export
 follows the current sort.
 

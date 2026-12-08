@@ -24,6 +24,7 @@ task:
 | Adding the crate, configuring the provider in `src/app.rs`, `replacing_inertia` | `installation.md` |
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages, global search | `resources.md` |
+| Every field constructor and setting, and which fields each setting applies to | `fields.md` |
 | Breadcrumbs from parent links, collapsing relation cards, grouping them into tabs, creating from a card | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
@@ -58,7 +59,8 @@ the installed version.
 - Every resource implements `view_any`, `view`, `update`, `delete` and `create`. `view_any` controls navigation and
   the list, and the others control a record or the create form.
 - Tenant limits go in the resource's `scope`, so every query carries them. Don't filter in handlers.
-- Every column field sorts by default. Turn it off with `.sortable(false)`; translatable, computed and relation fields never sort.
+- Every column field sorts by default. Turn it off with `.sortable(false)`; translatable, computed and relation
+  fields never sort.
 - To let admins narrow a list, call `.filterable()` on a `select`, `badge`, `belongs_to`, `date` or `datetime`
   field. Write a custom filter (`Filter::select`, `Filter::boolean`, `Filter::date_range` from `filters()`) only
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.

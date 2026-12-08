@@ -126,7 +126,6 @@ Error responses:
   - `export_url`: `{p}/resources/{key}/export`, or `null` without the spreadsheet integration.
   - `import_url`: `{p}/resources/{key}/import`, or `null` without the integration or when `create` is refused.
   - A lens page carries both as `null`: lenses don't export or import.
-  - A lens page carries `sort` too, with the same rules.
 - `Panel/ResourceDetail`: `resource`, `fields` (those visible on detail), and
   `record: {id, title, values, can: {update, delete}}`. `title` is the resource's title for the record
   (default `"{singular} #{id}"`).
@@ -171,22 +170,30 @@ filter is inactive. A value outside a select's options, a boolean other than `1`
 an unknown `filter_*` key are all ignored. A date range on a timestamp column includes the whole `to` day.
 
 **Sorting** (index, lens and relation indexes). Every field descriptor carries `sortable: boolean`, and the page
-carries `sort: {field, direction} | null`. The query params are:
+carries `sort: {field, direction} | null`. It applies in four places:
 
-- `sort=<attribute>&direction=asc|desc` on an index or lens
-- `<attribute>_sort=<attribute>&<attribute>_direction=asc|desc` on a relation card, as a partial reload like its search
+- the index, with `sort=<attribute>&direction=asc|desc`
+- a lens, with the same params and the same rules
+- a relation card, with `<relation>_sort=<field attribute>&<relation>_direction=asc|desc`, as a partial reload like
+  its search. `<relation>` is the relation field's attribute, so `vehicles_sort=mileage` sorts the `vehicles` card by
+  its `mileage` field.
+- export, which honours `sort` and `direction` the same way
 
 `sort` reports what was applied, and `null` means the default order. The default is `id` descending. A chosen sort
 orders by that column and then by `id` descending, so rows with equal values keep a stable order. An unknown field,
-a field with `sortable: false`, a missing `direction` and a direction other than `asc` or `desc` are all ignored: the
-default order applies and `sort` is `null`. `belongs_to` sorts by its foreign-key column. On a lens, a chosen sort
-replaces the lens's own order, and with no sort the lens order applies. Sorting runs inside the same policy, scope,
-search and filter query, so it never changes which rows are visible. Export honours `sort` and `direction` the same
-way.
+a field with `sortable: false`, a field hidden from the index, a missing `direction` and a direction other than `asc`
+or `desc` are all ignored: the default order applies and `sort` is `null`. `belongs_to` sorts by its foreign-key
+column, and `select` and badge fields by the stored value, not the option label. On a lens, a chosen sort replaces
+the lens's own order, and with no sort the lens order applies. Sorting runs inside the same policy, scope, search and
+filter query, so it never changes which rows are visible.
 
 `sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
 boolean, `belongs_to` and the like). It is `false` for kinds with no column (`has_many`, `morph_many`, `morph_to`,
-computed fields, file and media fields, tags) and for translatable fields, whose column holds JSON, and a resource can turn it off for any other field.
+computed fields, file and media fields, tags) and for translatable fields, whose column holds JSON, and a resource can
+turn it off for any other field.
+
+The flag appears on every descriptor, including form and action descriptors and fields hidden from the index. It
+means "this field can sort when it is shown as an index column". Clients read it only on index columns.
 
 **Lenses.** `lenses` lists `{key, label, href}` links to the resource's lenses. A lens page carries the index
 payload plus `lens: {key, label}`. An unknown lens is a 404, and a lens needs the same `ViewAny` as the index.
@@ -272,8 +279,8 @@ on `team`.
 
 Both need the spreadsheet integration; without it the routes answer 404.
 
-- **Export** downloads every record the index shows for its `search`, `filter_*`, `sort` and `direction` params, across all pages, in index
-  order, leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
+- **Export** downloads every record the index shows for its `search`, `filter_*`, `sort` and `direction` params,
+  across all pages, in index order, leaving out records whose `view` policy refuses. The file is `{key}.csv` or `{key}.xlsx`. Its header row is
   `id` and then each column field visible on the detail page, by attribute. Cells hold stored values: integers for
   number and belongs-to fields, `YYYY-MM-DD` for dates, ISO 8601 UTC for datetimes, text otherwise. In CSV, text
   starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`.
