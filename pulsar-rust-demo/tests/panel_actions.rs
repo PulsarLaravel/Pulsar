@@ -1,10 +1,11 @@
 use laravel::auth::Access;
+use laravel::broadcast;
 use laravel::db::Builder;
 use laravel::testing::prelude::*;
 use panel::{Action, ActionInput, ErasedResource, Field, Resource};
 use serde_json::{Value, json};
 
-use app::models::{Reservation, Unavailability, User, Vehicle};
+use app::models::{Location, Reservation, Unavailability, User, Vehicle};
 use app::seeders;
 
 const RESERVATION_PAGE: &str = "/admin/resources/reservations/13";
@@ -232,6 +233,7 @@ async fn unknown_action_is_not_found(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn take_out_of_rotation_creates_unavailabilities(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;
     let path = "/admin/resources/vehicles/actions/take-out-of-rotation";
@@ -262,6 +264,33 @@ async fn take_out_of_rotation_creates_unavailabilities(app: Application) -> lara
         })
         .count();
     assert_eq!(created, 2);
+
+    let response = app.get("/admin/notifications").acting_as(&admin).await;
+    assert_eq!(response.status(), 200, "{}", response.text());
+    let list: Value = response.json();
+    assert_eq!(list["unread"], 2);
+    let first = &list["notifications"][0];
+    assert!(
+        first["message"]
+            .as_str()
+            .unwrap_or_default()
+            .ends_with("is out of rotation"),
+        "{first}"
+    );
+    assert_eq!(first["type"], "warning");
+    assert_eq!(first["icon"], "wrench");
+    let id = first["action"]["url"]
+        .as_str()
+        .unwrap_or_default()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(["1", "3"].contains(&id.as_str()), "{first}");
+    assert_eq!(first["action"]["url"], format!("/admin/resources/vehicles/{id}"));
+    let vehicle = Vehicle::find_or_fail(id.parse::<u64>().unwrap()).await?;
+    let location = Location::find_or_fail(vehicle.location_id).await?;
+    assert_eq!(first["team"]["id"], location.company_id.to_string());
     Ok(())
 }
 

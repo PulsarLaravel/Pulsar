@@ -9,12 +9,12 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
 use laravel::validation::InvalidInput;
-use panel::{Action, ActionInput, Field, Filter, Lens, Resource, SelectOption};
+use panel::{Action, ActionInput, Field, Filter, Kind, Lens, Message, NotificationAction, Resource, SelectOption};
 use serde_json::json;
 
 use super::locations::company_location_ids;
 use super::{LocationsResource, ReservationsResource, UnavailabilitiesResource};
-use crate::models::{Reservation, Unavailability, User, Vehicle};
+use crate::models::{Location, Reservation, Unavailability, User, Vehicle};
 use crate::policies::VehiclePolicy;
 
 pub struct VehiclesResource;
@@ -213,7 +213,7 @@ fn rotation_reasons(_user: &User) -> Pin<Box<dyn Future<Output = laravel::Result
     })
 }
 
-async fn take_out_of_rotation(_user: User, vehicle: Vehicle, input: ActionInput) -> laravel::Result<()> {
+async fn take_out_of_rotation(user: User, vehicle: Vehicle, input: ActionInput) -> laravel::Result<()> {
     let (Some(from), Some(until)) = (input.date("from"), input.date("until")) else {
         return Err(laravel::Error::msg("take out of rotation needs both dates"));
     };
@@ -233,5 +233,20 @@ async fn take_out_of_rotation(_user: User, vehicle: Vehicle, input: ActionInput)
     })
     .await?;
 
-    Ok(())
+    let location = Location::find_or_fail(vehicle.location_id).await?;
+    panel::notify(
+        &user,
+        Message {
+            text: format!("{} is out of rotation", vehicle.license_plate),
+            icon: Some("wrench".into()),
+            kind: Kind::Warning,
+            action: Some(NotificationAction {
+                label: "View".into(),
+                url: format!("/admin/resources/vehicles/{}", vehicle.id),
+                new_tab: false,
+            }),
+            team: Some(location.company_id.to_string()),
+        },
+    )
+    .await
 }
