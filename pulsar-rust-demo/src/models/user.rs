@@ -1,7 +1,9 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::notification::Receives;
 use laravel::time::Timestamp;
+use panel::PanelChannel;
 
 use crate::models::Company;
 
@@ -56,5 +58,11 @@ impl UserFactory {
 
     pub fn unverified(self) -> Self {
         self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    }
+}
+
+impl Receives<PanelChannel> for User {
+    fn route(&self) -> Option<String> {
+        Some(self.id.to_string())
     }
 }

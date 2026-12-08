@@ -14,6 +14,7 @@ mod login;
 mod markdown;
 mod mcp;
 pub mod media;
+mod notifications;
 mod pages;
 #[cfg(feature = "spatie-permission")]
 pub mod permission;
@@ -37,6 +38,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::{Authenticatable, Authenticate};
 use laravel::config::{Config, Env, Section};
@@ -54,6 +56,7 @@ pub use filter::Filter;
 pub use inertia::{PanelInertia, asset_version};
 pub use lens::Lens;
 pub use media::{MediaHooks, MediaItem, MediaSlot, StagedUpload};
+pub use notifications::{Kind, Message, Notification, NotificationAction, PanelChannel, notify};
 pub use resource::BoxFuture;
 pub use resource::{
     Erased, ErasedResource, Registry, Resource, column_labels, column_values, read, update,
@@ -122,6 +125,8 @@ pub struct PanelServiceProvider<U> {
     permission_error: Option<String>,
     registrations: Vec<Registration>,
     live: bool,
+    notifications: bool,
+    notification_polling: Duration,
     user: PhantomData<fn() -> U>,
 }
 
@@ -158,6 +163,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             permission_error: None,
             registrations: Vec::new(),
             live: true,
+            notifications: true,
+            notification_polling: Duration::from_secs(15),
             user: PhantomData,
         }
     }
@@ -198,6 +205,16 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
 
     pub fn live(mut self, on: bool) -> Self {
         self.live = on;
+        self
+    }
+
+    pub fn notifications(mut self, on: bool) -> Self {
+        self.notifications = on;
+        self
+    }
+
+    pub fn notification_polling(mut self, every: Duration) -> Self {
+        self.notification_polling = every;
         self
     }
 
