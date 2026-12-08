@@ -27,11 +27,13 @@ highlighted so how will we know what is the thing that it's sorted by?"
        the UI can return to it while a chosen sort is showing.
    - This applies to the index, lenses and relation indexes. A relation index uses the related resource's default
      order.
-   - When a sort is chosen it replaces every earlier order: the scope's, the resource default and the lens default.
-     The order is then the chosen column followed by `id desc`.
-   - With no chosen sort, the order is the scope's order, then the lens default (on a lens) or the resource default,
-     then `id desc` as the tiebreak (omitted when the default already is `id`).
-   - Export follows the effective order.
+   - A scope narrows rows and never orders them: any order a scope (or Rust `R::query()`) adds is always replaced, so
+     the reported `sort` is always true. Ordering is declared with `OrderBy`.
+   - When a sort is chosen the order is the chosen column followed by `id desc`.
+   - With no chosen sort, the order is the lens default (on a lens) or the resource default, then `id desc` as the
+     tiebreak, omitted when any default column already is `id`.
+   - Export, the AI/MCP list tool and global search follow the same effective order (global search and the list tool
+     always use the default, since they take no sort).
 3. **The UI shows it.**
    - When `sort.field` is a visible sortable column, that heading shows its arrow and `aria-sort`, whether the order
      is the default or chosen.

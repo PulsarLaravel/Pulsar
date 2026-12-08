@@ -18,9 +18,9 @@ always sends `sort: {field, direction, label, default}`. The UI marks the column
   `{field: string, direction: "asc"|"desc", label: string, default: boolean, default_field: string,
   default_direction: "asc"|"desc"}`.
 - Fallback order is `id desc`, label `"Newest first"`. `id asc` is labelled `"Oldest first"`.
-- A chosen sort replaces every earlier order (scope, resource default, lens default), then `id desc` follows.
-- With no chosen sort the order is: scope order, then lens default or resource default, then `id desc` (unless the
-  default already ends in `id`).
+- A scope never orders: its order is always replaced. A chosen sort gives the chosen column then `id desc`.
+- With no chosen sort the order is: lens default or resource default, then `id desc` (unless any default column is
+  `id`). Export, the AI/MCP list tool and global search use the same order.
 - Declared order columns must be model columns. Validation fails at boot otherwise.
 - Go and Rust produce identical props. Conformance stays fully green.
 - UI: the default column gets the same arrow and `aria-sort` as a chosen one. A hidden default is named in the
