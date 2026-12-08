@@ -15,7 +15,8 @@ always sends `sort: {field, direction, label, default}`. The UI marks the column
 ## Global Constraints
 
 - `sort` is never null on the index, lens and relation index. Its shape is exactly
-  `{field: string, direction: "asc"|"desc", label: string, default: boolean}`.
+  `{field: string, direction: "asc"|"desc", label: string, default: boolean, default_field: string,
+  default_direction: "asc"|"desc"}`.
 - Fallback order is `id desc`, label `"Newest first"`. `id asc` is labelled `"Oldest first"`.
 - A chosen sort replaces every earlier order (scope, resource default, lens default), then `id desc` follows.
 - With no chosen sort the order is: scope order, then lens default or resource default, then `id desc` (unless the
@@ -32,8 +33,8 @@ always sends `sort: {field, direction, label, default}`. The UI marks the column
 - A lens default overriding a resource default, and a chosen sort overriding both.
 - A relation card uses the related resource's default and reports it.
 - A resource default ordering by `id asc` reports "Oldest first" with no duplicate `id` order.
-- The cycle on a heading that is already the default (desc default: asc → desc → default; asc default: desc → asc →
-  default).
+- The default column toggles (opposite ↔ default); other columns cycle asc → desc → default, also after a reload onto
+  a chosen sort.
 
 ---
 

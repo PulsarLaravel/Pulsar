@@ -23,6 +23,8 @@ highlighted so how will we know what is the thing that it's sorted by?"
      - `label`: the declared field's label. For `id` it is `"Newest first"` (desc) or `"Oldest first"` (asc). For a
        column with no declared field it is the column name in sentence case.
      - `default`: `true` unless a valid sort came from the request.
+     - `default_field` and `default_direction`: the default order's first column and direction, always present, so
+       the UI can return to it while a chosen sort is showing.
    - This applies to the index, lenses and relation indexes. A relation index uses the related resource's default
      order.
    - When a sort is chosen it replaces every earlier order: the scope's, the resource default and the lens default.
@@ -35,10 +37,11 @@ highlighted so how will we know what is the thing that it's sorted by?"
      is the default or chosen.
    - When it isn't a visible column, the footer reads `Showing 1–25 of 2,674 · Newest first` (the `label`). For a
      non-id hidden column it reads `· Sorted by <label>, ascending|descending`.
-   - Clicking a heading cycles asc → desc → back to the default.
-     - When a heading shows the default order, the first click starts the cycle at the other direction. So Mileage
-       on High mileage (default desc) goes asc → desc → default.
-     - Returning to the default removes `sort` and `direction` from the URL.
+   - Clicking a heading that isn't the default column cycles asc → desc → back to the default.
+   - Clicking the default column toggles between the opposite direction and the default (default desc: asc →
+     default), so every click visibly reorders the rows.
+   - A default on a visible column that can't be sorted is named in the footer, since its heading has no button.
+   - Returning to the default removes `sort` and `direction` from the URL.
 
 ## Non-goals
 
