@@ -140,6 +140,12 @@ test('the bell sits between the theme button and the account menu, and hides wit
     expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument();
 });
 
+test('the bell needs only the notifications prop, not a described user', () => {
+    renderPage('Panel/Dashboard', Dashboard, { ...example<DashboardProps>('Panel/Dashboard'), auth: { user: null } });
+
+    expect(screen.getByRole('button', { name: /^Notifications, / })).toBeInTheDocument();
+});
+
 test('a crowded header truncates instead of wrapping', () => {
     dashboardIn({ current: acme, options: [acme, globex] });
 

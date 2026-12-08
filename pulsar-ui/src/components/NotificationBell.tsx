@@ -22,7 +22,6 @@ import type { PanelLive, PanelNotification, PanelNotificationAction, PanelNotifi
 type NotificationBellProps = {
     config: PanelNotifications;
     live: PanelLive | null;
-    userId: string;
     team: TeamContext | null;
     panelPath: string;
 };
@@ -55,24 +54,28 @@ function ago(timestamp: string, now = Date.now()) {
     return new Date(timestamp).toLocaleDateString();
 }
 
-function follow(action: PanelNotificationAction) {
+function insidePanel(url: string, panelPath: string) {
+    return url === panelPath || url.startsWith(`${panelPath}/`);
+}
+
+function follow(action: PanelNotificationAction, panelPath: string) {
     if (action.new_tab) {
         window.open(action.url, '_blank', 'noopener');
         return;
     }
-    if (/^https?:/i.test(action.url)) {
-        window.location.assign(action.url);
+    if (insidePanel(action.url, panelPath)) {
+        router.visit(action.url);
         return;
     }
-    router.visit(action.url);
+    window.location.assign(action.url);
 }
 
 function newestFirst(items: PanelNotification[]) {
     return [...items].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export function NotificationBell({ config, live, userId, team, panelPath }: NotificationBellProps) {
-    const { unread, items, refresh, markRead, markAllRead, remove, clear } = useNotifications(config, live, userId);
+export function NotificationBell({ config, live, team, panelPath }: NotificationBellProps) {
+    const { unread, items, refresh, markRead, markAllRead, remove, clear } = useNotifications(config, live);
     const [open, setOpen] = useState(false);
     const [confirming, setConfirming] = useState(false);
 
@@ -94,10 +97,10 @@ export function NotificationBell({ config, live, userId, team, panelPath }: Noti
         setOpen(false);
         const elsewhere = notification.team && team?.current && team.current.id !== notification.team.id;
         if (elsewhere && notification.team) {
-            router.post(`${panelPath}/team`, { team: notification.team.id }, { onSuccess: () => follow(action) });
+            router.post(`${panelPath}/team`, { team: notification.team.id }, { onSuccess: () => follow(action, panelPath) });
             return;
         }
-        follow(action);
+        follow(action, panelPath);
     }
 
     return (

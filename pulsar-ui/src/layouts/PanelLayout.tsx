@@ -201,11 +201,10 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                             </Button>
                         )}
                         <ThemeMenu />
-                        {notifications && auth.user && (
+                        {notifications && (
                             <NotificationBell
                                 config={notifications}
                                 live={panel.live}
-                                userId={String(auth.user.id)}
                                 team={team}
                                 panelPath={panel.path}
                             />

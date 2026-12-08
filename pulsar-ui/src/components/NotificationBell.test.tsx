@@ -18,7 +18,7 @@ vi.mock('sonner', async (original) => ({
     toast: { error: vi.fn() },
 }));
 
-const config: PanelNotifications = { url: '/admin/notifications', unread: 3, poll_seconds: 15 };
+const config: PanelNotifications = { url: '/admin/notifications', channel: 'panel.notifications.1', unread: 3, poll_seconds: 15 };
 
 function notification(overrides: Partial<PanelNotification>): PanelNotification {
     return {
@@ -83,7 +83,6 @@ function renderBell(team: TeamContext | null = null, unread = 3) {
         <NotificationBell
             config={{ ...config, unread }}
             live={null}
-            userId="1"
             team={team}
             panelPath="/admin"
         />,
@@ -136,6 +135,52 @@ test('clicking a notification marks it read and follows its action', async () =>
     await userEvent.click(screen.getByRole('button', { name: /Report ready/ }));
 
     expect(open).toHaveBeenCalledWith('https://example.test/report.csv', '_blank', 'noopener');
+});
+
+function renderBellWith(items: PanelNotification[]) {
+    fetcher.mockImplementation(async (_url: string, init?: RequestInit) => json((init?.method ?? 'GET') === 'GET'
+        ? { unread: items.length, notifications: items }
+        : { unread: 0 }));
+
+    return renderBell(null, items.length);
+}
+
+function stubLocation() {
+    const assign = vi.fn();
+    const real = Object.getOwnPropertyDescriptor(window, 'location')!;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, assign } });
+
+    return { assign, restore: () => Object.defineProperty(window, 'location', real) };
+}
+
+test('only a link inside the panel stays in the app; any other link loads the page', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never);
+    const { assign, restore } = stubLocation();
+    const linking = (id: string, url: string, minute: number) => notification({
+        id,
+        message: `Go ${id}`,
+        created_at: `2026-12-07T10:${String(minute).padStart(2, '0')}:00Z`,
+        action: { label: 'Open', url, new_tab: false },
+    });
+    try {
+        renderBellWith([
+            linking('home', '/admin', 1),
+            linking('record', '/admin/resources/vehicles/4', 2),
+            linking('export', '/exports/42', 3),
+            linking('lookalike', '/administrator/reports', 4),
+            linking('remote', 'https://example.test/report', 5),
+        ]);
+
+        for (const id of ['home', 'record', 'export', 'lookalike', 'remote']) {
+            await openBell();
+            await userEvent.click(await screen.findByRole('button', { name: new RegExp(`Go ${id}`) }));
+        }
+
+        expect(visit.mock.calls.map(([url]) => url)).toEqual(['/admin', '/admin/resources/vehicles/4']);
+        expect(assign.mock.calls.map(([url]) => url)).toEqual(['/exports/42', '/administrator/reports', 'https://example.test/report']);
+    } finally {
+        restore();
+    }
 });
 
 test('switches team first when the notification is for another team', async () => {

@@ -11,7 +11,7 @@ vi.mock('@/live', () => ({
     xsrfToken: () => 'token',
 }));
 
-const config: PanelNotifications = { url: '/admin/notifications', unread: 2, poll_seconds: 15 };
+const config: PanelNotifications = { url: '/admin/notifications', channel: 'panel.notifications.k3Xq', unread: 2, poll_seconds: 15 };
 
 const live: PanelLive = {
     key: 'key',
@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 test('polls when live is off', async () => {
-    const { result } = renderHook(() => useNotifications(config, null, '1'));
+    const { result } = renderHook(() => useNotifications(config, null));
 
     expect(result.current.unread).toBe(2);
     await act(() => vi.advanceTimersByTimeAsync(15_000));
@@ -66,11 +66,11 @@ test('polls when live is off', async () => {
     expect(subscribePrivate).not.toHaveBeenCalled();
 });
 
-test('polls while the socket is down and stops once connected', async () => {
-    renderHook(() => useNotifications(config, live, '7'));
+test('subscribes to the channel the server names, polls while the socket is down and stops once connected', async () => {
+    renderHook(() => useNotifications(config, live));
 
     expect(subscribePrivate).toHaveBeenCalledWith(
-        'panel.notifications.7',
+        'panel.notifications.k3Xq',
         'panel.notified',
         expect.any(Function),
         expect.any(Function),
@@ -93,7 +93,7 @@ test('polls while the socket is down and stops once connected', async () => {
 });
 
 test('a ping refreshes the list', async () => {
-    const { result } = renderHook(() => useNotifications(config, live, '7'));
+    const { result } = renderHook(() => useNotifications(config, live));
     const [, , onEvent, onState] = vi.mocked(subscribePrivate).mock.calls[0];
     await act(async () => onState(true));
     const before = gets();
@@ -106,7 +106,7 @@ test('a ping refreshes the list', async () => {
 
 test('does not poll a hidden tab', async () => {
     setVisibility('hidden');
-    renderHook(() => useNotifications(config, null, '1'));
+    renderHook(() => useNotifications(config, null));
 
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(gets()).toBe(0);
@@ -116,7 +116,7 @@ test('does not poll a hidden tab', async () => {
     expect(gets()).toBe(1);
 });
 
-test('writes send the XSRF header and take the unread count from the answer', async () => {
+test('writes send the XSRF header, survive an unload and take the unread count from the answer', async () => {
     fetcher.mockImplementation(async (_url: string, init?: RequestInit) => (init?.method === 'POST'
         ? json({ unread: 0 })
         : json({
@@ -132,13 +132,14 @@ test('writes send the XSRF header and take the unread count from the answer', as
                 created_at: '2026-12-07T10:00:00Z',
             }],
         })));
-    const { result } = renderHook(() => useNotifications(config, null, '1'));
+    const { result } = renderHook(() => useNotifications(config, null));
     await act(() => result.current.refresh());
 
     await act(async () => result.current.markRead('a'));
 
     expect(fetcher).toHaveBeenCalledWith('/admin/notifications/a/read', expect.objectContaining({
         method: 'POST',
+        keepalive: true,
         headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'token', Accept: 'application/json' }),
     }));
     expect(result.current.unread).toBe(0);

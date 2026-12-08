@@ -10,13 +10,13 @@ function visible() {
     return document.visibilityState === 'visible';
 }
 
-export function useNotifications(config: PanelNotifications, live: PanelLive | null, userId: string) {
+export function useNotifications(config: PanelNotifications, live: PanelLive | null) {
     const [inbox, setInbox] = useState<Inbox>({ unread: config.unread, items: null });
     const [connected, setConnected] = useState(false);
     const [shown, setShown] = useState(visible);
     const current = useRef(inbox);
     const latest = useRef(0);
-    const { url, poll_seconds: pollSeconds } = config;
+    const { url, channel, poll_seconds: pollSeconds } = config;
 
     const update = useCallback((next: Inbox) => {
         current.current = next;
@@ -72,7 +72,7 @@ export function useNotifications(config: PanelNotifications, live: PanelLive | n
             return;
         }
         const stop = subscribePrivate(
-            `panel.notifications.${userId}`,
+            channel,
             'panel.notified',
             () => void refreshLatest.current(),
             (now) => {
@@ -87,7 +87,7 @@ export function useNotifications(config: PanelNotifications, live: PanelLive | n
             stop();
             setConnected(false);
         };
-    }, [live, userId]);
+    }, [live, channel]);
 
     async function write(method: 'POST' | 'DELETE', target: string, optimistic: Inbox, failure: string) {
         const before = current.current;
@@ -97,6 +97,8 @@ export function useNotifications(config: PanelNotifications, live: PanelLive | n
             const response = await fetch(target, {
                 method,
                 credentials: 'same-origin',
+                // A mark-read often runs just before a full-page navigation, which would cancel it.
+                keepalive: true,
                 headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
             });
             if (!response.ok) {
