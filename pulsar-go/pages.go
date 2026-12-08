@@ -297,12 +297,12 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 	if err != nil {
 		return nil, err
 	}
-	sort := declaredSort(view.Fields, params.Get("sort"), params.Get("direction"))
-	query = res.searched(query, search)
-	if sort == nil && lens != nil {
-		query = lens.ordered(query)
+	defaults := res.OrderBy
+	if lens != nil && len(lens.OrderBy) > 0 {
+		defaults = lens.OrderBy
 	}
-	paginator, err := sortedBy(query, sort).OrderByDesc("id").Paginate(ctx, page)
+	sort := sortOf(view.Fields, params.Get("sort"), params.Get("direction"), defaults)
+	paginator, err := sorted(res.searched(query, search), sort).Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +336,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		"rows":       rows,
 		"pagination": map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":     search,
-		"sort":       sort.prop(),
+		"sort":       sort.prop(view.Fields, res.Fields),
 		"filters":    filters,
 		"lenses":     res.lensLinks(ctx),
 		"actions":    actions,

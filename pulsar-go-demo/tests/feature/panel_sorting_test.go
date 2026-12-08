@@ -70,6 +70,22 @@ func sortableOf(t *testing.T, page inertiaPage, attribute string) any {
 	return nil
 }
 
+func sortProp(field, direction, label string, isDefault bool, defaultField, defaultDirection string) map[string]any {
+	return map[string]any{
+		"field": field, "direction": direction, "label": label, "default": isDefault,
+		"default_field": defaultField, "default_direction": defaultDirection,
+	}
+}
+
+var newestFirstSort = sortProp("id", "desc", "Newest first", true, "id", "desc")
+
+func assertSort(t *testing.T, got any, want map[string]any) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("sort = %#v, want %#v", got, want)
+	}
+}
+
 func TestIndexSortsByAColumnBothWays(t *testing.T) {
 	client := tests.New(t).Seed("fleet")
 
@@ -77,18 +93,14 @@ func TestIndexSortsByAColumnBothWays(t *testing.T) {
 	if ids := rowIDsOf(rowsOf(t, ascending)); !slices.Equal(ids, vehicleIDsByMileage) {
 		t.Fatalf("ascending rows = %v, want %v", ids, vehicleIDsByMileage)
 	}
-	if want := map[string]any{"field": "mileage", "direction": "asc"}; !reflect.DeepEqual(ascending.Props["sort"], want) {
-		t.Fatalf("sort = %#v, want %#v", ascending.Props["sort"], want)
-	}
+	assertSort(t, ascending.Props["sort"], sortProp("mileage", "asc", "Mileage", false, "id", "desc"))
 	validatePageProps(t, "resource-index", ascending.Props)
 
 	descending := sortedVehicles(t, client, "?sort=mileage&direction=desc")
 	if ids := rowIDsOf(rowsOf(t, descending)); !slices.Equal(ids, reversed(vehicleIDsByMileage)) {
 		t.Fatalf("descending rows = %v, want %v", ids, reversed(vehicleIDsByMileage))
 	}
-	if want := map[string]any{"field": "mileage", "direction": "desc"}; !reflect.DeepEqual(descending.Props["sort"], want) {
-		t.Fatalf("sort = %#v, want %#v", descending.Props["sort"], want)
-	}
+	assertSort(t, descending.Props["sort"], sortProp("mileage", "desc", "Mileage", false, "id", "desc"))
 }
 
 func TestIndexWithoutASortIsNewestFirstAndSaysSo(t *testing.T) {
@@ -96,9 +108,8 @@ func TestIndexWithoutASortIsNewestFirstAndSaysSo(t *testing.T) {
 
 	page := sortedVehicles(t, client, "")
 
-	if sort, present := page.Props["sort"]; !present || sort != nil {
-		t.Fatalf("sort = %#v (present %v), want null", sort, present)
-	}
+	assertSort(t, page.Props["sort"], newestFirstSort)
+	validatePageProps(t, "resource-index", page.Props)
 	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}) {
 		t.Fatalf("rows = %v, want newest first", ids)
 	}
@@ -137,9 +148,7 @@ func TestSortsThatAreNotAllowedAreIgnored(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			page := sortedVehicles(t, client, "?"+query.Encode())
 
-			if page.Props["sort"] != nil {
-				t.Fatalf("sort = %#v, want null", page.Props["sort"])
-			}
+			assertSort(t, page.Props["sort"], newestFirstSort)
 			if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, newestFirst) {
 				t.Fatalf("rows = %v, want the default order", ids)
 			}
@@ -170,9 +179,7 @@ func TestAFieldTurnedUnsortableIsIgnored(t *testing.T) {
 
 	page := sortedVehicles(t, client, "?sort=mileage&direction=asc")
 
-	if page.Props["sort"] != nil {
-		t.Fatalf("sort = %#v, want null", page.Props["sort"])
-	}
+	assertSort(t, page.Props["sort"], newestFirstSort)
 	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}) {
 		t.Fatalf("rows = %v, want the default order", ids)
 	}
@@ -242,23 +249,24 @@ func TestLensSortReplacesTheLensOrder(t *testing.T) {
 	acting := client.ActingAs(&admin)
 
 	own := visitPanelPage(t, acting, "/admin/resources/vehicles/lenses/high-mileage")
-	if ids := rowIDsOf(rowsOf(t, own)); !slices.Equal(ids, []float64{10, 2}) || own.Props["sort"] != nil {
-		t.Fatalf("rows = %v, sort = %#v; want the lens's mileage order and no sort", ids, own.Props["sort"])
+	if ids := rowIDsOf(rowsOf(t, own)); !slices.Equal(ids, []float64{10, 2}) {
+		t.Fatalf("rows = %v, want the lens's mileage order", ids)
 	}
+	assertSort(t, own.Props["sort"], sortProp("mileage", "desc", "Mileage", true, "mileage", "desc"))
+	validatePageProps(t, "lens", own.Props)
 
 	sorted := visitPanelPage(t, acting, "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc")
 	if ids := rowIDsOf(rowsOf(t, sorted)); !slices.Equal(ids, []float64{2, 10}) {
 		t.Fatalf("rows = %v, want lowest mileage first", ids)
 	}
-	if want := map[string]any{"field": "mileage", "direction": "asc"}; !reflect.DeepEqual(sorted.Props["sort"], want) {
-		t.Fatalf("sort = %#v, want %#v", sorted.Props["sort"], want)
-	}
+	assertSort(t, sorted.Props["sort"], sortProp("mileage", "asc", "Mileage", false, "mileage", "desc"))
 	validatePageProps(t, "lens", sorted.Props)
 
 	offLens := visitPanelPage(t, acting, "/admin/resources/vehicles/lenses/high-mileage?sort=status&direction=asc")
-	if ids := rowIDsOf(rowsOf(t, offLens)); !slices.Equal(ids, []float64{10, 2}) || offLens.Props["sort"] != nil {
-		t.Fatalf("rows = %v, sort = %#v; a field the lens doesn't show can't sort it", ids, offLens.Props["sort"])
+	if ids := rowIDsOf(rowsOf(t, offLens)); !slices.Equal(ids, []float64{10, 2}) {
+		t.Fatalf("rows = %v; a field the lens doesn't show can't sort it", ids)
 	}
+	assertSort(t, offLens.Props["sort"], sortProp("mileage", "desc", "Mileage", true, "mileage", "desc"))
 }
 
 func TestRelationCardSortsWithItsOwnParams(t *testing.T) {
@@ -267,23 +275,23 @@ func TestRelationCardSortsWithItsOwnParams(t *testing.T) {
 	acting := client.ActingAs(&admin)
 
 	plain := relationOf(t, acting, "/admin/resources/locations/1", "vehicles")
-	if ids := rowIDs(plain); !slices.Equal(ids, []float64{2, 1}) || plain["sort"] != nil {
-		t.Fatalf("rows = %v, sort = %#v; want newest first and no sort", ids, plain["sort"])
+	if ids := rowIDs(plain); !slices.Equal(ids, []float64{2, 1}) {
+		t.Fatalf("rows = %v, want newest first", ids)
 	}
+	assertSort(t, plain["sort"], newestFirstSort)
 
 	sorted := relationOf(t, acting, "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_direction=asc", "vehicles")
 	if ids := rowIDs(sorted); !slices.Equal(ids, []float64{1, 2}) {
 		t.Fatalf("rows = %v, want lowest mileage first", ids)
 	}
-	if want := map[string]any{"field": "mileage", "direction": "asc"}; !reflect.DeepEqual(sorted["sort"], want) {
-		t.Fatalf("sort = %#v, want %#v", sorted["sort"], want)
-	}
+	assertSort(t, sorted["sort"], sortProp("mileage", "asc", "Mileage", false, "id", "desc"))
 
 	for _, query := range []string{"?sort=mileage&direction=asc", "?vehicles_sort=location_id&vehicles_direction=asc", "?vehicles_sort=password&vehicles_direction=asc"} {
 		ignored := relationOf(t, acting, "/admin/resources/locations/1"+query, "vehicles")
-		if ids := rowIDs(ignored); !slices.Equal(ids, []float64{2, 1}) || ignored["sort"] != nil {
-			t.Fatalf("%s: rows = %v, sort = %#v; want the default order", query, ids, ignored["sort"])
+		if ids := rowIDs(ignored); !slices.Equal(ids, []float64{2, 1}) {
+			t.Fatalf("%s: rows = %v, want the default order", query, ids)
 		}
+		assertSort(t, ignored["sort"], newestFirstSort)
 	}
 }
 
@@ -319,9 +327,7 @@ func TestTranslatableFieldsDoNotSort(t *testing.T) {
 
 	plain := visitPanelPage(t, acting, "/admin/resources/locations")
 	sorted := visitPanelPage(t, acting, "/admin/resources/locations?sort=pickup_instructions&direction=asc")
-	if sorted.Props["sort"] != nil {
-		t.Fatalf("sort = %#v, want null", sorted.Props["sort"])
-	}
+	assertSort(t, sorted.Props["sort"], newestFirstSort)
 	if ids, want := rowIDsOf(rowsOf(t, sorted)), rowIDsOf(rowsOf(t, plain)); !slices.Equal(ids, want) {
 		t.Fatalf("rows = %v, want the default order %v", ids, want)
 	}
@@ -341,9 +347,7 @@ func TestUserTitleDoesNotSort(t *testing.T) {
 	}
 
 	sorted := visitPanelPage(t, acting, "/admin/resources/users?sort=title&direction=asc")
-	if sorted.Props["sort"] != nil {
-		t.Fatalf("sort = %#v, want null", sorted.Props["sort"])
-	}
+	assertSort(t, sorted.Props["sort"], newestFirstSort)
 	if ids, want := rowIDsOf(rowsOf(t, sorted)), rowIDsOf(rowsOf(t, plain)); !slices.Equal(ids, want) {
 		t.Fatalf("rows = %v, want the default order %v", ids, want)
 	}
@@ -583,5 +587,164 @@ func TestATenantSortsOnlyTheirOwnRows(t *testing.T) {
 	coordinator.Get(vehicles + "/export/csv?sort=mileage&direction=desc").AssertOK()
 	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{2, 5, 4, 1, 3}) {
 		t.Errorf("exported ids = %v, want Acme's vehicles, highest mileage first", ids)
+	}
+}
+
+// clientWithChangedVehicles boots the panel with the vehicles resource changed for
+// one test, such as a declared default order.
+func clientWithChangedVehicles(t *testing.T, recorder *sheetRecorder, change func(*panel.Resource[models.Vehicle, models.User])) *laraveltest.Client {
+	t.Helper()
+
+	return clientWithPanel(t, func(options *panel.Options) {
+		options.Spreadsheets = recorder.spreadsheets()
+		for index, definition := range options.Resources {
+			if definition.ResourceKey() != "vehicles" {
+				continue
+			}
+			vehicles := admin.Vehicles
+			vehicles.Lenses = slices.Clone(vehicles.Lenses)
+			change(&vehicles)
+			options.Resources[index] = vehicles
+		}
+	})
+}
+
+func vehicleIndex(t *testing.T, client *laraveltest.Client, path string) inertiaPage {
+	t.Helper()
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	return visitPanelPage(t, client.ActingAs(&admin), path)
+}
+
+func TestAResourceDefaultOrdersItsIndex(t *testing.T) {
+	recorder := &sheetRecorder{}
+	client := clientWithChangedVehicles(t, recorder, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+		vehicles.OrderBy = []panel.Order{panel.Asc("make")}
+	})
+	byMake := []float64{12, 7, 8, 4, 10, 6, 2, 11, 5, 1, 9, 3}
+
+	page := vehicleIndex(t, client, "/admin/resources/vehicles")
+	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, byMake) {
+		t.Fatalf("rows = %v, want by make, then newest first: %v", ids, byMake)
+	}
+	assertSort(t, page.Props["sort"], sortProp("make", "asc", "Make", true, "make", "asc"))
+	validatePageProps(t, "resource-index", page.Props)
+
+	chosen := vehicleIndex(t, client, "/admin/resources/vehicles?sort=mileage&direction=desc")
+	if ids := rowIDsOf(rowsOf(t, chosen)); !slices.Equal(ids, reversed(vehicleIDsByMileage)) {
+		t.Fatalf("rows = %v, want highest mileage first: %v", ids, reversed(vehicleIDsByMileage))
+	}
+	assertSort(t, chosen.Props["sort"], sortProp("mileage", "desc", "Mileage", false, "make", "asc"))
+	validatePageProps(t, "resource-index", chosen.Props)
+
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv").AssertOK()
+	want := []int64{}
+	for _, id := range byMake {
+		want = append(want, int64(id))
+	}
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, want) {
+		t.Fatalf("exported ids = %v, want the default order %v", ids, want)
+	}
+}
+
+func TestAResourceDefaultOnAHiddenColumnIsNamed(t *testing.T) {
+	for name, check := range map[string]struct {
+		order panel.Order
+		want  map[string]any
+	}{
+		"a field hidden from the index": {panel.Asc("vin"), sortProp("vin", "asc", "VIN", true, "vin", "asc")},
+		"a column with no field":        {panel.Desc("created_at"), sortProp("created_at", "desc", "Created at", true, "created_at", "desc")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+				vehicles.OrderBy = []panel.Order{check.order}
+			})
+
+			page := vehicleIndex(t, client, "/admin/resources/vehicles")
+
+			assertSort(t, page.Props["sort"], check.want)
+			for _, field := range fieldsOf(t, page) {
+				if field["attribute"] == check.want["field"] {
+					t.Fatalf("%v is an index column; the test wants a hidden one", field["attribute"])
+				}
+			}
+			validatePageProps(t, "resource-index", page.Props)
+		})
+	}
+}
+
+func TestOldestFirstIsNamedAndOrdersByIDOnce(t *testing.T) {
+	client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+		vehicles.OrderBy = []panel.Order{panel.Asc("id")}
+	})
+
+	page := vehicleIndex(t, client, "/admin/resources/vehicles")
+
+	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+		t.Fatalf("rows = %v, want oldest first", ids)
+	}
+	assertSort(t, page.Props["sort"], sortProp("id", "asc", "Oldest first", true, "id", "asc"))
+	validatePageProps(t, "resource-index", page.Props)
+}
+
+func TestALensDefaultOverridesTheResourceDefault(t *testing.T) {
+	client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+		vehicles.OrderBy = []panel.Order{panel.Asc("mileage")}
+	})
+	lens := "/admin/resources/vehicles/lenses/high-mileage"
+
+	own := vehicleIndex(t, client, lens)
+	if ids := rowIDsOf(rowsOf(t, own)); !slices.Equal(ids, []float64{10, 2}) {
+		t.Fatalf("rows = %v, want the lens's mileage desc, not the resource's mileage asc", ids)
+	}
+	assertSort(t, own.Props["sort"], sortProp("mileage", "desc", "Mileage", true, "mileage", "desc"))
+	validatePageProps(t, "lens", own.Props)
+
+	chosen := vehicleIndex(t, client, lens+"?sort=year&direction=asc")
+	assertSort(t, chosen.Props["sort"], sortProp("year", "asc", "Year", false, "mileage", "desc"))
+	validatePageProps(t, "lens", chosen.Props)
+}
+
+func TestALensWithoutAnOrderUsesTheResourceDefault(t *testing.T) {
+	client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+		vehicles.OrderBy = []panel.Order{panel.Asc("mileage")}
+		vehicles.Lenses[0].OrderBy = nil
+	})
+
+	page := vehicleIndex(t, client, "/admin/resources/vehicles/lenses/high-mileage")
+
+	if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, []float64{2, 10}) {
+		t.Fatalf("rows = %v, want the resource's mileage asc", ids)
+	}
+	assertSort(t, page.Props["sort"], sortProp("mileage", "asc", "Mileage", true, "mileage", "asc"))
+}
+
+func TestARelationCardUsesTheRelatedDefault(t *testing.T) {
+	client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+		vehicles.OrderBy = []panel.Order{panel.Desc("make")}
+	})
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+
+	plain := relationOf(t, acting, "/admin/resources/locations/1", "vehicles")
+	if ids := rowIDs(plain); !slices.Equal(ids, []float64{1, 2}) {
+		t.Fatalf("rows = %v, want Mercedes-Benz before Cadillac", ids)
+	}
+	assertSort(t, plain["sort"], sortProp("make", "desc", "Make", true, "make", "desc"))
+
+	chosen := relationOf(t, acting, "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_direction=desc", "vehicles")
+	if ids := rowIDs(chosen); !slices.Equal(ids, []float64{2, 1}) {
+		t.Fatalf("rows = %v, want highest mileage first", ids)
+	}
+	assertSort(t, chosen["sort"], sortProp("mileage", "desc", "Mileage", false, "make", "desc"))
+}
+
+func TestABadResourceOrderFailsBoot(t *testing.T) {
+	vehicles := admin.Vehicles
+	vehicles.OrderBy = []panel.Order{panel.Asc("odometer")}
+
+	if err := vehicles.Validate(); err == nil || err.Error() != `panel: "vehicles" orders by "odometer", which isn't a column` {
+		t.Fatalf("Validate() = %v, want the order-column error", err)
 	}
 }

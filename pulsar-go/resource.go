@@ -40,6 +40,7 @@ type Resource[M, U any] struct {
 	Title    func(record M) string
 	Filters  []Filter[M, U]
 	Lenses   []Lens[M, U]
+	OrderBy  []Order
 	Actions  []Action[M, U]
 	Defaults func(ctx context.Context, as *U) (map[string]any, error)
 
@@ -125,6 +126,12 @@ func (res Resource[M, U]) Validate() error {
 		}
 		if field.translatable() && field.searchable {
 			return fmt.Errorf("panel: translatable field %q on %q can't be searchable", field.attribute, res.Key)
+		}
+	}
+
+	for _, order := range res.OrderBy {
+		if _, ok := columns[order.column]; !ok {
+			return fmt.Errorf("panel: %q orders by %q, which isn't a column", res.Key, order.column)
 		}
 	}
 

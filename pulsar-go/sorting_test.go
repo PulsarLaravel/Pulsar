@@ -65,34 +65,101 @@ func TestDeclaredSortReadsOnlySortableIndexFields(t *testing.T) {
 		HasMany("Reservations", "reservations", "reservations", "vehicle_id"),
 	}
 
+	newestFirst := map[string]any{"field": "id", "direction": "desc", "label": "Newest first", "default": true, "default_field": "id", "default_direction": "desc"}
+	chosen := func(field, direction, label string) map[string]any {
+		return map[string]any{"field": field, "direction": direction, "label": label, "default": false, "default_field": "id", "default_direction": "desc"}
+	}
+
 	tests := []struct {
 		name      string
 		attribute string
 		direction string
-		want      any
+		want      map[string]any
 	}{
-		{"ascending", "mileage", "asc", map[string]any{"field": "mileage", "direction": "asc"}},
-		{"descending", "make", "desc", map[string]any{"field": "make", "direction": "desc"}},
-		{"belongs_to sorts by its foreign key", "location_id", "asc", map[string]any{"field": "location_id", "direction": "asc"}},
-		{"undeclared column", "password", "asc", nil},
-		{"the id column is not a field", "id", "asc", nil},
-		{"hidden from the index", "vin", "asc", nil},
-		{"turned off", "notes", "asc", nil},
-		{"no column", "reservations", "asc", nil},
-		{"translatable", "name", "asc", nil},
-		{"missing direction", "mileage", "", nil},
-		{"unknown direction", "mileage", "up", nil},
-		{"upper-case direction", "mileage", "ASC", nil},
-		{"injection through the field", "id;drop table vehicles", "asc", nil},
-		{"injection through the direction", "mileage", "asc;--", nil},
-		{"empty", "", "", nil},
+		{"ascending", "mileage", "asc", chosen("mileage", "asc", "Mileage")},
+		{"descending", "make", "desc", chosen("make", "desc", "Make")},
+		{"belongs_to sorts by its foreign key", "location_id", "asc", chosen("location_id", "asc", "Location")},
+		{"undeclared column", "password", "asc", newestFirst},
+		{"the id column is not a field", "id", "asc", newestFirst},
+		{"hidden from the index", "vin", "asc", newestFirst},
+		{"turned off", "notes", "asc", newestFirst},
+		{"no column", "reservations", "asc", newestFirst},
+		{"translatable", "name", "asc", newestFirst},
+		{"missing direction", "mileage", "", newestFirst},
+		{"unknown direction", "mileage", "up", newestFirst},
+		{"upper-case direction", "mileage", "ASC", newestFirst},
+		{"injection through the field", "id;drop table vehicles", "asc", newestFirst},
+		{"injection through the direction", "mileage", "asc;--", newestFirst},
+		{"empty", "", "", newestFirst},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := declaredSort(fields, test.attribute, test.direction).prop()
+			got := sortOf(fields, test.attribute, test.direction, nil).prop(fields)
 			if !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("sort = %#v, want %#v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestTheDefaultOrderAndItsTiebreak(t *testing.T) {
+	fields := []Field{Number("Mileage", "mileage"), Text("VIN", "vin").HideFromIndex()}
+
+	tests := []struct {
+		name      string
+		defaults  []Order
+		attribute string
+		direction string
+		want      []Order
+	}{
+		{"nothing declared", nil, "", "", []Order{Desc("id")}},
+		{"a declared column", []Order{Asc("vin")}, "", "", []Order{Asc("vin"), Desc("id")}},
+		{"several declared columns", []Order{Desc("mileage"), Asc("vin")}, "", "", []Order{Desc("mileage"), Asc("vin"), Desc("id")}},
+		{"oldest first", []Order{Asc("id")}, "", "", []Order{Asc("id")}},
+		{"ending in id", []Order{Desc("mileage"), Asc("id")}, "", "", []Order{Desc("mileage"), Asc("id")}},
+		{"a chosen sort replaces the default", []Order{Asc("vin")}, "mileage", "asc", []Order{Asc("mileage"), Desc("id")}},
+		{"a chosen sort replaces oldest first", []Order{Asc("id")}, "mileage", "desc", []Order{Desc("mileage"), Desc("id")}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sortOf(fields, test.attribute, test.direction, test.defaults).orders(); !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("orders = %#v, want %#v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestTheSortLabel(t *testing.T) {
+	fields := []Field{Number("Mileage", "mileage"), Text("VIN", "vin").HideFromIndex()}
+
+	tests := []struct {
+		name     string
+		defaults []Order
+		want     map[string]any
+	}{
+		{"newest first", []Order{Desc("id")}, map[string]any{"field": "id", "direction": "desc", "label": "Newest first", "default": true, "default_field": "id", "default_direction": "desc"}},
+		{"oldest first", []Order{Asc("id")}, map[string]any{"field": "id", "direction": "asc", "label": "Oldest first", "default": true, "default_field": "id", "default_direction": "asc"}},
+		{"a field hidden from the index", []Order{Asc("vin")}, map[string]any{"field": "vin", "direction": "asc", "label": "VIN", "default": true, "default_field": "vin", "default_direction": "asc"}},
+		{"a column with no field", []Order{Desc("created_at")}, map[string]any{"field": "created_at", "direction": "desc", "label": "Created at", "default": true, "default_field": "created_at", "default_direction": "desc"}},
+		{"only the first column", []Order{Desc("mileage"), Asc("vin")}, map[string]any{"field": "mileage", "direction": "desc", "label": "Mileage", "default": true, "default_field": "mileage", "default_direction": "desc"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sortOf(fields, "", "", test.defaults).prop(fields); !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("sort = %#v, want %#v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestTheSortLabelPrefersTheFirstFieldList(t *testing.T) {
+	lensFields := []Field{Number("Odometer", "mileage")}
+	resourceFields := []Field{Number("Mileage", "mileage"), Text("VIN", "vin").HideFromIndex()}
+
+	if got := sortOf(lensFields, "", "", []Order{Desc("mileage")}).prop(lensFields, resourceFields)["label"]; got != "Odometer" {
+		t.Fatalf("label = %v, want the lens's own label", got)
+	}
+	if got := sortOf(lensFields, "", "", []Order{Asc("vin")}).prop(lensFields, resourceFields)["label"]; got != "VIN" {
+		t.Fatalf("label = %v, want the resource's label for a column the lens doesn't declare", got)
 	}
 }

@@ -83,8 +83,8 @@ func (res Resource[M, U]) exportRows(ctx context.Context, search string, params 
 	if err != nil {
 		return nil, nil, err
 	}
-	sort := declaredSort(res.Fields, params.Get("sort"), params.Get("direction"))
-	records, err := sortedBy(res.searched(query, search), sort).OrderByDesc("id").Get(ctx)
+	sort := sortOf(res.Fields, params.Get("sort"), params.Get("direction"), res.OrderBy)
+	records, err := sorted(res.searched(query, search), sort).Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

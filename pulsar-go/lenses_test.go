@@ -62,3 +62,20 @@ func TestLensOrderMustBeAColumn(t *testing.T) {
 		t.Fatalf("Validate() = %v, want the order-column error", err)
 	}
 }
+
+func TestResourceOrderMustBeAColumn(t *testing.T) {
+	resource := panel.Resource[ticket, operator]{Key: "tickets", Name: "Ticket", OrderBy: []panel.Order{panel.Asc("subject"), panel.Desc("opened")}}
+
+	err := resource.Validate()
+	if err == nil || err.Error() != `panel: "tickets" orders by "opened", which isn't a column` {
+		t.Fatalf("Validate() = %v, want the order-column error", err)
+	}
+}
+
+func TestResourceOrderOnColumnsBoots(t *testing.T) {
+	resource := panel.Resource[ticket, operator]{Key: "tickets", Name: "Ticket", OrderBy: []panel.Order{panel.Asc("opened_on"), panel.Desc("id")}}
+
+	if err := resource.Validate(); err != nil {
+		t.Fatalf("Validate() = %v, want nil", err)
+	}
+}

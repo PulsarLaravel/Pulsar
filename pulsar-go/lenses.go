@@ -17,19 +17,6 @@ type Lens[M, U any] struct {
 	Fields  []Field
 }
 
-type Order struct {
-	column     string
-	descending bool
-}
-
-func Asc(column string) Order {
-	return Order{column: column}
-}
-
-func Desc(column string) Order {
-	return Order{column: column, descending: true}
-}
-
 func narrowed[M any](query *model.Builder[M], apply func(group *model.Builder[M]) (*model.Builder[M], error)) (*model.Builder[M], error) {
 	var failure error
 	grouped := query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
@@ -44,18 +31,6 @@ func narrowed[M any](query *model.Builder[M], apply func(group *model.Builder[M]
 	})
 
 	return grouped, failure
-}
-
-func (lens Lens[M, U]) ordered(query *model.Builder[M]) *model.Builder[M] {
-	for _, order := range lens.OrderBy {
-		if order.descending {
-			query = query.OrderByDesc(order.column)
-			continue
-		}
-		query = query.OrderBy(order.column)
-	}
-
-	return query
 }
 
 func (res Resource[M, U]) validateLenses() error {

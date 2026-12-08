@@ -305,8 +305,8 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 	shown := slices.DeleteFunc(slices.Clone(res.Fields), func(field Field) bool {
 		return field.attribute == link.hide
 	})
-	sort := declaredSort(shown, params.sort, params.direction)
-	paginator, err := sortedBy(res.searched(query, params.search), sort).OrderByDesc("id").Paginate(ctx, params.page)
+	sort := sortOf(shown, params.sort, params.direction, res.OrderBy)
+	paginator, err := sorted(res.searched(query, params.search), sort).Paginate(ctx, params.page)
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +339,7 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 		"rows":        rows,
 		"pagination":  map[string]any{"page": paginator.CurrentPage(), "per_page": paginator.PerPage(), "total": paginator.Total(), "last_page": paginator.LastPage()},
 		"search":      params.search,
-		"sort":        sort.prop(),
+		"sort":        sort.prop(res.Fields),
 		"create_href": createHref,
 	}, nil
 }
