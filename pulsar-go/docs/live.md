@@ -78,3 +78,5 @@ panel.Dashboard{Key: "fleet", Label: "Fleet", Metrics: metrics}.Live(false)
 ```
 
 A resource that isn't live broadcasts nothing, so its relation cards on other resources' pages stop refreshing too.
+
+Notifications use a private channel of their own, `private-panel.notifications.{id}`, to ping the bell. See [Notifications](notifications.md).

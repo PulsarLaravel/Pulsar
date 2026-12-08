@@ -38,6 +38,7 @@ for the task:
 | Built-in and custom tools that agents call | `tools.md` |
 | The assistant side panel, its provider and conversations | `ai.md` |
 | Live pages over Reverb and turning them off | `live.md` |
+| Notifications, the bell, real time | `notifications.md` |
 
 If a guide you need isn't in the table, check the docs directory listing. The table only names guides that ship with
 the installed version.
