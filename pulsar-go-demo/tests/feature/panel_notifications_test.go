@@ -191,7 +191,7 @@ func TestTheNotificationsPropCountsUnread(t *testing.T) {
 	signedIn.Post("/admin/notifications/"+first+"/read", url.Values{}).AssertOK().AssertJSON(map[string]any{"unread": 1})
 
 	withInertia(signedIn).Get("/admin").AssertOK().
-		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 1, "poll_seconds": 15})
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "channel": "panel.notifications." + strconv.FormatInt(admin.ID, 10), "unread": 1, "poll_seconds": 15})
 }
 
 func TestTheNotificationsPropIsNullForGuests(t *testing.T) {
@@ -346,7 +346,7 @@ func TestPollingIntervalIsConfigurable(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	withInertia(client.ActingAs(&admin)).Get("/admin").AssertOK().
-		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 0, "poll_seconds": 30})
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "channel": "panel.notifications." + strconv.FormatInt(admin.ID, 10), "unread": 0, "poll_seconds": 30})
 }
 
 func TestTheListOrderIsStableAndSortedByTimeThenID(t *testing.T) {
@@ -384,5 +384,5 @@ func TestPollingBelowASecondIsRaisedToOne(t *testing.T) {
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
 	withInertia(client.ActingAs(&admin)).Get("/admin").AssertOK().
-		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 0, "poll_seconds": 1})
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "channel": "panel.notifications." + strconv.FormatInt(admin.ID, 10), "unread": 0, "poll_seconds": 1})
 }

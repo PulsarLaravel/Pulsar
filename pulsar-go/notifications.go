@@ -157,11 +157,17 @@ func sendNotification(ctx context.Context, userID string, m Message) error {
 	if err := db.Table("panel_notifications").Insert(ctx, values); err != nil {
 		return err
 	}
-	if err := broadcast.SendNow(ctx, broadcast.Private("panel.notifications."+userID), notifiedEvent, map[string]any{}); err != nil {
+	if err := broadcast.SendNow(ctx, broadcast.Private(notificationsChannel(userID)), notifiedEvent, map[string]any{}); err != nil {
 		laravel.Report(ctx, err)
 	}
 
 	return nil
+}
+
+// notificationsChannel is the user's private channel, without the private-
+// prefix: the name the channel rule authorizes and the shared prop hands the UI.
+func notificationsChannel(userID string) string {
+	return liveChannel + ".notifications." + userID
 }
 
 func cmpDefault(value, fallback string) string {
@@ -207,8 +213,8 @@ func unreadNotifications(ctx context.Context) (int, error) {
 	return ownNotifications(ctx).WhereNull("read_at").Count(ctx)
 }
 
-// notificationsProp is the shared prop: where to fetch from, how many are
-// unread and how often to poll. Guests and panels with notifications off get null.
+// notificationsProp is the shared prop: where to fetch from, which channel
+// pings the bell, how many are unread and how often to poll. Guests and panels with notifications off get null.
 func (p *Panel) notificationsProp(r *web.Request) (any, error) {
 	if !p.notificationsOn() || !signedIn(r) {
 		return nil, nil
@@ -220,6 +226,7 @@ func (p *Panel) notificationsProp(r *web.Request) (any, error) {
 
 	return map[string]any{
 		"url":          p.options.Path + "/notifications",
+		"channel":      notificationsChannel(auth.ID(r.Context())),
 		"unread":       unread,
 		"poll_seconds": max(1, int(p.options.notificationPolling/time.Second)),
 	}, nil
