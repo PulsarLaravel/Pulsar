@@ -10,6 +10,7 @@
         "user": null
     },
     "team": null,
+    "notifications": null,
     "navigation": [],
     "errors": {}
 }

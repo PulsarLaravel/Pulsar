@@ -67,6 +67,9 @@ Error responses:
 - `auth`: `{user: {id, name, email} | null}`
 - `navigation`: `[{key, label, href}]`. It lists only resources whose `ViewAny` allows the user, and is `[]` for
   guests.
+- `notifications`: `{url, unread, poll_seconds}` for a signed-in user, `null` for guests and when notifications are
+  off. `url` is `{p}/notifications`, `unread` the user's unread count, `poll_seconds` how often the UI polls while it has
+  no live connection (default 15). See Notifications.
 - App additions from the hook. Pulsar's own keys win on a clash.
 
 **Field descriptor:**
@@ -270,6 +273,40 @@ Only when MCP is enabled. See `mcp.md` for the MCP endpoint itself.
 | POST | `{p}/tokens` | `{name}` (required, at most 60 characters); redirect back, flash `token` with the plain token |
 | DELETE | `{p}/tokens/{id}` | revoke one of the admin's own tokens (another admin's is a `404`); redirect back |
 | POST | `{p}/mcp` | MCP over Streamable HTTP, authenticated by `Authorization: Bearer <token>` |
+
+## Notifications
+
+On by default; `notifications` in the shared props is `null` when they are off, and then the endpoints answer `404`.
+Every endpoint needs a signed-in admin who passes the panel gate, and is scoped to that user's own notifications. All
+answer JSON; writes take the XSRF header like the other panel JSON writes.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `{p}/notifications` | `{unread, notifications}`: the newest 50, newest first (`notifications.schema.json`) |
+| POST | `{p}/notifications/{id}/read` | mark one read; `{unread}` |
+| POST | `{p}/notifications/read` | mark all read; `{unread}` |
+| DELETE | `{p}/notifications/{id}` | delete one; `{unread}` |
+| DELETE | `{p}/notifications` | delete all; `{unread}` |
+
+An `{id}` that is unknown or belongs to another user answers `404`, never `403`.
+
+A notification:
+
+```json
+{"id": "9b2e6c0e-5c1f-4c55-a3f2-3a8a1d3c7e10", "message": "Import finished", "icon": "check-circle", "type": "success",
+ "action": {"label": "View", "url": "/admin/resources/cars", "new_tab": false},
+ "team": null, "read": false, "created_at": "2026-12-07T10:00:00Z"}
+```
+
+- `type` is `info`, `success`, `warning` or `error`. `action` and `team` are `null` when absent; `team` is
+  `{id, label}`.
+- `created_at` is RFC 3339 UTC with a `Z` suffix, to the second.
+- The inbox is one per user across all teams.
+
+**Real time.** With live props on, a user may join the private channel `private-panel.notifications.{user id}`
+(authorized at `{p}/broadcasting/auth`, own id only). After storing a notification the backend broadcasts the event
+`panel.notified` with an empty payload; the UI then re-fetches `GET {p}/notifications`. Polling covers every case where
+the socket isn't connected.
 
 ## Global search
 

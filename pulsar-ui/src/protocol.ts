@@ -204,6 +204,10 @@ export interface SharedProps {
     navigation: NavigationItem[];
     errors?: ValidationErrors;
     team: null | TeamContext;
+    /**
+     * The notification bell: where to fetch, the unread count and the poll interval; null for guests or when notifications are off.
+     */
+    notifications: null | PanelNotifications;
     [k: string]: unknown;
 }
 export interface PanelInfo {
@@ -268,6 +272,11 @@ export interface TeamOption {
 export interface TeamOption1 {
     id: string;
     label: string;
+}
+export interface PanelNotifications {
+    url: string;
+    unread: number;
+    poll_seconds: number;
 }
 export interface DashboardMeta {
     key: string;
@@ -513,4 +522,43 @@ export interface ApiToken {
     team: string | null;
     last_used_at: Timestamp | null;
     created_at: Timestamp;
+}
+/**
+ * The answer to GET {p}/notifications: the signed-in user's newest 50 notifications.
+ *
+ * This interface was referenced by `Protocol`'s JSON-Schema
+ * via the `definition` "notificationList".
+ */
+export interface NotificationList {
+    unread: number;
+    notifications: PanelNotification[];
+}
+/**
+ * This interface was referenced by `NotificationList`'s JSON-Schema
+ * via the `definition` "notification".
+ *
+ * This interface was referenced by `Protocol`'s JSON-Schema
+ * via the `definition` "notification".
+ */
+export interface PanelNotification {
+    /**
+     * A UUID.
+     */
+    id: string;
+    message: string;
+    icon: string;
+    type: 'info' | 'success' | 'warning' | 'error';
+    action: null | PanelNotificationAction;
+    team: null | PanelNotificationTeam;
+    read: boolean;
+    created_at: Timestamp;
+}
+export interface PanelNotificationAction {
+    label: string;
+    url: string;
+    new_tab: boolean;
+}
+export interface PanelNotificationTeam {
+    id: string;
+    label: string;
 }

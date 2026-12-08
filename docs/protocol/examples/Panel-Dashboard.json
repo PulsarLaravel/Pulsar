@@ -172,5 +172,10 @@
                 "label": "Globex"
             }
         ]
+    },
+    "notifications": {
+        "url": "/admin/notifications",
+        "unread": 0,
+        "poll_seconds": 15
     }
 }

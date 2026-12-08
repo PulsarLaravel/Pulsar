@@ -1,0 +1,122 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://panel.local/protocol/v0/notifications.schema.json",
+    "title": "NotificationList",
+    "description": "The answer to GET {p}/notifications: the signed-in user's newest 50 notifications.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "unread",
+        "notifications"
+    ],
+    "properties": {
+        "unread": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "notifications": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/notification"
+            }
+        }
+    },
+    "$defs": {
+        "notification": {
+            "title": "PanelNotification",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "id",
+                "message",
+                "icon",
+                "type",
+                "action",
+                "team",
+                "read",
+                "created_at"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A UUID."
+                },
+                "message": {
+                    "type": "string"
+                },
+                "icon": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "info",
+                        "success",
+                        "warning",
+                        "error"
+                    ]
+                },
+                "action": {
+                    "oneOf": [
+                        {
+                            "type": "null"
+                        },
+                        {
+                            "title": "PanelNotificationAction",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "label",
+                                "url",
+                                "new_tab"
+                            ],
+                            "properties": {
+                                "label": {
+                                    "type": "string"
+                                },
+                                "url": {
+                                    "type": "string"
+                                },
+                                "new_tab": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "team": {
+                    "oneOf": [
+                        {
+                            "type": "null"
+                        },
+                        {
+                            "title": "PanelNotificationTeam",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "label"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "label": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "read": {
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "$ref": "field.schema.json#/$defs/timestamp"
+                }
+            }
+        }
+    }
+}

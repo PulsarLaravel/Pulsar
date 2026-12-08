@@ -21,9 +21,13 @@ export async function generate() {
         type: 'object',
         additionalProperties: false,
         properties: Object.fromEntries(pages.map((page) => [page, { $ref: `${base}${page}.schema.json` }])),
-        $defs: Object.fromEntries(
-            ['relatedValue', 'morphValue'].map((name) => [name, { $ref: `${base}field.schema.json#/$defs/${name}` }]),
-        ),
+        $defs: {
+            ...Object.fromEntries(
+                ['relatedValue', 'morphValue'].map((name) => [name, { $ref: `${base}field.schema.json#/$defs/${name}` }]),
+            ),
+            notificationList: { $ref: `${base}notifications.schema.json` },
+            notification: { $ref: `${base}notifications.schema.json#/$defs/notification` },
+        },
     };
 
     return compile(root, 'Protocol', {

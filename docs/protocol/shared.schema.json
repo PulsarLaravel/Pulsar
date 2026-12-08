@@ -7,7 +7,8 @@
         "panel",
         "auth",
         "navigation",
-        "team"
+        "team",
+        "notifications"
     ],
     "additionalProperties": true,
     "properties": {
@@ -254,6 +255,38 @@
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            ]
+        },
+        "notifications": {
+            "description": "The notification bell: where to fetch, the unread count and the poll interval; null for guests or when notifications are off.",
+            "oneOf": [
+                {
+                    "type": "null"
+                },
+                {
+                    "title": "PanelNotifications",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "url",
+                        "unread",
+                        "poll_seconds"
+                    ],
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "pattern": "^/"
+                        },
+                        "unread": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "poll_seconds": {
+                            "type": "integer",
+                            "minimum": 1
                         }
                     }
                 }

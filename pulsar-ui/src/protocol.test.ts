@@ -181,6 +181,40 @@ describe('protocol', () => {
     });
 });
 
+describe('notifications', () => {
+    const list = {
+        unread: 1,
+        notifications: [
+            {
+                id: '9b2e6c0e-5c1f-4c55-a3f2-3a8a1d3c7e10',
+                message: 'Import finished',
+                icon: 'check-circle',
+                type: 'success',
+                action: { label: 'View', url: '/admin/resources/cars', new_tab: false },
+                team: null,
+                read: false,
+                created_at: '2026-12-07T10:00:00Z',
+            },
+        ],
+    };
+
+    test('the notifications list schema accepts a list and rejects a bad type', () => {
+        const ajv = validator();
+        const id = schemaId('notifications');
+
+        expect(ajv.validate(id, list), ajv.errorsText()).toBe(true);
+        expect(ajv.validate(id, { ...list, notifications: [{ ...list.notifications[0], type: 'loud' }] })).toBe(false);
+        expect(
+            ajv.validate(id, { ...list, notifications: [{ ...list.notifications[0], created_at: '2026-12-07 10:00:00' }] }),
+        ).toBe(false);
+    });
+
+    test('a guest sends null notifications and a user sends the url, count and interval', () => {
+        expect(example('Panel-Login').notifications).toBeNull();
+        expect(example('Panel-Dashboard').notifications).toEqual({ url: '/admin/notifications', unread: 0, poll_seconds: 15 });
+    });
+});
+
 describe('filters and lenses', () => {
     test('the index example lists its filters and lenses', () => {
         const index = example('Panel-ResourceIndex');
