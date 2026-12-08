@@ -14,6 +14,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -533,10 +534,11 @@ func (res Resource[M, U]) searched(query *model.Builder[M], search string) *mode
 		return query
 	}
 	pattern := "%" + escapeLike(search) + "%"
+	table := tableOf[M]()
 
 	return query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
 		for index, attribute := range terms {
-			condition := "LOWER(" + attribute + ") LIKE LOWER(?) ESCAPE '\\'"
+			condition := "LOWER(" + table + "." + attribute + ") LIKE LOWER(?) ESCAPE '\\'"
 			if index == 0 {
 				group = group.WhereRaw(condition, pattern)
 				continue
@@ -557,6 +559,17 @@ func (res Resource[M, U]) searchableAttributes() []string {
 	}
 
 	return attributes
+}
+
+// tableOf names M's table as the model package does: its TableName method, or
+// the table named after the type. A raw condition qualifies its columns with
+// it, so a Scope that joins a table sharing a column name stays unambiguous.
+func tableOf[M any]() string {
+	if named, ok := any(new(M)).(interface{ TableName() string }); ok {
+		return named.TableName()
+	}
+
+	return db.TableName(reflect.TypeFor[M]().Name())
 }
 
 func escapeLike(term string) string {

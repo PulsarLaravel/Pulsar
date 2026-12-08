@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	spatietags "github.com/spatie/laravel-tags-go"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"panel.local/panel"
@@ -408,5 +409,82 @@ func TestAChosenSortReplacesTheScopesOrder(t *testing.T) {
 	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv?sort=mileage&direction=desc").AssertOK()
 	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{10, 2, 5, 12, 4, 6, 1, 8, 11, 7}) {
 		t.Errorf("sorted exported ids = %v, want highest mileage first", ids)
+	}
+}
+
+// The scope joins vehicles to themselves, so every column name is on two
+// tables and only a qualified column reads.
+func clientWithASelfJoiningScope(t *testing.T, recorder *sheetRecorder) *laraveltest.Client {
+	t.Helper()
+
+	return clientWithPanel(t, func(options *panel.Options) {
+		options.Spreadsheets = recorder.spreadsheets()
+		for index, definition := range options.Resources {
+			if definition.ResourceKey() != "vehicles" {
+				continue
+			}
+			vehicles := admin.Vehicles
+			fleetScope := vehicles.Scope
+			vehicles.Scope = func(ctx context.Context, as *models.User, query *model.Builder[models.Vehicle]) (*model.Builder[models.Vehicle], error) {
+				query, err := fleetScope(ctx, as, query)
+				if err != nil {
+					return nil, err
+				}
+
+				return query.Join("vehicles as twins", "twins.id", "=", "vehicles.id"), nil
+			}
+			options.Resources[index] = vehicles
+		}
+	})
+}
+
+func TestSortFilterAndSearchQualifyTheirColumns(t *testing.T) {
+	recorder := &sheetRecorder{}
+	client := clientWithASelfJoiningScope(t, recorder)
+	ctx := client.Context()
+	admin := fleetUser(t, ctx, "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+	wifi, err := spatietags.From(ctx).Find(ctx, "Wi-Fi", spatietags.Selection{Type: ptr("features")})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, check := range []struct {
+		query string
+		want  []float64
+	}{
+		{"?sort=mileage&direction=asc", vehicleIDsByMileage},
+		{"?filter_status=maintenance", []float64{4}},
+		{"?filter_location_id=1", []float64{2, 1}},
+		{"?filter_fuel_type=ev", []float64{9, 3}},
+		{"?filter_feature=" + itoa(wifi.ID), []float64{6, 2, 1}},
+		{"?filter_available_from=2026-12-07&filter_available_to=2026-12-08&sort=mileage&direction=asc", nil},
+		{"?search=audi&sort=mileage&direction=desc", []float64{12, 7}},
+	} {
+		response := acting.
+			WithHeader("X-Inertia", "true").
+			WithHeader("X-Inertia-Version", panel.AssetVersion()).
+			Get("/admin/resources/vehicles" + check.query)
+		if response.Status != 200 {
+			t.Errorf("%s answered %d: %.300s", check.query, response.Status, response.Body)
+			continue
+		}
+		if check.want == nil {
+			continue
+		}
+		if ids := rowIDsOf(rowsOf(t, visitPanelPage(t, acting, "/admin/resources/vehicles"+check.query))); !slices.Equal(ids, check.want) {
+			t.Errorf("%s: rows = %v, want %v", check.query, ids, check.want)
+		}
+	}
+
+	if ids := rowIDs(relationOf(t, acting, "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_direction=asc&vehicles_search=a", "vehicles")); !slices.Equal(ids, []float64{1, 2}) {
+		t.Errorf("relation rows = %v, want lowest mileage first", ids)
+	}
+	if ids := rowIDsOf(rowsOf(t, visitPanelPage(t, acting, "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc"))); !slices.Equal(ids, []float64{2, 10}) {
+		t.Errorf("lens rows = %v, want lowest mileage first", ids)
+	}
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv?search=audi&sort=mileage&direction=asc").AssertOK()
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{7, 12}) {
+		t.Errorf("exported ids = %v, want the Audis, lowest mileage first", ids)
 	}
 }
