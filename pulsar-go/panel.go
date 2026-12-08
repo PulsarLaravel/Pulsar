@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -44,6 +45,9 @@ type Options struct {
 	Env            *config.Env
 	ToolGate       func(ctx context.Context, name string) (bool, error)
 
+	noNotifications     bool
+	notificationPolling time.Duration
+
 	static bool
 }
 
@@ -67,7 +71,7 @@ func NormalizePath(path string) string {
 }
 
 func (p *Panel) Register(app *laravel.Registrar) error {
-	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin"), Name: "Admin", Env: app.Env()}
+	p.options = Options{Path: app.Env().String("ADMIN_PATH", "/admin"), Name: "Admin", Env: app.Env(), notificationPolling: defaultPollInterval}
 	for _, change := range p.configure {
 		change(&p.options)
 	}
@@ -142,7 +146,8 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 			admin.Delete("/tokens/{id}", p.revokeToken)
 		}
 	})
-	app.Migrations(aiMigration, tokenMigration)
+	app.Migrations(aiMigration, tokenMigration, notificationMigration)
+	app.NotificationChannels(NotificationChannel)
 	if p.options.MCP != nil {
 		app.Bare(func(route *routing.Router, cfg *config.Config) {
 			endpoint := route.Prefix(p.options.Path)

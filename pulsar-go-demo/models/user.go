@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
@@ -26,4 +27,9 @@ type User struct {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// PanelNotificationID identifies the user to Pulsar's notification channel.
+func (user User) PanelNotificationID() string {
+	return strconv.FormatInt(user.ID, 10)
 }
