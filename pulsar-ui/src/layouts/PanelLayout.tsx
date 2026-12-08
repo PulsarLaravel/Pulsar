@@ -7,6 +7,7 @@ import { type AssistantContext, AssistantPanel } from '@/components/AssistantPan
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { filterParams } from '@/components/FilterMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
+import { NotificationBell } from '@/components/NotificationBell';
 import { SidebarNav } from '@/components/SidebarNav';
 import { ThemeMenu } from '@/components/ThemeMenu';
 import { Button } from '@/components/ui/button';
@@ -110,7 +111,7 @@ type PanelLayoutProps = {
 
 export default function PanelLayout({ title, breadcrumbs, actions, children }: PanelLayoutProps) {
     const page = usePage<SharedProps>();
-    const { panel, auth, navigation, team } = page.props;
+    const { panel, auth, navigation, team, notifications } = page.props;
     const flashed = page.flash?.toast;
     const [assisting, setAssisting] = useState(false);
     const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(sidebarKey) === 'collapsed');
@@ -192,6 +193,15 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                             </Button>
                         )}
                         <ThemeMenu />
+                        {notifications && auth.user && (
+                            <NotificationBell
+                                config={notifications}
+                                live={panel.live}
+                                userId={String(auth.user.id)}
+                                team={team}
+                                panelPath={panel.path}
+                            />
+                        )}
                         <UserMenu
                             name={auth.user?.name}
                             email={auth.user?.email}

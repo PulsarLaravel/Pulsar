@@ -12,7 +12,7 @@ let configured: PanelLive | null = null;
 
 let instance: Echo<'reverb'> | null = null;
 
-function xsrfToken() {
+export function xsrfToken() {
     const cookie = document.cookie
         .split('; ')
         .find((entry) => entry.startsWith('XSRF-TOKEN='));
@@ -96,4 +96,32 @@ export function resolveEcho() {
 
 export function liveTransport() {
     return echoLive({ echo: resolveEcho, echoIsConfigured: () => configured !== null }, { resolve: resolveEcho });
+}
+
+export function subscribePrivate(
+    channel: string,
+    event: string,
+    onEvent: () => void,
+    onState: (connected: boolean) => void,
+): () => void {
+    const echo = resolveEcho();
+    const connection = echo.connector.pusher.connection;
+    const changed = ({ current }: { current: string }) => {
+        if (current !== 'connected') {
+            onState(false);
+        }
+    };
+    connection.bind('state_change', changed);
+    echo.private(channel)
+        .subscribed(() => onState(true))
+        .error(() => onState(false))
+        .listen(`.${event}`, () => onEvent());
+    if (connection.state === 'connected' && echo.connector.pusher.channel(`private-${channel}`)?.subscribed) {
+        onState(true);
+    }
+
+    return () => {
+        connection.unbind('state_change', changed);
+        echo.leave(channel);
+    };
 }

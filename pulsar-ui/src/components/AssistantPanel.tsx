@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { xsrfToken } from '@/live';
 
 type ToolBlock = { type: string; [key: string]: unknown };
 
@@ -28,14 +29,6 @@ type AssistantPanelProps = {
     context: AssistantContext;
     onClose: () => void;
 };
-
-function xsrfToken() {
-    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-
-    return match
-        ? decodeURIComponent(match[1])
-        : '';
-}
 
 function shown(value: unknown): string {
     if (value === null || value === undefined) {
