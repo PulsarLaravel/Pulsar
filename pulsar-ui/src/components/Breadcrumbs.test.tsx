@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -48,17 +48,58 @@ test('a page without breadcrumbs shows its title in the trail', () => {
     expect(within(trail).getByText('Tokens')).toHaveAttribute('aria-current', 'page');
 });
 
-test('middle breadcrumbs collapse on narrower screens and the ends stay', () => {
+function squeeze(room: number, needed: number) {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(needed);
+}
+
+test('the whole trail shows while it fits', () => {
+    squeeze(800, 400);
     renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
 
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(trail).getByRole('link', { name: 'Companies' })).not.toHaveClass('hidden');
-    expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toHaveClass('hidden', '2xl:inline');
-    expect(within(trail).getByText('FLT-0001')).not.toHaveClass('hidden');
-    expect(within(trail).getByRole('button', { name: 'Show path' })).toHaveClass('2xl:hidden');
+    expect(within(trail).getByRole('link', { name: 'Companies' })).toBeInTheDocument();
+    expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toBeInTheDocument();
+    expect(within(trail).queryByRole('button', { name: 'Show path' })).not.toBeInTheDocument();
+});
+
+test('middle breadcrumbs fold when the trail does not fit and the ends stay', () => {
+    squeeze(300, 600);
+    renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Companies' })).toBeInTheDocument();
+    expect(within(trail).queryByRole('link', { name: 'Acme Holdings' })).not.toBeInTheDocument();
+    expect(within(trail).getByText('FLT-0001')).toHaveAttribute('aria-current', 'page');
+    expect(within(trail).getByRole('button', { name: 'Show path' })).toBeInTheDocument();
+});
+
+test('a folded trail unfolds when the header has room again', () => {
+    let room = 300;
+    let resized: () => void = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+        constructor(callback: () => void) {
+            resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    renderPage('Panel/ResourceDetail', ResourceDetail, detailWithTrail());
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('button', { name: 'Show path' })).toBeInTheDocument();
+
+    room = 700;
+    act(() => resized());
+
+    expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toBeInTheDocument();
+    expect(within(trail).queryByRole('button', { name: 'Show path' })).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
 });
 
 test('the collapsed path opens as a menu of the hidden crumbs', async () => {
+    squeeze(300, 600);
     const props = detailWithTrail();
     renderPage('Panel/ResourceDetail', ResourceDetail, {
         ...props,

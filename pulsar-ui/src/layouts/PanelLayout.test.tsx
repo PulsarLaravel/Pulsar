@@ -18,25 +18,52 @@ const globex = { id: '2', label: 'Globex Corporation' };
 test('a panel without teams shows no switcher', () => {
     dashboardIn(null);
 
-    expect(screen.queryByLabelText('Team')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Team/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Acme Holdings')).not.toBeInTheDocument();
 });
 
-test('one team shows its name without a select', () => {
+test('one team shows its name in the sidebar without a menu', () => {
     dashboardIn({ current: acme, options: [acme] });
 
-    expect(screen.getByText('Acme Holdings')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Team' })).not.toBeInTheDocument();
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).getByText('Acme Holdings')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Team/ })).not.toBeInTheDocument();
+});
+
+test('the team picker lives in the sidebar, not the breadcrumb', () => {
+    dashboardIn({ current: acme, options: [acme, globex] });
+
+    expect(within(screen.getByRole('complementary')).getByRole('button', { name: 'Team: Acme Holdings' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).queryByText('Acme Holdings')).not.toBeInTheDocument();
 });
 
 test('choosing another team posts it', async () => {
     const { visits } = dashboardIn({ current: acme, options: [acme, globex] });
 
-    const select = screen.getByRole('combobox', { name: 'Team' });
-    expect(select).toHaveValue('1');
-    await userEvent.selectOptions(select, '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Team: Acme Holdings' }));
+    const teams = await screen.findByRole('list', { name: 'Teams' });
+    expect(within(teams).getByRole('button', { name: 'Acme Holdings' })).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(within(teams).getByRole('button', { name: 'Globex Corporation' }));
 
     expect(visits).toHaveBeenCalledWith('/admin/team', expect.objectContaining({ method: 'post', data: { team: '2' } }));
+});
+
+test('choosing the current team posts nothing', async () => {
+    const { visits } = dashboardIn({ current: acme, options: [acme, globex] });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Team: Acme Holdings' }));
+    await userEvent.click(within(await screen.findByRole('list', { name: 'Teams' })).getByRole('button', { name: 'Acme Holdings' }));
+
+    expect(visits).not.toHaveBeenCalledWith('/admin/team', expect.anything());
+});
+
+test('a collapsed sidebar keeps the team picker as initials', () => {
+    window.localStorage.setItem('panel.sidebar', 'collapsed');
+    dashboardIn({ current: acme, options: [acme, globex] });
+
+    const picker = screen.getByRole('button', { name: 'Team: Acme Holdings' });
+    expect(picker).toHaveTextContent('AH');
+    window.localStorage.removeItem('panel.sidebar');
 });
 
 test('a panel that does not describe its users still offers search and sign out', async () => {

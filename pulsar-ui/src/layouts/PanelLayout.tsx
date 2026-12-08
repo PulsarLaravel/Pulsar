@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDown, KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Check, ChevronsUpDown, KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -11,29 +11,78 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { SidebarNav } from '@/components/SidebarNav';
 import { ThemeMenu } from '@/components/ThemeMenu';
 import { Button } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Toaster } from '@/components/ui/sonner';
 import type { Breadcrumb, Filter, SharedProps, TeamContext } from '@/protocol';
 
-function TeamSwitcher({ team, path }: { team: TeamContext; path: string }) {
-    if (team.options.length < 2) {
-        return <span className="max-w-44 shrink-0 truncate text-[13px] font-medium">{team.current?.label}</span>;
+function TeamSwitcher({ team, path, collapsed }: { team: TeamContext; path: string; collapsed: boolean }) {
+    const [open, setOpen] = useState(false);
+    const label = team.current?.label ?? 'Choose a team';
+    const many = team.options.length > 1;
+    const shape = collapsed
+        ? 'mx-auto size-8 justify-center'
+        : 'h-8 w-full px-2';
+    const face = (
+        <>
+            <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-sm border bg-background text-[10px] font-semibold">
+                {initials(label)}
+            </span>
+            {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
+            {!collapsed && many && <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+        </>
+    );
+
+    if (!many) {
+        return <div title={label} className={`flex items-center gap-2 text-[13px] font-medium ${shape}`}>{face}</div>;
     }
 
     return (
-        <NativeSelect
-            aria-label="Team"
-            className="h-7 w-auto max-w-44 shrink-0 [field-sizing:content] border-0 bg-transparent pr-7 pl-1.5 text-[13px] font-medium shadow-none hover:bg-muted"
-            value={team.current?.id ?? ''}
-            onChange={(event) => router.post(`${path}/team`, { team: event.target.value })}
-        >
-            {team.options.map((option) => (
-                <option key={option.id} value={option.id}>
-                    {option.label}
-                </option>
-            ))}
-        </NativeSelect>
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <button
+                    type="button"
+                    aria-label={`Team: ${label}`}
+                    title={label}
+                    className={`flex items-center gap-2 rounded-md text-[13px] font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring ${shape}`}
+                >
+                    {face}
+                </button>
+            </PopoverTrigger>
+            <PopoverContent
+                side={collapsed
+                    ? 'right'
+                    : 'bottom'}
+                align="start"
+                className="w-56 rounded-md p-1"
+            >
+                <ul aria-label="Teams" className="grid">
+                    {team.options.map((option) => {
+                        const chosen = option.id === team.current?.id;
+
+                        return (
+                            <li key={option.id}>
+                                <button
+                                    type="button"
+                                    aria-current={chosen
+                                        ? 'true'
+                                        : undefined}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        if (!chosen) {
+                                            router.post(`${path}/team`, { team: option.id });
+                                        }
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
+                                >
+                                    <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                    {chosen && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </PopoverContent>
+        </Popover>
     );
 }
 
@@ -150,6 +199,13 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                             : undefined}>{panel.name}</span>
                     </Link>
                 </div>
+                {team && (
+                    <div className={collapsed
+                        ? 'pb-2'
+                        : 'px-3 pb-2'}>
+                        <TeamSwitcher team={team} path={panel.path} collapsed={collapsed} />
+                    </div>
+                )}
                 <SidebarNav items={navigation} url={page.url} home={panel.path} collapsed={collapsed} />
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
@@ -172,12 +228,6 @@ export default function PanelLayout({ title, breadcrumbs, actions, children }: P
                             : <PanelLeftClose aria-hidden="true" className="size-4" />}
                     </Button>
                     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[13px] whitespace-nowrap">
-                        {team && (
-                            <>
-                                <TeamSwitcher team={team} path={panel.path} />
-                                <span aria-hidden="true" className="shrink-0 text-border">/</span>
-                            </>
-                        )}
                         {breadcrumbs
                             ? <Breadcrumbs items={breadcrumbs} />
                             : <span aria-current="page" className="truncate text-muted-foreground">{title}</span>}
