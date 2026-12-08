@@ -2,13 +2,18 @@ package feature_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
 	"strconv"
 	"testing"
 	"time"
 
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/notification"
+	"go.laravel.com/web"
 
 	"app/tests"
 	"panel.local/panel"
@@ -68,7 +73,7 @@ func TestSendingPingsTheUsersChannelImmediately(t *testing.T) {
 	broadcasts := broadcasttest.New(client)
 	admin := fleetUser(t, client.Context(), "admin@fleet.test")
 
-	if err := notification.Send[panel.NotificationReceiver](client.Context(), panel.Notification{Message: panel.Message{Text: "Hello"}}, &admin); err != nil {
+	if err := panel.Notify(client.Context(), &admin, panel.Message{Text: "Hello"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -131,4 +136,215 @@ func TestAnOmittedTypeStoresInfoWithoutAnAction(t *testing.T) {
 	if len(rows) != 1 || rows[0].Type != "info" || rows[0].TeamID != nil || rows[0].Label != nil || rows[0].URL != nil || rows[0].NewTab {
 		t.Fatalf("rows = %+v", rows)
 	}
+}
+
+func TestNotifyDeliversThroughThePanelChannel(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	if err := panel.Notify(client.Context(), &admin, panel.Message{Text: "Via Notify", Icon: "star"}); err != nil {
+		t.Fatal(err)
+	}
+
+	rows := storedNotifications(t, client.Context())
+	if len(rows) != 1 || rows[0].Message != "Via Notify" || rows[0].Icon != "star" || rows[0].UserID != strconv.FormatInt(admin.ID, 10) {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+type notificationList struct {
+	Unread        int              `json:"unread"`
+	Notifications []map[string]any `json:"notifications"`
+}
+
+func sendMany(t *testing.T, client *laraveltest.Client, user panel.NotificationReceiver, count int) {
+	t.Helper()
+	for i := 1; i <= count; i++ {
+		if err := panel.Notify(client.Context(), user, panel.Message{Text: fmt.Sprintf("Notice %d", i)}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func listNotifications(t *testing.T, client *laraveltest.Client) notificationList {
+	t.Helper()
+	var list notificationList
+	body := client.Get("/admin/notifications").AssertOK().Body
+	if err := json.Unmarshal([]byte(body), &list); err != nil {
+		t.Fatalf("list is not JSON: %v\n%s", err, body)
+	}
+
+	return list
+}
+
+func TestTheNotificationsPropCountsUnread(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	sendMany(t, client, &admin, 2)
+	signedIn := client.ActingAs(&admin)
+
+	first := listNotifications(t, signedIn).Notifications[0]["id"].(string)
+	signedIn.Post("/admin/notifications/"+first+"/read", url.Values{}).AssertOK().AssertJSON(map[string]any{"unread": 1})
+
+	withInertia(signedIn).Get("/admin").AssertOK().
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 1, "poll_seconds": 15})
+}
+
+func TestTheNotificationsPropIsNullForGuests(t *testing.T) {
+	tests.New(t).Get("/admin/login").AssertOK().AssertProp("notifications", nil)
+}
+
+func TestTheListIsNewestFirstAndCapsAtFifty(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	sendMany(t, client, &admin, 51)
+
+	list := listNotifications(t, client.ActingAs(&admin))
+
+	if len(list.Notifications) != 50 || list.Unread != 51 {
+		t.Fatalf("got %d notifications, unread %d; want 50 and 51", len(list.Notifications), list.Unread)
+	}
+	first := list.Notifications[0]
+	if first["message"] != "Notice 51" || first["read"] != false || first["type"] != "info" || first["icon"] != "bell" || first["action"] != nil || first["team"] != nil {
+		t.Fatalf("first = %v", first)
+	}
+	if created, _ := first["created_at"].(string); len(created) != len("2006-01-02T15:04:05Z") || created[len(created)-1] != 'Z' {
+		t.Fatalf("created_at = %v", first["created_at"])
+	}
+}
+
+func TestAnActionComesBackWithTheNotification(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	err := panel.Notify(client.Context(), &admin, panel.Message{Text: "Done", Action: &panel.NotificationAction{Label: "Open", URL: "/admin", NewTab: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := listNotifications(t, client.ActingAs(&admin)).Notifications[0]["action"]
+
+	want := map[string]any{"label": "Open", "url": "/admin", "new_tab": true}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("action = %v, want %v", got, want)
+	}
+}
+
+func TestAnotherUsersNotificationIs404(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+	sendMany(t, client, &coordinator, 1)
+	id := storedNotifications(t, client.Context())[0].ID
+	signedIn := client.ActingAs(&admin)
+
+	signedIn.Post("/admin/notifications/"+id+"/read", url.Values{}).AssertNotFound()
+	signedIn.Delete("/admin/notifications/" + id).AssertNotFound()
+	signedIn.Post("/admin/notifications/missing/read", url.Values{}).AssertNotFound()
+
+	rows := storedNotifications(t, client.Context())
+	if len(rows) != 1 || rows[0].ReadAt != nil {
+		t.Fatalf("rows = %+v, want the coordinator's row untouched", rows)
+	}
+}
+
+func TestMarkAllAndClearReachEveryRow(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+	sendMany(t, client, &admin, 51)
+	sendMany(t, client, &coordinator, 2)
+	signedIn := client.ActingAs(&admin)
+
+	signedIn.Post("/admin/notifications/read", url.Values{}).AssertOK().AssertJSON(map[string]any{"unread": 0})
+	for _, row := range storedNotifications(t, client.Context()) {
+		if row.UserID == strconv.FormatInt(admin.ID, 10) && row.ReadAt == nil {
+			t.Fatalf("row %s is still unread", row.ID)
+		}
+		if row.UserID == strconv.FormatInt(coordinator.ID, 10) && row.ReadAt != nil {
+			t.Fatalf("the coordinator's row %s was marked read", row.ID)
+		}
+	}
+
+	signedIn.Delete("/admin/notifications").AssertOK().AssertJSON(map[string]any{"unread": 0})
+	rows := storedNotifications(t, client.Context())
+	if len(rows) != 2 || rows[0].UserID != strconv.FormatInt(coordinator.ID, 10) {
+		t.Fatalf("rows = %d, want only the coordinator's 2", len(rows))
+	}
+}
+
+func TestDeletingOneNotificationReturnsTheUnreadCount(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	sendMany(t, client, &admin, 2)
+	signedIn := client.ActingAs(&admin)
+
+	signedIn.Delete("/admin/notifications/" + storedNotifications(t, client.Context())[0].ID).AssertOK().AssertJSON(map[string]any{"unread": 1})
+}
+
+func TestTheTeamLabelIsResolvedAtReadTime(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) {
+		options.Teams = func(*web.Request) ([]panel.Team, error) {
+			return []panel.Team{{ID: "1", Label: "Acme Rentals"}}, nil
+		}
+	})
+	broadcasttest.New(client)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	for _, team := range []string{"1", "99"} {
+		if err := panel.Notify(client.Context(), &admin, panel.Message{Text: "Team " + team, Team: team}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	list := listNotifications(t, client.ActingAs(&admin)).Notifications
+
+	if fmt.Sprint(list[1]["team"]) != "map[id:1 label:Acme Rentals]" {
+		t.Fatalf("reachable team = %v", list[1]["team"])
+	}
+	if list[0]["team"] != nil {
+		t.Fatalf("unreachable team = %v, want null", list[0]["team"])
+	}
+}
+
+func TestNotificationsOffHidesEverything(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) { options.Notifications(false) })
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	signedIn := client.ActingAs(&admin)
+
+	withInertia(signedIn).Get("/admin").AssertOK().AssertProp("notifications", nil)
+	signedIn.Get("/admin/notifications").AssertNotFound()
+	signedIn.Post("/admin/notifications/read", url.Values{}).AssertStatus(404)
+	if status := authorizeChannel(signedIn, "private-panel.notifications."+strconv.FormatInt(admin.ID, 10)); status != 403 {
+		t.Fatalf("own channel = %d, want 403", status)
+	}
+}
+
+func TestOnlyTheOwnerMayJoinTheirChannel(t *testing.T) {
+	client, _ := liveClient(t)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	coordinator := fleetUser(t, client.Context(), "coordinator@acme.test")
+	signedIn := client.ActingAs(&admin)
+
+	if status := authorizeChannel(signedIn, "private-panel.notifications."+strconv.FormatInt(admin.ID, 10)); status != 200 {
+		t.Fatalf("own channel = %d, want 200", status)
+	}
+	if status := authorizeChannel(signedIn, "private-panel.notifications."+strconv.FormatInt(coordinator.ID, 10)); status != 403 {
+		t.Fatalf("another user's channel = %d, want 403", status)
+	}
+}
+
+func TestPollingIntervalIsConfigurable(t *testing.T) {
+	client := clientWithPanel(t, func(options *panel.Options) { options.NotificationPolling(30 * time.Second) })
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+	withInertia(client.ActingAs(&admin)).Get("/admin").AssertOK().
+		AssertProp("notifications", map[string]any{"url": "/admin/notifications", "unread": 0, "poll_seconds": 30})
 }

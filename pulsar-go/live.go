@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -164,6 +165,9 @@ func (p *Panel) liveChannels() *routing.Channels {
 		}
 
 		return definition.listed(r.Context())
+	})
+	channels.PrivateRequest(liveChannel+".notifications.{user}", func(r *web.Request) (bool, error) {
+		return p.notificationsOn() && signedIn(r) && r.PathValue("user") == auth.ID(r.Context()), nil
 	})
 
 	return channels

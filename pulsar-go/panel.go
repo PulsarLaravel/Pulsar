@@ -135,6 +135,13 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		admin.Get("/resources/{key}/{id}/media/{media}/{conversion}", p.media)
 		admin.Post("/team", p.switchTeam)
 		admin.Get("/search", p.globalSearch)
+		if p.notificationsOn() {
+			admin.Get("/notifications", p.listNotifications)
+			admin.Post("/notifications/read", p.readAllNotifications)
+			admin.Delete("/notifications", p.clearNotifications)
+			admin.Post("/notifications/{id}/read", p.readNotification)
+			admin.Delete("/notifications/{id}", p.deleteNotification)
+		}
 		if p.options.AI != nil {
 			admin.Get("/ai/conversation", p.aiConversation)
 			admin.Post("/ai/messages", p.aiSend)

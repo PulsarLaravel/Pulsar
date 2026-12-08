@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
 	"go.laravel.com/notification"
 	"go.laravel.com/schema"
 	"go.laravel.com/str"
+	"go.laravel.com/web"
 )
 
 const (
@@ -98,6 +101,12 @@ func (n Notification) Messages(NotificationReceiver) (notification.Messages, err
 	return notification.Messages{Channels: []any{n.Message}}, nil
 }
 
+// Notify sends a panel notification to the user. It is notification.Send with
+// the receiver type spelled out, which Go can't infer from a *User.
+func Notify(ctx context.Context, user NotificationReceiver, message Message) error {
+	return notification.Send[NotificationReceiver](ctx, Notification{Message: message}, user)
+}
+
 // NotificationChannel stores a Message for the user and pings their browser.
 var NotificationChannel = notification.NewChannel("panel", NotificationReceiver.PanelNotificationID, sendNotification)
 
@@ -169,4 +178,151 @@ func nilIfEmpty(value string) any {
 	}
 
 	return value
+}
+
+const notificationListLimit = 50
+
+type storedNotification struct {
+	ID           string     `db:"id"`
+	TeamID       *string    `db:"team_id"`
+	Type         string     `db:"type"`
+	Icon         string     `db:"icon"`
+	Message      string     `db:"message"`
+	ActionLabel  *string    `db:"action_label"`
+	ActionURL    *string    `db:"action_url"`
+	ActionNewTab bool       `db:"action_new_tab"`
+	ReadAt       *time.Time `db:"read_at"`
+	CreatedAt    time.Time  `db:"created_at"`
+}
+
+func (p *Panel) notificationsOn() bool {
+	return !p.options.noNotifications
+}
+
+func ownNotifications(ctx context.Context) *db.Query {
+	return db.Table("panel_notifications").WhereEq("user_id", auth.ID(ctx))
+}
+
+func unreadNotifications(ctx context.Context) (int, error) {
+	return ownNotifications(ctx).WhereNull("read_at").Count(ctx)
+}
+
+// notificationsProp is the shared prop: where to fetch from, how many are
+// unread and how often to poll. Guests and panels with notifications off get null.
+func (p *Panel) notificationsProp(r *web.Request) (any, error) {
+	if !p.notificationsOn() || !signedIn(r) {
+		return nil, nil
+	}
+	unread, err := unreadNotifications(r.Context())
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"url":          p.options.Path + "/notifications",
+		"unread":       unread,
+		"poll_seconds": int(p.options.notificationPolling / time.Second),
+	}, nil
+}
+
+func (p *Panel) listNotifications(r *web.Request) *web.Response {
+	ctx := r.Context()
+	rows, err := ownNotifications(ctx).OrderByDesc("created_at").Limit(notificationListLimit).Get[storedNotification](ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	unread, err := unreadNotifications(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	labels, err := p.teamLabels(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	listed := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		listed = append(listed, presentNotification(row, labels))
+	}
+
+	return web.JSON(map[string]any{"unread": unread, "notifications": listed})
+}
+
+func presentNotification(row storedNotification, labels map[string]string) map[string]any {
+	var action any
+	if row.ActionLabel != nil && row.ActionURL != nil {
+		action = map[string]any{"label": *row.ActionLabel, "url": *row.ActionURL, "new_tab": row.ActionNewTab}
+	}
+	var team any
+	if row.TeamID != nil {
+		if label, ok := labels[*row.TeamID]; ok {
+			team = map[string]any{"id": *row.TeamID, "label": label}
+		}
+	}
+
+	return map[string]any{
+		"id":         row.ID,
+		"message":    row.Message,
+		"icon":       row.Icon,
+		"type":       row.Type,
+		"action":     action,
+		"team":       team,
+		"read":       row.ReadAt != nil,
+		"created_at": row.CreatedAt.UTC().Format(timestampLayout),
+	}
+}
+
+func (p *Panel) unreadResponse(ctx context.Context) *web.Response {
+	unread, err := unreadNotifications(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"unread": unread})
+}
+
+func (p *Panel) readNotification(r *web.Request) *web.Response {
+	ctx := r.Context()
+	found, err := ownNotifications(ctx).WhereEq("id", r.PathValue("id")).Count(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if found == 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	if _, err := ownNotifications(ctx).WhereEq("id", r.PathValue("id")).WhereNull("read_at").Update(ctx, db.Values{"read_at": time.Now().UTC()}); err != nil {
+		return web.Fail(err)
+	}
+
+	return p.unreadResponse(ctx)
+}
+
+func (p *Panel) readAllNotifications(r *web.Request) *web.Response {
+	ctx := r.Context()
+	if _, err := ownNotifications(ctx).WhereNull("read_at").Update(ctx, db.Values{"read_at": time.Now().UTC()}); err != nil {
+		return web.Fail(err)
+	}
+
+	return p.unreadResponse(ctx)
+}
+
+func (p *Panel) deleteNotification(r *web.Request) *web.Response {
+	ctx := r.Context()
+	removed, err := ownNotifications(ctx).WhereEq("id", r.PathValue("id")).Delete(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if removed == 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return p.unreadResponse(ctx)
+}
+
+func (p *Panel) clearNotifications(r *web.Request) *web.Response {
+	ctx := r.Context()
+	if _, err := ownNotifications(ctx).Delete(ctx); err != nil {
+		return web.Fail(err)
+	}
+
+	return p.unreadResponse(ctx)
 }

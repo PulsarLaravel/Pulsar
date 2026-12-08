@@ -16,6 +16,10 @@ func (p *Panel) share(r *web.Request) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
+	notifications, err := p.notificationsProp(r)
+	if err != nil {
+		return nil, err
+	}
 	extra := map[string]any{}
 	if p.options.Share != nil {
 		extra, err = p.options.Share(r)
@@ -25,10 +29,11 @@ func (p *Panel) share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return inertia.Props(mergeShared(map[string]any{
-		"panel":      map[string]any{"name": p.options.Name, "path": p.options.Path, "tokens_url": p.tokensURL(), "ai_url": p.aiURL(), "live": p.liveConfig()},
-		"auth":       map[string]any{"user": user},
-		"navigation": navigation,
-		"team":       sharedTeams(r.Context()),
+		"panel":         map[string]any{"name": p.options.Name, "path": p.options.Path, "tokens_url": p.tokensURL(), "ai_url": p.aiURL(), "live": p.liveConfig()},
+		"auth":          map[string]any{"user": user},
+		"navigation":    navigation,
+		"team":          sharedTeams(r.Context()),
+		"notifications": notifications,
 	}, extra)), nil
 }
 
