@@ -57,11 +57,14 @@ export function ResourceList({ panel, resource, fields, rows, pagination, search
         router.visit(listUrl(listBase, term, active, sort), { preserveState: true });
     }
 
+    // Rows reorder or vanish when the sort or filters change, so a selection made on the old list no longer applies.
     function changeFilters(next: Record<string, string>) {
+        setSelected([]);
         router.visit(listUrl(listBase, search, next, sort), { preserveState: true, preserveScroll: true });
     }
 
     function changeSort(next: Sort) {
+        setSelected([]);
         router.visit(listUrl(listBase, search, active, next), { preserveState: true, preserveScroll: true });
     }
 

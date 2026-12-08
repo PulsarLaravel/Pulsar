@@ -269,3 +269,21 @@ test('page links, searches and filters keep the sort', async () => {
         expect.anything(),
     );
 });
+
+test.each([
+    ['changing the sort', async () => { await userEvent.click(screen.getByRole('button', { name: 'Mileage' })); }],
+    ['changing a filter', async () => {
+        await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+        await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Maintenance');
+    }],
+])('%s clears the bulk selection, since rows reorder or vanish', async (_name, change) => {
+    renderPage('Panel/ResourceIndex', ResourceIndex, props());
+    const row = screen.getByRole('row', { name: /FLT-0001/ });
+
+    await userEvent.click(within(row).getByRole('checkbox'));
+    expect(within(row).getByRole('checkbox')).toBeChecked();
+
+    await change();
+
+    expect(screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0);
+});

@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { mergeDataIntoQueryString } from '@inertiajs/core';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import ResourceDetail from '@/pages/Panel/ResourceDetail';
@@ -157,4 +158,20 @@ test('paging and searching a sorted relation keep its sort', async () => {
     const card = screen.getByRole('region', { name: 'Cars' });
     await userEvent.click(within(card).getByRole('button', { name: 'Next' }));
     expect(reloadData(reload)).toEqual({ cars_search: '', cars_page: 2, cars_sort: 'year', cars_direction: 'desc' });
+
+    reload.mockClear();
+    const search = within(card).getByRole('searchbox', { name: 'Search Cars' });
+    await userEvent.type(search, 'FLT{Enter}');
+    expect(reloadData(reload)).toEqual({ cars_search: 'FLT', cars_page: 1, cars_sort: 'year', cars_direction: 'desc' });
+});
+
+test('undefined sort data drops the sort params from the URL Inertia builds', () => {
+    const [url] = mergeDataIntoQueryString(
+        'get',
+        '/x?cars_sort=a&cars_direction=asc',
+        { cars_sort: undefined, cars_direction: undefined },
+    );
+
+    expect(url).not.toContain('cars_sort');
+    expect(url).not.toContain('cars_direction');
 });
