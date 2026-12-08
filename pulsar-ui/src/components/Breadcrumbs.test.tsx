@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import PanelLayout from '@/layouts/PanelLayout';
@@ -54,5 +55,42 @@ test('middle breadcrumbs collapse on narrower screens and the ends stay', () => 
     expect(within(trail).getByRole('link', { name: 'Companies' })).not.toHaveClass('hidden');
     expect(within(trail).getByRole('link', { name: 'Acme Holdings' })).toHaveClass('hidden', '2xl:inline');
     expect(within(trail).getByText('FLT-0001')).not.toHaveClass('hidden');
-    expect(within(trail).getByText('…')).toHaveClass('2xl:hidden');
+    expect(within(trail).getByRole('button', { name: 'Show path' })).toHaveClass('2xl:hidden');
+});
+
+test('the collapsed path opens as a menu of the hidden crumbs', async () => {
+    const props = detailWithTrail();
+    renderPage('Panel/ResourceDetail', ResourceDetail, {
+        ...props,
+        breadcrumbs: [
+            { label: 'Companies', href: '/admin/resources/companies' },
+            { label: 'Acme Holdings', href: '/admin/resources/companies/1' },
+            { label: 'Acme Loop Garage', href: '/admin/resources/locations/2' },
+            { label: 'FLT-0001', href: null },
+        ],
+    });
+
+    const trigger = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Show path' });
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    const path = await screen.findByRole('list', { name: 'Path' });
+    const links = within(path).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+        ['Acme Holdings', '/admin/resources/companies/1'],
+        ['Acme Loop Garage', '/admin/resources/locations/2'],
+    ]);
+});
+
+test('a two-crumb trail has nothing to collapse', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, {
+        ...detailWithTrail(),
+        breadcrumbs: [
+            { label: 'Companies', href: '/admin/resources/companies' },
+            { label: 'FLT-0001', href: null },
+        ],
+    });
+
+    expect(screen.queryByRole('button', { name: 'Show path' })).not.toBeInTheDocument();
 });
