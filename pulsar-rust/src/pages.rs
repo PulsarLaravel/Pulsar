@@ -47,22 +47,27 @@ pub struct StoreQuery {
     back: Option<String>,
 }
 
-#[laravel::query]
-pub struct IndexQuery {
-    search: Option<String>,
-    page: Option<String>,
+/// The query string's params. A repeated param keeps its first value, as Go's
+/// `url.Values.Get` reads it, so both backends answer the same URL alike.
+pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
+    let mut params = HashMap::new();
+    if let Some((_, query)) = request.full_url().split_once('?') {
+        for (name, value) in form_urlencoded::parse(query.as_bytes()).into_owned() {
+            params.entry(name).or_insert(value);
+        }
+    }
+
+    params
 }
 
-pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
-    request
-        .full_url()
-        .split_once('?')
-        .map(|(_, query)| {
-            form_urlencoded::parse(query.as_bytes())
-                .into_owned()
-                .collect()
-        })
-        .unwrap_or_default()
+fn page_and_search(params: &HashMap<String, String>) -> (u64, String) {
+    let page = params
+        .get("page")
+        .map(String::as_str)
+        .and_then(page_number)
+        .unwrap_or(1);
+
+    (page, params.get("search").cloned().unwrap_or_default())
 }
 
 pub async fn index<U: Authenticatable>(
@@ -70,19 +75,16 @@ pub async fn index<U: Authenticatable>(
     resources: Inject<Registry<U>>,
     live: Inject<Live>,
     Params(params): Params<ResourceParams>,
-    Query(query): Query<IndexQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
         laravel::abort!(404);
     };
-    let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
-    let search = query.search.unwrap_or_default();
+    let query = query_params(&request);
+    let (page, search) = page_and_search(&query);
 
-    let mut value = resource
-        .index(&user, &search, page, &query_params(&request))
-        .await?;
+    let mut value = resource.index(&user, &search, page, &query).await?;
     value["breadcrumbs"] = json!([breadcrumbs::current(resource.label())]);
     let mut props = live::props_of(value);
     if live.on() && resource.live() {
@@ -101,18 +103,17 @@ pub async fn lens<U: Authenticatable>(
     resources: Inject<Registry<U>>,
     live: Inject<Live>,
     Params(params): Params<LensParams>,
-    Query(query): Query<IndexQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
         laravel::abort!(404);
     };
-    let page = query.page.as_deref().and_then(page_number).unwrap_or(1);
-    let search = query.search.unwrap_or_default();
+    let query = query_params(&request);
+    let (page, search) = page_and_search(&query);
 
     let Some(mut value) = resource
-        .lens(&user, &params.lens, &search, page, &query_params(&request))
+        .lens(&user, &params.lens, &search, page, &query)
         .await?
     else {
         laravel::abort!(404);

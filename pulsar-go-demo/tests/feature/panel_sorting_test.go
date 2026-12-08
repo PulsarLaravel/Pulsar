@@ -488,3 +488,42 @@ func TestSortFilterAndSearchQualifyTheirColumns(t *testing.T) {
 		t.Errorf("exported ids = %v, want the Audis, lowest mileage first", ids)
 	}
 }
+
+func TestARepeatedParamTakesItsFirstValue(t *testing.T) {
+	recorder := &sheetRecorder{}
+	client := clientWithSheets(t, recorder)
+	admin := fleetUser(t, client.Context(), "admin@fleet.test")
+	acting := client.ActingAs(&admin)
+
+	for _, check := range []struct {
+		query string
+		want  []float64
+	}{
+		{"?sort=mileage&sort=year&direction=asc&direction=desc", vehicleIDsByMileage},
+		{"?search=audi&search=tesla", []float64{12, 7}},
+		{"?filter_status=maintenance&filter_status=out", []float64{4}},
+		{"?page=1&page=2", []float64{12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}},
+	} {
+		page := visitPanelPage(t, acting, "/admin/resources/vehicles"+check.query)
+		if ids := rowIDsOf(rowsOf(t, page)); !slices.Equal(ids, check.want) {
+			t.Errorf("%s: rows = %v, want %v", check.query, ids, check.want)
+		}
+	}
+
+	lens := visitPanelPage(t, acting, "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&sort=year&direction=asc&direction=desc")
+	if ids := rowIDsOf(rowsOf(t, lens)); !slices.Equal(ids, []float64{2, 10}) {
+		t.Errorf("lens rows = %v, want lowest mileage first", ids)
+	}
+	relation := relationOf(t, acting, "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_sort=status&vehicles_direction=asc&vehicles_direction=desc", "vehicles")
+	if ids := rowIDs(relation); !slices.Equal(ids, []float64{1, 2}) {
+		t.Errorf("relation rows = %v, want lowest mileage first", ids)
+	}
+	client.ActingAs(&admin).Get("/admin/resources/vehicles/export/csv?sort=mileage&sort=year&direction=asc&direction=desc").AssertOK()
+	want := []int64{}
+	for _, id := range vehicleIDsByMileage {
+		want = append(want, int64(id))
+	}
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, want) {
+		t.Errorf("exported ids = %v, want lowest mileage first", ids)
+	}
+}

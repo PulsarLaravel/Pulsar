@@ -779,3 +779,57 @@ async fn sort_filter_and_search_qualify_their_columns(app: Application) -> larav
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())
 }
+
+#[laravel::test(app = app_with_sheets)]
+async fn a_repeated_param_takes_its_first_value(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let mut failures = Vec::new();
+
+    for (query, want) in [
+        (
+            "?sort=mileage&sort=year&direction=asc&direction=desc",
+            VEHICLE_IDS_BY_MILEAGE.to_vec(),
+        ),
+        ("?search=audi&search=tesla", vec![12, 7]),
+        ("?filter_status=maintenance&filter_status=out", vec![4]),
+        ("?page=1&page=2", NEWEST_FIRST.to_vec()),
+    ] {
+        let ids = row_ids(&sorted_vehicles(&app, query).await?);
+        if ids != want {
+            failures.push(format!("{query}: rows = {ids:?}, want {want:?}"));
+        }
+    }
+
+    let lens = row_ids(
+        &page_at(
+            &app,
+            "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&sort=year&direction=asc&direction=desc",
+        )
+        .await?,
+    );
+    if lens != [2, 10] {
+        failures.push(format!("lens rows = {lens:?}, want lowest mileage first"));
+    }
+    let relation = row_ids(
+        &relation_of(
+            &app,
+            "/admin/resources/locations/1?vehicles_sort=mileage&vehicles_sort=status&vehicles_direction=asc&vehicles_direction=desc",
+            "vehicles",
+        )
+        .await?,
+    );
+    if relation != [1, 2] {
+        failures.push(format!("relation rows = {relation:?}, want lowest mileage first"));
+    }
+    let exported = exported_ids(
+        &app,
+        "/admin/resources/vehicles/export/csv?sort=mileage&sort=year&direction=asc&direction=desc",
+    )
+    .await?;
+    if exported != VEHICLE_IDS_BY_MILEAGE {
+        failures.push(format!("exported ids = {exported:?}, want lowest mileage first"));
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}

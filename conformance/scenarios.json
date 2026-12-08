@@ -1895,6 +1895,18 @@
     "schema": "resource-index"
   },
   {
+    "name": "vehicles-sort-repeated-param",
+    "method": "GET",
+    "path": "/admin/resources/vehicles?sort=mileage&sort=year&direction=asc&direction=desc&search=a&search=zzz&page=1&page=2",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "resource-index"
+  },
+  {
     "name": "vehicles-lens-sort",
     "method": "GET",
     "path": "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc",
