@@ -289,7 +289,12 @@ async fn the_notifications_prop_counts_unread(app: Application) -> laravel::Resu
 
     assert_eq!(
         shared_notifications(&app, Some(&admin), "/admin").await,
-        json!({ "url": "/admin/notifications", "unread": 1, "poll_seconds": 15 })
+        json!({
+            "url": "/admin/notifications",
+            "channel": format!("panel.notifications.{}", admin.id),
+            "unread": 1,
+            "poll_seconds": 15,
+        })
     );
     Ok(())
 }
@@ -536,7 +541,12 @@ async fn polling_interval_is_configurable(app: Application) -> laravel::Result<(
 
     assert_eq!(
         shared_notifications(&app, Some(&admin), "/admin").await,
-        json!({ "url": "/admin/notifications", "unread": 0, "poll_seconds": 30 })
+        json!({
+            "url": "/admin/notifications",
+            "channel": format!("panel.notifications.{}", admin.id),
+            "unread": 0,
+            "poll_seconds": 30,
+        })
     );
     Ok(())
 }
@@ -564,7 +574,12 @@ async fn polling_below_a_second_is_raised_to_one(app: Application) -> laravel::R
 
     assert_eq!(
         shared_notifications(&app, Some(&admin), "/admin").await,
-        json!({ "url": "/admin/notifications", "unread": 0, "poll_seconds": 1 })
+        json!({
+            "url": "/admin/notifications",
+            "channel": format!("panel.notifications.{}", admin.id),
+            "unread": 0,
+            "poll_seconds": 1,
+        })
     );
     Ok(())
 }

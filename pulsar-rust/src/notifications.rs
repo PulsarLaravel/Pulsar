@@ -124,7 +124,7 @@ impl PanelChannel {
                     .set("created_at", laravel::now().timestamp()),
             )
             .await?;
-        if let Err(error) = broadcast::private(format!("panel.notifications.{user_id}"))
+        if let Err(error) = broadcast::private(channel(&user_id))
             .send_now(NOTIFIED_EVENT, json!({}))
             .await
         {
@@ -192,7 +192,14 @@ pub(crate) async fn unread(user_id: &str) -> laravel::Result<u64> {
     own(user_id).filter(col("read_at").is_null()).count().await
 }
 
-/// The shared prop: where to fetch from, how many are unread and how often to poll.
+/// The user's private channel, without the `private-` prefix: the name the
+/// channel rule authorizes and the shared prop hands the UI.
+pub(crate) fn channel(user_id: &str) -> String {
+    format!("panel.notifications.{user_id}")
+}
+
+/// The shared prop: where to fetch from, which channel pings the bell, how
+/// many are unread and how often to poll.
 pub(crate) async fn prop<U: Authenticatable>(
     user: Option<&U>,
     path: &str,
@@ -201,10 +208,12 @@ pub(crate) async fn prop<U: Authenticatable>(
     let (Some(user), Some(poll_seconds)) = (user, poll_seconds) else {
         return Ok(Value::Null);
     };
-    let unread = unread(&crate::media::owner_of(user)).await?;
+    let owner = crate::media::owner_of(user);
+    let unread = unread(&owner).await?;
 
     Ok(json!({
         "url": format!("{path}/notifications"),
+        "channel": channel(&owner),
         "unread": unread,
         "poll_seconds": poll_seconds,
     }))
