@@ -3,6 +3,8 @@ package panel
 import (
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.laravel.com/model"
 )
@@ -63,26 +65,24 @@ func declaredSort(fields []Field, attribute, direction string) *Order {
 	return nil
 }
 
-// orders lists the columns the rows follow after the Scope's own order: the
-// chosen column or the default, then id desc unless that already ends in id.
+// orders lists the columns the rows follow: the chosen column or the default,
+// then id desc unless one of them already is id.
 func (sort listSort) orders() []Order {
 	orders := sort.defaults
 	if sort.chosen != nil {
 		orders = []Order{*sort.chosen}
 	}
-	if orders[len(orders)-1].column == "id" {
+	if slices.ContainsFunc(orders, func(order Order) bool { return order.column == "id" }) {
 		return orders
 	}
 
 	return append(slices.Clone(orders), Desc("id"))
 }
 
-// sorted orders the query. A chosen sort replaces any order the Scope set;
-// without one, the Scope's order stands ahead of the default.
+// sorted orders the query. A Scope narrows rows and never orders them, so any
+// order it set is replaced and the reported sort is always the true one.
 func sorted[M any](query *model.Builder[M], sort listSort) *model.Builder[M] {
-	if sort.chosen != nil {
-		query = query.Reorder()
-	}
+	query = query.Reorder()
 	for _, order := range sort.orders() {
 		if order.descending {
 			query = query.OrderByDesc(order.column)
@@ -128,6 +128,10 @@ func sortLabel(order Order, lists [][]Field) string {
 		}
 	}
 	words := strings.ReplaceAll(order.column, "_", " ")
+	first, size := utf8.DecodeRuneInString(words)
+	if size == 0 {
+		return ""
+	}
 
-	return strings.ToUpper(words[:1]) + words[1:]
+	return string(unicode.ToUpper(first)) + words[size:]
 }

@@ -11,7 +11,14 @@ addFormats(ajv);
 for (const file of fs.readdirSync(protocol).filter((name) => name.endsWith(".schema.json"))) {
   ajv.addSchema(JSON.parse(fs.readFileSync(path.join(protocol, file), "utf8")));
 }
-const validate = ajv.getSchema(`https://panel.local/protocol/v0/${schemaName}.schema.json`);
+// A schema name, or a name and a $def within it: "lens" or "field#/$defs/relationIndex".
+const [schemaFile, pointer] = schemaName.split("#");
+const schemaId = `https://panel.local/protocol/v0/${schemaFile}.schema.json${pointer ? `#${pointer}` : ""}`;
+const validate = ajv.getSchema(schemaId);
+if (!validate) {
+  process.stderr.write(`no schema ${schemaId}\n`);
+  process.exit(2);
+}
 const data = JSON.parse(fs.readFileSync(0, "utf8"));
 const ok = validate(data);
 process.stdout.write(JSON.stringify({ ok, errors: validate.errors || [] }));

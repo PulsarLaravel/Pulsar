@@ -117,6 +117,7 @@ func TestTheDefaultOrderAndItsTiebreak(t *testing.T) {
 		{"several declared columns", []Order{Desc("mileage"), Asc("vin")}, "", "", []Order{Desc("mileage"), Asc("vin"), Desc("id")}},
 		{"oldest first", []Order{Asc("id")}, "", "", []Order{Asc("id")}},
 		{"ending in id", []Order{Desc("mileage"), Asc("id")}, "", "", []Order{Desc("mileage"), Asc("id")}},
+		{"id ahead of another column", []Order{Desc("id"), Asc("vin")}, "", "", []Order{Desc("id"), Asc("vin")}},
 		{"a chosen sort replaces the default", []Order{Asc("vin")}, "mileage", "asc", []Order{Asc("mileage"), Desc("id")}},
 		{"a chosen sort replaces oldest first", []Order{Asc("id")}, "mileage", "desc", []Order{Desc("mileage"), Desc("id")}},
 	}
@@ -161,5 +162,18 @@ func TestTheSortLabelPrefersTheFirstFieldList(t *testing.T) {
 	}
 	if got := sortOf(lensFields, "", "", []Order{Asc("vin")}).prop(lensFields, resourceFields)["label"]; got != "VIN" {
 		t.Fatalf("label = %v, want the resource's label for a column the lens doesn't declare", got)
+	}
+}
+
+func TestTheSortLabelOfAnUndeclaredColumn(t *testing.T) {
+	for column, want := range map[string]string{
+		"created_at": "Created at",
+		"élan_vital": "Élan vital",
+		"x":          "X",
+		"":           "",
+	} {
+		if got := sortLabel(Asc(column), nil); got != want {
+			t.Errorf("sortLabel(%q) = %q, want %q", column, got, want)
+		}
 	}
 }
