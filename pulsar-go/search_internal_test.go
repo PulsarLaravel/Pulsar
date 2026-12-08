@@ -33,3 +33,12 @@ func TestTableOfNamesTheModelsTable(t *testing.T) {
 		}
 	}
 }
+
+func TestTheSearchConditionEscapesWithABang(t *testing.T) {
+	if got, want := escapeLike(`50% of a_b! c\d`), `50!% of a!_b!! c\d`; got != want {
+		t.Errorf("escapeLike = %q, want %q", got, want)
+	}
+	if got, want := likeCondition(`"order"."name"`), `LOWER("order"."name") LIKE LOWER(?) ESCAPE '!'`; got != want {
+		t.Errorf("likeCondition = %q, want %q", got, want)
+	}
+}

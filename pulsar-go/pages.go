@@ -543,7 +543,7 @@ func (res Resource[M, U]) searched(ctx context.Context, query *model.Builder[M],
 
 	return query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
 		for index, attribute := range terms {
-			condition := "LOWER(" + dialect.Quote(table+"."+attribute) + ") LIKE LOWER(?) ESCAPE '\\'"
+			condition := likeCondition(dialect.Quote(table + "." + attribute))
 			if index == 0 {
 				group = group.WhereRaw(condition, pattern)
 				continue
@@ -600,8 +600,18 @@ func joinRowElement(t reflect.Type) (reflect.Type, bool) {
 	return embedded, embedded != nil && join != nil
 }
 
+// likeEscape escapes LIKE wildcards in a search. It is "!", not a backslash:
+// MySQL and MariaDB read a backslash in the SQL literal ESCAPE '\' as
+// escaping the closing quote, while every database accepts ESCAPE '!'.
+const likeEscape = "!"
+
+// likeCondition matches a quoted column against an escaped pattern, ignoring case.
+func likeCondition(column string) string {
+	return "LOWER(" + column + ") LIKE LOWER(?) ESCAPE '" + likeEscape + "'"
+}
+
 func escapeLike(term string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)
+	return strings.NewReplacer(likeEscape, likeEscape+likeEscape, "%", likeEscape+"%", "_", likeEscape+"_").Replace(term)
 }
 
 func (res Resource[M, U]) row(ctx context.Context, record M, related map[string]map[int64]any) (map[string]any, error) {

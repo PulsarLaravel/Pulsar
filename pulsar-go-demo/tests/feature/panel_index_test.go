@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -147,6 +148,24 @@ func TestSearchTreatsWildcardsLiterally(t *testing.T) {
 		rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?search="+url.QueryEscape(term)))
 		if len(rows) != 0 {
 			t.Fatalf("search %q matched %d rows; it must match literally", term, len(rows))
+		}
+	}
+}
+
+func TestSearchMatchesWildcardsAndTheEscapeLiterally(t *testing.T) {
+	client := tests.New(t).Seed("fleet")
+	ctx := client.Context()
+	admin := fleetUser(t, ctx, "admin@fleet.test")
+	for id, name := range map[int64]string{1: "S-Class 50% off", 2: "Escalade_V", 3: "Model S!", 4: `7 Series \ M`} {
+		if _, err := model.Query[models.Vehicle]().WhereEq("id", id).Update(ctx, map[string]any{"model": name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for term, want := range map[string][]float64{"%": {1}, "_": {2}, "!": {3}, `\`: {4}, "0%": {1}, "e_v": {2}} {
+		rows := rowsOf(t, visitPanelPage(t, client.ActingAs(&admin), "/admin/resources/vehicles?search="+url.QueryEscape(term)))
+		if ids := rowIDsOf(rows); !slices.Equal(ids, want) {
+			t.Errorf("search %q = %v, want only %v", term, ids, want)
 		}
 	}
 }
