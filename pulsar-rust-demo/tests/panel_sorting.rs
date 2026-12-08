@@ -23,10 +23,14 @@ async fn user(email: &str) -> laravel::Result<User> {
 }
 
 async fn page_at(app: &Application, path: &str) -> laravel::Result<Value> {
-    let admin = user("admin@fleet.test").await?;
+    page_as(app, "admin@fleet.test", path).await
+}
+
+async fn page_as(app: &Application, email: &str, path: &str) -> laravel::Result<Value> {
+    let visitor = user(email).await?;
     let response = app
         .get(path)
-        .acting_as(&admin)
+        .acting_as(&visitor)
         .header("x-inertia", "true")
         .header("x-inertia-version", panel::asset_version())
         .await;
@@ -503,8 +507,12 @@ fn app_with_sheets() -> Application {
 }
 
 async fn exported_ids(app: &Application, path: &str) -> laravel::Result<Vec<u64>> {
-    let admin = user("admin@fleet.test").await?;
-    let response = app.get(path).acting_as(&admin).await;
+    exported_ids_as(app, "admin@fleet.test", path).await
+}
+
+async fn exported_ids_as(app: &Application, email: &str, path: &str) -> laravel::Result<Vec<u64>> {
+    let visitor = user(email).await?;
+    let response = app.get(path).acting_as(&visitor).await;
     assert_eq!(response.status(), 200, "{path}: {}", response.text());
     let sheet: Value = serde_json::from_str(&response.text()).expect("the fake writes JSON");
     let id = sheet["headers"]
@@ -831,5 +839,44 @@ async fn a_repeated_param_takes_its_first_value(app: Application) -> laravel::Re
     }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}
+
+#[laravel::test(app = app_with_sheets)]
+async fn a_tenant_sorts_only_their_own_rows(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let coordinator = "coordinator@acme.test";
+    let vehicles = "/admin/resources/vehicles";
+
+    let descending = page_as(&app, coordinator, &format!("{vehicles}?sort=mileage&direction=desc")).await?;
+    assert_eq!(
+        row_ids(&descending),
+        [2, 5, 4, 1, 3],
+        "Acme's vehicles, highest mileage first"
+    );
+    assert_eq!(descending["pagination"]["total"], 5);
+
+    let ascending = page_as(&app, coordinator, &format!("{vehicles}?sort=mileage&direction=asc")).await?;
+    assert_eq!(
+        row_ids(&ascending),
+        [3, 1, 4, 5, 2],
+        "Acme's vehicles, lowest mileage first"
+    );
+
+    let lens = page_as(
+        &app,
+        coordinator,
+        &format!("{vehicles}/lenses/high-mileage?sort=mileage&direction=asc"),
+    )
+    .await?;
+    assert_eq!(row_ids(&lens), [2], "only Acme's high-mileage vehicle, not Initech's");
+
+    let exported = exported_ids_as(
+        &app,
+        coordinator,
+        &format!("{vehicles}/export/csv?sort=mileage&direction=desc"),
+    )
+    .await?;
+    assert_eq!(exported, [2, 5, 4, 1, 3], "Acme's vehicles, highest mileage first");
     Ok(())
 }

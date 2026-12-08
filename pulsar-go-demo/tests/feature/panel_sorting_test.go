@@ -527,3 +527,33 @@ func TestARepeatedParamTakesItsFirstValue(t *testing.T) {
 		t.Errorf("exported ids = %v, want lowest mileage first", ids)
 	}
 }
+
+func TestATenantSortsOnlyTheirOwnRows(t *testing.T) {
+	recorder := &sheetRecorder{}
+	client := clientWithSheets(t, recorder)
+	coordinator := actingAsFleetUser(t, client, "coordinator@acme.test")
+	vehicles := "/admin/resources/vehicles"
+
+	descending := visitPanelPage(t, coordinator, vehicles+"?sort=mileage&direction=desc")
+	if ids := rowIDsOf(rowsOf(t, descending)); !slices.Equal(ids, []float64{2, 5, 4, 1, 3}) {
+		t.Errorf("rows = %v, want Acme's vehicles, highest mileage first", ids)
+	}
+	if total := descending.Props["pagination"].(map[string]any)["total"]; total != float64(5) {
+		t.Errorf("total = %v, want 5", total)
+	}
+
+	ascending := visitPanelPage(t, coordinator, vehicles+"?sort=mileage&direction=asc")
+	if ids := rowIDsOf(rowsOf(t, ascending)); !slices.Equal(ids, []float64{3, 1, 4, 5, 2}) {
+		t.Errorf("rows = %v, want Acme's vehicles, lowest mileage first", ids)
+	}
+
+	lens := visitPanelPage(t, coordinator, vehicles+"/lenses/high-mileage?sort=mileage&direction=asc")
+	if ids := rowIDsOf(rowsOf(t, lens)); !slices.Equal(ids, []float64{2}) {
+		t.Errorf("lens rows = %v, want only Acme's high-mileage vehicle, not Initech's", ids)
+	}
+
+	coordinator.Get(vehicles + "/export/csv?sort=mileage&direction=desc").AssertOK()
+	if ids := sheetIDs(t, recorder.last(t)); !slices.Equal(ids, []int64{2, 5, 4, 1, 3}) {
+		t.Errorf("exported ids = %v, want Acme's vehicles, highest mileage first", ids)
+	}
+}
