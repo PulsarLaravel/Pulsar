@@ -80,6 +80,12 @@ pub fn configure() -> ApplicationBuilder {
   supplies `panel::spreadsheet::simple_excel()`. See [Export and import](spreadsheets.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
 
+- `replacing_resource::<R>()` swaps `R` in for the registered resource with the same `KEY`, keeping its place in the
+  menu. A test can take the app's real panel and swap in a variant of one resource. It works before or after
+  `permissions()` and `activity()`. Boot fails if no registered resource has `R`'s key. A relation field in another
+  resource that names the original type, such as `Field::has_many::<VehiclesResource>`, still reads through the
+  original, so replace that resource too, with a field naming `R`.
+
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`, or call `.path("backoffice")`,
 which wins over the env.
 

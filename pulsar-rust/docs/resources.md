@@ -193,8 +193,8 @@ same policies the server enforces. A record outside the scope returns `404`, the
 ## Sorting
 
 Every field backed by a column on the model is sortable by default. Clicking a heading on the list cycles ascending,
-descending, then back to the default order, which is newest first (`id` descending). `id` descending also breaks ties,
-so paging through a sorted list never repeats or skips a row.
+descending, then back to the default order, which is newest first (`id` descending) unless you declare another.
+A tiebreak on `id` descending means paging through a sorted list never repeats or skips a row.
 
 Has-many, morph-many, morph-to, checklist, tags, media, computed and translatable fields are never sortable. A
 translatable field's column holds JSON. Turn sorting off for any other field with `.sortable(false)`:
@@ -204,14 +204,59 @@ Field::text("Title", User::title).max(120).sortable(false),
 ```
 
 The URL carries `sort=<attribute>&direction=asc|desc`. A relation card on a detail page sorts on its own, with
-`<attribute>_sort` and `<attribute>_direction`. An unknown or unsortable field, a field hidden from the index and a bad
-direction are all ignored, and the default order applies.
+`<relation>_sort=<field attribute>` and `<relation>_direction`. An unknown or unsortable field, a field hidden from
+the index and a bad direction are all ignored, and the default order applies.
 
 A `belongs_to` column sorts by the stored foreign-key id, not the related record's title, and a select or badge
 sorts by the stored value, not the option label.
 
-Search and filters still apply to a sorted list. A lens's own order applies only when no sort is chosen. Export
-follows the current sort.
+### Declaring a default order
+
+Declare the default order by overriding `order_by` on the resource, using `Order::asc` and `Order::desc`:
+
+```rust
+impl Resource for ReservationsResource {
+    // ...
+    fn order_by() -> Vec<Order<Reservation>> {
+        vec![Order::desc(Reservation::starts_at)]
+    }
+}
+```
+
+A lens takes its own `.order_by(...)`, which replaces the resource's while that lens is open. A lens with none
+follows the resource's. The demo's High mileage lens (`src/admin/vehicles.rs`) declares:
+
+```rust
+Lens::new("high-mileage", "High mileage", |_user, query| {
+    query.filter(Vehicle::mileage.ge(20_000))
+})
+.order_by(vec![Order::desc(Vehicle::mileage)])
+```
+
+With nothing declared, the default is `id` descending (newest first). `id` descending also follows any declared
+columns as a tiebreak, unless one of them is `id`. Every declared column must be a model column, or boot fails.
+
+**Scopes narrow, they don't order.** Declare order with `order_by`, never in `query()`, a `scope` or a lens query
+closure. Any order they add is dropped, so the table can always report the order it really uses.
+
+### What the table shows
+
+The table always marks the column it is sorted by, whether the visitor chose that order or it is the default: the
+heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown in the table, the footer names the
+order instead: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any other
+column. The same applies to a relation card and a lens.
+
+### Clicking a heading
+
+- On the default column, a click toggles between the opposite direction and the default, so every click visibly
+  reorders the rows.
+- On any other column, clicks cycle ascending, descending, then back to the default.
+- Returning to the default removes `sort` and `direction` from the URL.
+
+Export, the AI and MCP list tool and global search follow the default order. Export also follows a chosen sort. The
+list tool and global search take no sort, so they always use the default.
+Search and filters still apply to a sorted list. Search escapes `%`, `_` and `!`, so they match literally, and an
+empty search adds no condition. A repeated URL param uses its first value.
 
 ## Global search
 
@@ -269,12 +314,14 @@ fn lenses() -> Vec<Lens<Driver, User>> {
 }
 ```
 
-- The query function receives the signed-in user and the scoped query, and returns the narrowed query. It may add
-  its own order; `id` descending is appended after it.
+- The query function receives the signed-in user and the scoped query, and returns the narrowed query. Ordering
+  inside it is dropped; declare it with `.order_by(vec![Order::desc(Vehicle::mileage)])` instead. `id` descending
+  comes after it.
 - `.fields(vec![...])` is optional. Without it the lens shows the resource's index fields.
 - The lens page has the list's search, filters and paging, and needs the same `view_any`. The `scope` runs first, so
   a lens can't show records the user couldn't already see.
-- Keys follow the resource-key rules. A bad key and two lenses with one key fail at boot. An unknown lens is a 404.
+- Keys follow the resource-key rules. A bad key, two lenses with one key and a lens `order_by` naming a missing
+  column fail at boot. An unknown lens is a 404.
 
 ## Actions
 

@@ -64,6 +64,8 @@ the installed version.
 - Tenant limits go in the resource's `Scope`, so every query carries them. Don't filter in handlers.
 - Every column field sorts by default. Turn it off with `.Sortable(false)`; translatable, computed and relation
   fields never sort.
+- Declare the default order with `OrderBy` on the resource or lens, never in a `Scope` or lens `Query`: a scope
+  narrows rows and its order is dropped. Without `OrderBy` the default is `id` descending.
 - To let admins narrow a list, mark a `Select`, `Badge`, `BelongsTo`, `Date` or `DateTime` field `.Filterable()`.
   Write a custom filter (`panel.SelectFilter`, `panel.BooleanFilter`, `panel.DateRangeFilter` in `Filters`) only
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.

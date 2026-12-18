@@ -206,6 +206,21 @@
             }
         },
         {
+            "attribute": "reservations",
+            "label": "Reservations",
+            "component": "has_many",
+            "required": false,
+            "sortable": false,
+            "resource": "reservations",
+            "collapsed": false,
+            "tab": null,
+            "visibility": {
+                "index": false,
+                "detail": true,
+                "form": false
+            }
+        },
+        {
             "attribute": "updated_at",
             "label": "Updated",
             "component": "datetime",
@@ -306,12 +321,12 @@
             "sort": {
                 "field": "starts_at",
                 "direction": "desc",
-                "label": "Starts at",
+                "label": "Starts",
                 "default": true,
                 "default_field": "starts_at",
                 "default_direction": "desc"
             },
-            "create_href": "/admin/resources/reservations/create?car_id=1"
+            "create_href": "/admin/resources/reservations/new?via=cars&via_id=1"
         }
     },
     "actions": [

@@ -61,6 +61,8 @@ the installed version.
 - Tenant limits go in the resource's `scope`, so every query carries them. Don't filter in handlers.
 - Every column field sorts by default. Turn it off with `.sortable(false)`; translatable, computed and relation
   fields never sort.
+- Declare the default order with `order_by` on the resource or lens, never in `query()`, `scope` or a lens query: a
+  scope narrows rows and its order is dropped. Without `order_by` the default is `id` descending.
 - To let admins narrow a list, call `.filterable()` on a `select`, `badge`, `belongs_to`, `date` or `datetime`
   field. Write a custom filter (`Filter::select`, `Filter::boolean`, `Filter::date_range` from `filters()`) only
   when one column can't express it. Filters narrow the scoped query; never use one for tenant limits.

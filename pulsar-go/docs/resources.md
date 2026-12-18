@@ -170,8 +170,8 @@ actions to offer, and they are computed from the same policies the server enforc
 ## Sorting
 
 Every field backed by a column on the model is sortable by default. Clicking a heading on the list cycles ascending,
-descending, then back to the default order, which is newest first (`id` descending). `id` descending also breaks ties,
-so paging through a sorted list never repeats or skips a row.
+descending, then back to the default order, which is newest first (`id` descending) unless you declare another.
+A tiebreak on `id` descending means paging through a sorted list never repeats or skips a row.
 
 Has-many, morph-many, morph-to, checklist, tags, media, computed and translatable fields are never sortable. A
 translatable field's column holds JSON. Turn sorting off for any other field with `.Sortable(false)`:
@@ -181,14 +181,60 @@ panel.Text("Title", "title").Max(120).Sortable(false),
 ```
 
 The URL carries `sort=<attribute>&direction=asc|desc`. A relation card on a detail page sorts on its own, with
-`<attribute>_sort` and `<attribute>_direction`. An unknown or unsortable field, a field hidden from the index and a bad
-direction are all ignored, and the default order applies.
+`<relation>_sort=<field attribute>` and `<relation>_direction`. An unknown or unsortable field, a field hidden from
+the index and a bad direction are all ignored, and the default order applies.
 
 A `belongs_to` column sorts by the stored foreign-key id, not the related record's title, and a select or badge
 sorts by the stored value, not the option label.
 
-Search and filters still apply to a sorted list. A lens's own order applies only when no sort is chosen. Export
-follows the current sort.
+### Declaring a default order
+
+Declare the default order with `OrderBy` on the resource, using `panel.Asc` and `panel.Desc`:
+
+```go
+var Reservations = panel.Resource[models.Reservation, models.User]{
+    Key:     "reservations",
+    OrderBy: []panel.Order{panel.Desc("starts_at")},
+    // ...
+}
+```
+
+A lens takes its own `OrderBy`, which replaces the resource's while that lens is open. A lens with none follows the
+resource's. The demo's High mileage lens (`pulsar-go-demo/admin/vehicles.go`) declares:
+
+```go
+{
+    Key:     "high-mileage",
+    Label:   "High mileage",
+    Query:   highMileage,
+    OrderBy: []panel.Order{panel.Desc("mileage")},
+},
+```
+
+With nothing declared, the default is `id` descending (newest first). `id` descending also follows any declared
+columns as a tiebreak, unless one of them is `id`. Every declared column must be a model column, or boot fails.
+
+**Scopes narrow, they don't order.** Declare order with `OrderBy`, never in a `Scope` or a lens `Query`. Any order a
+scope or lens query adds is dropped, so the table can always report the order it really uses.
+
+### What the table shows
+
+The table always marks the column it is sorted by, whether the visitor chose that order or it is the default: the
+heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown in the table, the footer names the
+order instead: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any other
+column. The same applies to a relation card and a lens.
+
+### Clicking a heading
+
+- On the default column, a click toggles between the opposite direction and the default, so every click visibly
+  reorders the rows.
+- On any other column, clicks cycle ascending, descending, then back to the default.
+- Returning to the default removes `sort` and `direction` from the URL.
+
+Export, the AI and MCP list tool and global search follow the default order. Export also follows a chosen sort. The
+list tool and global search take no sort, so they always use the default.
+Search and filters still apply to a sorted list. Search escapes `%`, `_` and `!`, so they match literally, and an
+empty search adds no condition. A repeated URL param uses its first value.
 
 ## Global search
 

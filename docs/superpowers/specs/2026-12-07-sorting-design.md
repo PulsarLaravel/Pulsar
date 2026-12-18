@@ -14,9 +14,8 @@ thousands of reservations, sorting is also one of the clearest ways to show that
   need no flag. *(The user's call: Nova makes sorting opt-in, Pulsar makes it opt-out, so every table sorts out of
   the box.)*
 - Clicking a sortable heading cycles **ascending → descending → back to the default order** (Nova's three-state
-  cycle).
-  The active column shows an up or down arrow. Other sortable headings show a faint up/down icon on hover, so it's
-  obvious which ones respond. Non-sortable headings don't change.
+  cycle). The active column shows an up or down arrow. Other sortable headings show a faint up/down icon on hover, so
+  it's obvious which ones respond. Non-sortable headings don't change.
 - Sorting keeps the current search and filters and goes back to page 1.
 - Ties are broken by `id` descending, so paging through a sorted list never repeats or skips a row.
 - The default order (no sort chosen) stays `id` descending.
