@@ -225,8 +225,8 @@ With nothing declared, the default is `id` descending (newest first). `id` desce
 columns as a tiebreak, unless one of them is `id`. Every declared column must be a model column, or boot fails.
 
 A relation card hides its foreign key, which holds the same value on every row, so it skips a default column that is
-that foreign key and uses the next one, or `id` descending. A morph-many card also skips its morph type column, which
-is the same on every row.
+that foreign key and uses the next one, or `id` descending. A morph-many card also skips its morph type and id columns,
+which are the same on every row.
 
 **Scopes narrow, they don't order.** Declare order with `OrderBy`, never in a `Scope` or a lens `Query`. Any order a
 scope or lens query adds is dropped, so the table can always report the order it really uses.

@@ -829,8 +829,8 @@ func TestARelationCardSkipsADefaultOnItsForeignKey(t *testing.T) {
 	}
 }
 
-// A morph-many card hides its morph name and filters on its type column, so
-// every row has the same type and a default on it names an order that does
+// A morph-many card hides its morph name and filters on its type and id
+// columns, so every row has the same type and id and a default on it names an order that does
 // nothing. The card skips it for the next default column, or newest first.
 func TestAMorphManyCardSkipsADefaultOnItsTypeColumn(t *testing.T) {
 	for name, check := range map[string]struct {
@@ -840,6 +840,14 @@ func TestAMorphManyCardSkipsADefaultOnItsTypeColumn(t *testing.T) {
 		"newest first after it": {
 			[]panel.Order{panel.Asc("unavailable_type")},
 			sortProp("id", "desc", "Newest first", true, "id", "desc"),
+		},
+		"newest first after its id column": {
+			[]panel.Order{panel.Asc("unavailable_id")},
+			sortProp("id", "desc", "Newest first", true, "id", "desc"),
+		},
+		"the next default after type and id": {
+			[]panel.Order{panel.Asc("unavailable_type"), panel.Asc("unavailable_id"), panel.Asc("starts_at")},
+			sortProp("starts_at", "asc", "Starts", true, "starts_at", "asc"),
 		},
 		"the next default column": {
 			[]panel.Order{panel.Asc("unavailable_type"), panel.Asc("starts_at")},

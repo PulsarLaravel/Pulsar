@@ -1470,6 +1470,15 @@ impl UnavailabilitiesVariant for ByUnavailableTypeThenStart {
     }
 }
 
+/// The demo's unavailabilities ordered by their morph id column.
+struct ByUnavailableId;
+
+impl UnavailabilitiesVariant for ByUnavailableId {
+    fn order_by() -> Vec<Order<Unavailability>> {
+        vec![Order::asc(Unavailability::unavailable_id)]
+    }
+}
+
 /// The demo's vehicles, whose unavailabilities card reads the variant.
 struct VehiclesWithUnavailabilities<V>(PhantomData<fn() -> V>);
 
@@ -1493,6 +1502,24 @@ fn app_by_unavailable_type() -> Application {
 
 fn app_by_unavailable_type_then_start() -> Application {
     app_with_vehicles::<VehiclesWithUnavailabilities<ByUnavailableTypeThenStart>>()
+}
+
+fn app_by_unavailable_id() -> Application {
+    app_with_vehicles::<VehiclesWithUnavailabilities<ByUnavailableId>>()
+}
+
+/// A morph-many card's id column holds the parent's id on every row, so a
+/// default on it is skipped for newest first too.
+#[laravel::test(app = app_by_unavailable_id)]
+async fn a_morph_many_card_skips_a_default_on_its_id_column(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
+
+    assert_eq!(row_ids(&card), [1]);
+    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    validate_against(RELATION_INDEX_SCHEMA, &card);
+    Ok(())
 }
 
 /// A morph-many card filters on its type column, so every row has the same
