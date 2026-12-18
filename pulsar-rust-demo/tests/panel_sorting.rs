@@ -8,8 +8,8 @@ use laravel::testing::prelude::*;
 use panel::{ErasedResource, Field, Lens, Order, Resource};
 use serde_json::{Value, json};
 
-use app::admin::{LocationsResource, VehiclesResource};
-use app::models::{Location, User, Vehicle};
+use app::admin::{LocationsResource, UnavailabilitiesResource, VehiclesResource};
+use app::models::{Location, Unavailability, User, Vehicle};
 use app::seeders;
 
 const VEHICLE_IDS_BY_MILEAGE: [u64; 12] = [7, 3, 11, 8, 1, 6, 9, 4, 12, 5, 2, 10];
@@ -1331,6 +1331,147 @@ async fn a_relation_card_skips_its_foreign_key_for_the_next_default(app: Applica
 
     assert_eq!(row_ids(&card), [1, 2], "want lowest mileage first");
     assert_eq!(card["sort"], sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc"));
+    validate_against(RELATION_INDEX_SCHEMA, &card);
+    Ok(())
+}
+
+/// A change to the demo's unavailabilities resource, for one test's panel.
+trait UnavailabilitiesVariant: Send + Sync + 'static {
+    fn order_by() -> Vec<Order<Unavailability>>;
+}
+
+/// The demo's unavailabilities with a variant's default order. Every other
+/// trait item forwards to the demo's resource.
+struct Unavailabilities<V>(PhantomData<fn() -> V>);
+
+impl<V: UnavailabilitiesVariant> Resource for Unavailabilities<V> {
+    type Model = Unavailability;
+    type User = User;
+
+    const KEY: &'static str = UnavailabilitiesResource::KEY;
+    const LABEL: &'static str = UnavailabilitiesResource::LABEL;
+    const NAME: &'static str = UnavailabilitiesResource::NAME;
+    const GLOBALLY_SEARCHABLE: bool = UnavailabilitiesResource::GLOBALLY_SEARCHABLE;
+    const GROUP: Option<&'static str> = UnavailabilitiesResource::GROUP;
+    const ICON: Option<&'static str> = UnavailabilitiesResource::ICON;
+    const ADMIN: bool = UnavailabilitiesResource::ADMIN;
+    const LIVE: bool = UnavailabilitiesResource::LIVE;
+
+    fn fields() -> Vec<Field<Unavailability, User>> {
+        UnavailabilitiesResource::fields()
+    }
+
+    fn order_by() -> Vec<Order<Unavailability>> {
+        V::order_by()
+    }
+
+    fn query() -> Builder<Unavailability> {
+        UnavailabilitiesResource::query()
+    }
+
+    fn record_id(unavailability: &Unavailability) -> u64 {
+        unavailability.id
+    }
+
+    fn title(unavailability: &Unavailability) -> String {
+        UnavailabilitiesResource::title(unavailability)
+    }
+
+    async fn scope(user: &User, query: Builder<Unavailability>) -> laravel::Result<Builder<Unavailability>> {
+        UnavailabilitiesResource::scope(user, query).await
+    }
+
+    async fn view_any(user: &User) -> laravel::Result<Access> {
+        UnavailabilitiesResource::view_any(user).await
+    }
+
+    async fn create(user: &User) -> laravel::Result<Access> {
+        UnavailabilitiesResource::create(user).await
+    }
+
+    async fn update(user: &User, unavailability: &Unavailability) -> laravel::Result<Access> {
+        UnavailabilitiesResource::update(user, unavailability).await
+    }
+
+    async fn delete(user: &User, unavailability: &Unavailability) -> laravel::Result<Access> {
+        UnavailabilitiesResource::delete(user, unavailability).await
+    }
+
+    async fn view(user: &User, unavailability: &Unavailability) -> laravel::Result<Access> {
+        UnavailabilitiesResource::view(user, unavailability).await
+    }
+}
+
+/// The demo's unavailabilities ordered by their morph type column.
+struct ByUnavailableType;
+
+impl UnavailabilitiesVariant for ByUnavailableType {
+    fn order_by() -> Vec<Order<Unavailability>> {
+        vec![Order::asc(Unavailability::unavailable_type)]
+    }
+}
+
+/// The demo's unavailabilities ordered by morph type, then by start.
+struct ByUnavailableTypeThenStart;
+
+impl UnavailabilitiesVariant for ByUnavailableTypeThenStart {
+    fn order_by() -> Vec<Order<Unavailability>> {
+        vec![
+            Order::asc(Unavailability::unavailable_type),
+            Order::asc(Unavailability::starts_at),
+        ]
+    }
+}
+
+/// The demo's vehicles, whose unavailabilities card reads the variant.
+struct VehiclesWithUnavailabilities<V>(PhantomData<fn() -> V>);
+
+impl<V: UnavailabilitiesVariant> VehiclesVariant for VehiclesWithUnavailabilities<V> {
+    fn fields() -> Vec<Field<Vehicle, User>> {
+        VehiclesResource::fields()
+            .into_iter()
+            .map(|field| match field.attribute {
+                "unavailabilities" => {
+                    Field::morph_many::<Unavailabilities<V>>("Unavailabilities", "unavailable").tab("Bookings")
+                }
+                _ => field,
+            })
+            .collect()
+    }
+}
+
+fn app_by_unavailable_type() -> Application {
+    app_with_vehicles::<VehiclesWithUnavailabilities<ByUnavailableType>>()
+}
+
+fn app_by_unavailable_type_then_start() -> Application {
+    app_with_vehicles::<VehiclesWithUnavailabilities<ByUnavailableTypeThenStart>>()
+}
+
+/// A morph-many card filters on its type column, so every row has the same
+/// type and a default on it names an order that does nothing. The card skips
+/// it for newest first.
+#[laravel::test(app = app_by_unavailable_type)]
+async fn a_morph_many_card_skips_a_default_on_its_type_column(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
+
+    assert_eq!(row_ids(&card), [1]);
+    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    validate_against(RELATION_INDEX_SCHEMA, &card);
+    Ok(())
+}
+
+/// After skipping the type column, the card follows the next default column.
+#[laravel::test(app = app_by_unavailable_type_then_start)]
+async fn a_morph_many_card_skips_its_type_column_for_the_next_default(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
+
+    assert_eq!(row_ids(&card), [1]);
+    assert_eq!(card["sort"], sort_prop("starts_at", "asc", "Starts", true, "starts_at", "asc"));
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }

@@ -194,7 +194,8 @@ heading while another column is sorted returns to the default; while it shows, a
 of `default_direction` and the default. Any other heading cycles ascending, descending, then back to the default.
 
 A relation index reports the related resource's default order, the same as that resource's own index, except that
-it skips a default column that is the card's own hidden foreign key, which holds the same value on every row.
+it skips a default column that is the card's own hidden foreign key, or a morph-many card's morph type column, which
+hold the same value on every row.
 
 A scope narrows rows and never orders them: any order a scope adds is always replaced, so `sort` always reports the
 order the rows are really in. With no chosen sort the order is the lens's default (on a lens) or the resource's default,

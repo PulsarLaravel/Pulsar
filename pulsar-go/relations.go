@@ -305,10 +305,11 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 	shown := slices.DeleteFunc(slices.Clone(res.Fields), func(field Field) bool {
 		return field.attribute == link.hide
 	})
-	// Every row holds the parent's id in the hidden link column, so ordering
-	// by it does nothing: the card skips it for the next default column.
+	// Every row holds the parent's id in the hidden link column, and a morph
+	// card's rows all share one type, so ordering by either does nothing: the
+	// card skips them for the next default column.
 	defaults := slices.DeleteFunc(slices.Clone(res.OrderBy), func(order Order) bool {
-		return order.column == link.hide
+		return order.column == link.hide || (link.typeColumn != "" && order.column == link.typeColumn)
 	})
 	sort := sortOf(shown, params.sort, params.direction, defaults)
 	paginator, err := sorted(res.searched(query, params.search), sort).Paginate(ctx, params.page)

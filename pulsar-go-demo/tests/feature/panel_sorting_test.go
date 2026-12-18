@@ -829,6 +829,47 @@ func TestARelationCardSkipsADefaultOnItsForeignKey(t *testing.T) {
 	}
 }
 
+// A morph-many card hides its morph name and filters on its type column, so
+// every row has the same type and a default on it names an order that does
+// nothing. The card skips it for the next default column, or newest first.
+func TestAMorphManyCardSkipsADefaultOnItsTypeColumn(t *testing.T) {
+	for name, check := range map[string]struct {
+		orders []panel.Order
+		want   map[string]any
+	}{
+		"newest first after it": {
+			[]panel.Order{panel.Asc("unavailable_type")},
+			sortProp("id", "desc", "Newest first", true, "id", "desc"),
+		},
+		"the next default column": {
+			[]panel.Order{panel.Asc("unavailable_type"), panel.Asc("starts_at")},
+			sortProp("starts_at", "asc", "Starts", true, "starts_at", "asc"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := clientWithPanel(t, func(options *panel.Options) {
+				for index, definition := range options.Resources {
+					if definition.ResourceKey() != "unavailabilities" {
+						continue
+					}
+					unavailabilities := admin.Unavailabilities
+					unavailabilities.OrderBy = check.orders
+					options.Resources[index] = unavailabilities
+				}
+			})
+			user := fleetUser(t, client.Context(), "admin@fleet.test")
+
+			card := relationOf(t, client.ActingAs(&user), "/admin/resources/vehicles/4", "unavailabilities")
+
+			if ids := rowIDs(card); !slices.Equal(ids, []float64{1}) {
+				t.Fatalf("rows = %v, want [1]", ids)
+			}
+			assertSort(t, card["sort"], check.want)
+			validatePageProps(t, relationIndexSchema, card)
+		})
+	}
+}
+
 // bootFails boots the app without the test client, which would fail the test
 // on a boot error, and returns that error. The database is a scratch file.
 func bootFails(t *testing.T, options laravel.Options) error {

@@ -29,6 +29,8 @@ type RelatedValues = std::collections::HashMap<String, std::collections::HashMap
 
 pub(crate) struct Link {
     pub hide: &'static str,
+    /// The type column of a morph-many card, the same on every row.
+    pub type_column: Option<&'static str>,
     pub conditions: Vec<laravel::db::Condition>,
     pub creatable: bool,
 }
@@ -1137,11 +1139,12 @@ pub(crate) async fn relation_index<R: Resource>(
         scoped = scoped.filter(condition);
     }
 
-    // Every row holds the parent's id in the hidden link column, so ordering
-    // by it does nothing: the card skips it for the next default column.
+    // Every row holds the parent's id in the hidden link column, and a morph
+    // card's rows all share one type, so ordering by either does nothing: the
+    // card skips them for the next default column.
     let defaults = R::order_by()
         .into_iter()
-        .filter(|order| order.column != link.hide)
+        .filter(|order| order.column != link.hide && Some(order.column) != link.type_column)
         .collect();
     let sort = sort_of(
         &fields,

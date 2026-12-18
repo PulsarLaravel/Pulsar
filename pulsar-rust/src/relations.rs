@@ -141,6 +141,7 @@ impl<U: Authenticatable> Children<U> {
             index: Arc::new(move |user, query| {
                 let link = Link {
                     hide: foreign_key,
+                    type_column: None,
                     conditions: vec![qualified::<R::Model>(foreign_key).eq(query.parent_id)],
                     creatable: true,
                 };
@@ -202,6 +203,7 @@ fn morph_link<R: Resource>(name: &'static str, query: &RelationQuery) -> laravel
 
     Ok(Link {
         hide: name,
+        type_column: Some(type_column),
         conditions: vec![
             qualified::<R::Model>(type_column).eq(value),
             qualified::<R::Model>(id_column).eq(query.parent_id),
