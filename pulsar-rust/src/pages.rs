@@ -39,8 +39,7 @@ pub struct LensParams {
     lens: String,
 }
 
-/// The query string's params. A repeated param keeps its first value, as Go's
-/// `url.Values.Get` reads it, so both backends answer the same URL alike.
+/// The query string's params, read by [`first_values`].
 pub(crate) struct QueryParams(pub(crate) HashMap<String, String>);
 
 impl<S: Send + Sync> FromRequestParts<S> for QueryParams {
@@ -51,10 +50,14 @@ impl<S: Send + Sync> FromRequestParts<S> for QueryParams {
     }
 }
 
+/// The request's query string params, read by [`first_values`].
 pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
     first_values(request.uri().query())
 }
 
+/// Reads a query string into its params. A repeated param keeps its first
+/// value, as Go's `url.Values.Get` reads it, so both backends answer the same
+/// URL alike.
 fn first_values(query: Option<&str>) -> HashMap<String, String> {
     let mut params = HashMap::new();
     for (name, value) in form_urlencoded::parse(query.unwrap_or_default().as_bytes()).into_owned() {

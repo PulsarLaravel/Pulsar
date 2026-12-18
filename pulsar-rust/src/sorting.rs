@@ -96,7 +96,7 @@ pub(crate) fn sort_of<M: Model, U>(
     defaults: Vec<Order<M>>,
 ) -> ListSort<M> {
     let defaults = match defaults.is_empty() {
-        true => vec![Order::desc(M::META.key)],
+        true => vec![newest_first()],
         false => defaults,
     };
 
@@ -130,20 +130,28 @@ fn declared_sort<M: Model, U>(
         .map(|field| Order::on(field.attribute, descending))
 }
 
-fn is_key<M: Model>(column: &str) -> bool {
-    column == M::META.key.name()
+/// Rows are told apart by their `id` column, as Go's backend reads every
+/// record's id, so the tiebreak and the "Newest first" label name `id`.
+const ID: &str = "id";
+
+const fn newest_first<M>() -> Order<M> {
+    Order::on(ID, true)
+}
+
+fn is_id(column: &str) -> bool {
+    column == ID
 }
 
 impl<M: Model> ListSort<M> {
-    /// The columns the rows follow: the chosen column or the default, then the
-    /// key descending unless a default column already is the key.
+    /// The columns the rows follow: the chosen column or the default, then
+    /// `id` descending unless one of them already is `id`.
     pub(crate) fn orders(&self) -> Vec<Order<M>> {
         let mut orders = match self.chosen {
             Some(chosen) => vec![chosen],
             None => self.defaults.clone(),
         };
-        if !orders.iter().any(|order| is_key::<M>(order.column)) {
-            orders.push(Order::desc(M::META.key));
+        if !orders.iter().any(|order| is_id(order.column)) {
+            orders.push(newest_first());
         }
 
         orders
@@ -181,7 +189,7 @@ pub(crate) fn sorted<M: Model>(query: Builder<M>, sort: &ListSort<M>) -> Builder
 }
 
 fn sort_label<M: Model, U>(order: Order<M>, lists: &[&[Field<M, U>]]) -> String {
-    if is_key::<M>(order.column) {
+    if is_id(order.column) {
         return match order.descending {
             true => "Newest first".to_owned(),
             false => "Oldest first".to_owned(),
@@ -200,14 +208,21 @@ fn sort_label<M: Model, U>(order: Order<M>, lists: &[&[Field<M, U>]]) -> String 
 }
 
 /// `created_at` becomes `Created at`: underscores become spaces and only the
-/// first character is upper-cased.
+/// first character is upper-cased. Like Go's `unicode.ToUpper`, one character
+/// maps to one: a character whose upper case is several, such as `ß`, stays.
 fn sentence_case(column: &str) -> String {
     let words = column.replace('_', " ");
     let mut characters = words.chars();
-    match characters.next() {
-        Some(first) => first.to_uppercase().chain(characters).collect(),
-        None => String::new(),
-    }
+    let Some(first) = characters.next() else {
+        return String::new();
+    };
+    let mut upper = first.to_uppercase();
+    let first = match (upper.next(), upper.next()) {
+        (Some(single), None) => single,
+        _ => first,
+    };
+
+    std::iter::once(first).chain(characters).collect()
 }
 
 #[cfg(test)]
@@ -570,10 +585,41 @@ mod tests {
         );
     }
 
+    /// A model keyed by another column, to show the order names `id` as Go's
+    /// backend does, whatever the model's key.
+    #[model]
+    pub struct Plate {
+        #[key]
+        pub number: u64,
+        pub id: u64,
+        pub region: String,
+    }
+
+    #[test]
+    fn the_fallback_and_tiebreak_name_id_whatever_the_key() {
+        let fields: Vec<Field<Plate, ()>> = vec![Field::text("Region", Plate::region)];
+
+        let fallback = sort_of(&fields, None, None, Vec::new());
+        assert_eq!(fallback.orders(), vec![Order::desc(Plate::id)]);
+        assert_eq!(fallback.prop(&[&fields])["field"], "id");
+        assert_eq!(fallback.prop(&[&fields])["label"], "Newest first");
+
+        let declared = sort_of(&fields, None, None, vec![Order::asc(Plate::region)]);
+        assert_eq!(
+            declared.orders(),
+            vec![Order::asc(Plate::region), Order::desc(Plate::id)]
+        );
+        let by_key = sort_of(&fields, None, None, vec![Order::asc(Plate::number)]);
+        assert_eq!(
+            by_key.orders(),
+            vec![Order::asc(Plate::number), Order::desc(Plate::id)]
+        );
+        assert_eq!(by_key.prop(&[&fields])["label"], "Number");
+    }
+
     #[test]
     fn the_id_label_wins_over_a_field_for_id() {
-        let fields: Vec<CarField> = vec![Field::number("Identifier", Car::mileage)];
-        let mut fields = fields;
+        let mut fields: Vec<CarField> = vec![Field::number("Identifier", Car::mileage)];
         fields[0].attribute = "id";
 
         let got = sort_of(&fields, None, None, vec![Order::asc(Car::id)]).prop(&[&fields]);
@@ -601,6 +647,7 @@ mod tests {
             ("license_plate_number", "License plate number"),
             ("_hidden", " hidden"),
             ("été_prévu", "Été prévu"),
+            ("ß_zone", "ß zone"),
             ("", ""),
         ] {
             assert_eq!(sentence_case(column), want, "{column:?}");
