@@ -21,14 +21,15 @@ function opposite(direction: Sort['direction']): Sort['direction'] {
 }
 
 /**
- * The sort after clicking a column heading, or null to return to the default. The default column toggles between the
- * opposite of its default direction and the default, so every click reorders the rows. Any other column cycles
- * ascending, descending, then back to the default.
+ * The sort after clicking a column heading, or null to return to the default. Clicking the default column while
+ * another column is sorted returns to the default. Once it shows, it toggles between the opposite of its default
+ * direction and the default, so every click reorders the rows. Any other column cycles ascending, descending, then
+ * back to the default.
  */
 export function nextSort(sort: Sort, attribute: string): SortOrder | null {
     const showing = sort.field === attribute;
     if (attribute === sort.default_field) {
-        return showing && sort.direction !== sort.default_direction
+        return !showing || sort.direction !== sort.default_direction
             ? null
             : { field: attribute, direction: opposite(sort.default_direction) };
     }

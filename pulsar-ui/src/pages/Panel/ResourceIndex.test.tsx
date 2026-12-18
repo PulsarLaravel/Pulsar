@@ -388,7 +388,7 @@ test.each([
     expect(visits).toHaveBeenCalledWith(url, expect.anything());
 });
 
-test('the default column starts at the other direction while another column is chosen', async () => {
+test('the default column returns to the default while another column is chosen', async () => {
     const { visits } = renderPage('Panel/ResourceIndex', ResourceIndex, {
         ...props(),
         search: '',
@@ -397,5 +397,5 @@ test('the default column starts at the other direction while another column is c
 
     await userEvent.click(screen.getByRole('button', { name: 'Mileage' }));
 
-    expect(visits).toHaveBeenCalledWith('/admin/resources/cars?sort=mileage&direction=asc', expect.anything());
+    expect(visits).toHaveBeenCalledWith('/admin/resources/cars', expect.anything());
 });

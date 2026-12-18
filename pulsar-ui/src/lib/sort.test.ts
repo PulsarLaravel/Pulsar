@@ -22,8 +22,8 @@ describe('nextSort on the default column', () => {
         ['chosen ascending against a descending default returns to the default', chosen('mileage', 'asc', 'mileage', 'desc'), null],
         ['chosen descending against an ascending default returns to the default', chosen('mileage', 'desc', 'mileage', 'asc'), null],
         ['chosen in its default direction goes to the other one', chosen('mileage', 'desc', 'mileage', 'desc'), { field: 'mileage', direction: 'asc' }],
-        ['while another column is chosen starts at the other direction of a descending default', chosen('year', 'asc', 'mileage', 'desc'), { field: 'mileage', direction: 'asc' }],
-        ['while another column is chosen starts at the other direction of an ascending default', chosen('year', 'desc', 'mileage', 'asc'), { field: 'mileage', direction: 'desc' }],
+        ['while another column is chosen returns to a descending default', chosen('year', 'asc', 'mileage', 'desc'), null],
+        ['while another column is chosen returns to an ascending default', chosen('year', 'desc', 'mileage', 'asc'), null],
     ])('%s', (_name, sort, next) => {
         expect(nextSort(sort, 'mileage')).toEqual(next);
     });
