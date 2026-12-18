@@ -1517,7 +1517,10 @@ async fn a_morph_many_card_skips_a_default_on_its_id_column(app: Application) ->
     let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
 
     assert_eq!(row_ids(&card), [1]);
-    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    assert_eq!(
+        card["sort"],
+        sort_prop("id", "desc", "Newest first", true, "id", "desc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }
