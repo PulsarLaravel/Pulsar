@@ -302,7 +302,7 @@ func (res Resource[M, U]) list(ctx context.Context, search string, page paginati
 		defaults = lens.OrderBy
 	}
 	sort := sortOf(view.Fields, params.Get("sort"), params.Get("direction"), defaults)
-	paginator, err := sorted(res.searched(ctx, query, search), sort).Paginate(ctx, page)
+	paginator, err := sorted(res.searched(query, search), sort).Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -529,21 +529,25 @@ func (res Resource[M, U]) scoped(ctx context.Context) (*model.Builder[M], error)
 }
 
 // searched keeps rows whose searchable columns contain the search. The raw
-// condition names each column with its table, quoted for the connection's
-// dialect, so a joined table sharing a column name or a table named with a
-// reserved word both work.
-func (res Resource[M, U]) searched(ctx context.Context, query *model.Builder[M], search string) *model.Builder[M] {
+// condition names each column with its table, quoted for the dialect of the
+// connection the query runs on, so a joined table sharing a column name, a
+// table named with a reserved word, and a Scope that moves the query to
+// another connection with On all work.
+//
+// The model builder keeps the connection from On to itself and has no
+// deferred condition, so the condition is a subquery on the model's own table
+// built with db.Query.WhereGroupOn: the query compiles it with the connection
+// it runs on.
+func (res Resource[M, U]) searched(query *model.Builder[M], search string) *model.Builder[M] {
 	terms := res.searchableAttributes()
 	if search == "" || len(terms) == 0 {
 		return query
 	}
 	pattern := "%" + escapeLike(search) + "%"
-	dialect := db.From(ctx).Dialect()
 	table := tableOf[M]()
-
-	return query.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+	matching := db.Table(table).Select(table + ".id").WhereGroupOn(func(conn *db.DB, group *db.Query) *db.Query {
 		for index, attribute := range terms {
-			condition := likeCondition(dialect.Quote(table + "." + attribute))
+			condition := likeCondition(conn.Dialect().Quote(table + "." + attribute))
 			if index == 0 {
 				group = group.WhereRaw(condition, pattern)
 				continue
@@ -553,6 +557,8 @@ func (res Resource[M, U]) searched(ctx context.Context, query *model.Builder[M],
 
 		return group
 	})
+
+	return query.WhereIn(table+".id", matching)
 }
 
 func (res Resource[M, U]) searchableAttributes() []string {

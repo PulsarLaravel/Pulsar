@@ -3867,6 +3867,7 @@ dependencies = [
  "form_urlencoded",
  "infer",
  "laravel-rust",
+ "laravel-rust-database",
  "serde",
  "serde_json",
  "sha2",

@@ -56,7 +56,7 @@ func (res Resource[M, U]) globalSearch(ctx context.Context, term string) ([]map[
 		if err != nil {
 			return nil, err
 		}
-		records, err := sorted(res.searched(ctx, query, term), sortOf(nil, "", "", res.OrderBy)).Limit(globalSearchBatch).Offset(offset).Get(ctx)
+		records, err := sorted(res.searched(query, term), sortOf(nil, "", "", res.OrderBy)).Limit(globalSearchBatch).Offset(offset).Get(ctx)
 		if err != nil {
 			return nil, err
 		}

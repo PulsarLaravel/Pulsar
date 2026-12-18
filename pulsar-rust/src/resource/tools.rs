@@ -273,7 +273,7 @@ async fn search<R: Resource>(
     let fields = R::fields();
     let query = R::scope(user, R::query()).await?;
     let (mut query, _) = filtered::<R>(user, &fields, query, &params).await?;
-    if let Some(condition) = searchable_condition(&fields, &search)? {
+    if let Some(condition) = searchable_condition(&fields, &search, &query)? {
         query = query.filter(condition);
     }
     let page = page as u64;

@@ -185,7 +185,7 @@ func (res Resource[M, U]) searchTool(ctx context.Context, arguments map[string]a
 	if err != nil {
 		return nil, err
 	}
-	paginator, err := sorted(res.searched(ctx, query, search), sortOf(nil, "", "", res.OrderBy)).Paginate(ctx, pagination.Page{Number: int(page), Size: indexPerPage})
+	paginator, err := sorted(res.searched(query, search), sortOf(nil, "", "", res.OrderBy)).Paginate(ctx, pagination.Page{Number: int(page), Size: indexPerPage})
 	if err != nil {
 		return nil, err
 	}

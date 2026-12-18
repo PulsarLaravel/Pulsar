@@ -1,6 +1,16 @@
 package panel
 
-import "testing"
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
 
 type SearchedGroup struct {
 	ID   int64
@@ -16,7 +26,10 @@ type searchedMember struct {
 	Join searchedMembership `model:"join"`
 }
 
-type searchedOrder struct{ ID int64 }
+type searchedOrder struct {
+	ID   int64
+	Name string
+}
 
 func (searchedOrder) TableName() string { return "order" }
 
@@ -40,5 +53,64 @@ func TestTheSearchConditionEscapesWithABang(t *testing.T) {
 	}
 	if got, want := likeCondition(`"order"."name"`), `LOWER("order"."name") LIKE LOWER(?) ESCAPE '!'`; got != want {
 		t.Errorf("likeCondition = %q, want %q", got, want)
+	}
+}
+
+// offline is a database driver that compiles SQL for its dialect and never
+// connects, so a test needs no server.
+type offline struct{ dialect db.Dialect }
+
+func (offline) Schemes() []string { return []string{"offline"} }
+
+func (o offline) Open(db.Config) (*sql.DB, db.Dialect, error) {
+	return sql.OpenDB(offline{}), o.dialect, nil
+}
+
+func (offline) Failure(error) db.Failure { return db.OtherFailure }
+
+func (offline) Code(error) string { return "" }
+
+func (offline) Connect(context.Context) (driver.Conn, error) {
+	return nil, errors.New("offline: no database")
+}
+
+func (offline) Driver() driver.Driver { return nil }
+
+func openOffline(t *testing.T, dialect db.Dialect) *db.DB {
+	t.Helper()
+	conn, err := db.Open(db.Config{URL: "offline:" + dialect.String()}, offline{dialect})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return conn
+}
+
+// A scope may move the query to a connection that quotes differently, so the
+// search quotes its columns for the connection the query runs on, not the
+// request's.
+func TestTheSearchQuotesForTheQuerysOwnConnection(t *testing.T) {
+	request := openOffline(t, db.SQLite)
+	reporting := openOffline(t, db.MySQL)
+	ctx := request.Context(context.Background())
+	res := Resource[searchedOrder, struct{}]{Fields: []Field{Text("Name", "name").Searchable()}}
+
+	for name, check := range map[string]struct {
+		query *model.Builder[searchedOrder]
+		want  string
+	}{
+		"the request's connection": {model.Query[searchedOrder](), `LOWER("order"."name") LIKE LOWER(?) ESCAPE '!'`},
+		"a scope's own connection": {model.Query[searchedOrder]().On(reporting), "LOWER(`order`.`name`) LIKE LOWER(?) ESCAPE '!'"},
+	} {
+		sql, args, err := res.searched(check.query, "a_b").ToSQL(ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.Contains(sql, check.want) {
+			t.Errorf("%s: sql = %s, want it to hold %s", name, sql, check.want)
+		}
+		if len(args) != 1 || args[0] != "%a!_b%" {
+			t.Errorf("%s: args = %v, want the escaped pattern", name, args)
+		}
 	}
 }

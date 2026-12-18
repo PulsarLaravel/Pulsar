@@ -9,6 +9,7 @@ use laravel::model::{Column, Model};
 use laravel::numeric::Decimal;
 use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp};
+use laravel_database::db::BuilderInternals;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -1349,39 +1350,47 @@ pub(crate) fn qualified<M: Model>(column: &str) -> laravel::db::Expr {
     laravel::db::col(format!("{}.{column}", M::META.table))
 }
 
-pub fn searchable_condition<M: Model, U>(
-    fields: &[Field<M, U>],
-    term: &str,
-) -> laravel::Result<Option<Condition>> {
-    if term.is_empty() {
-        return Ok(None);
-    }
-    let driver = driver_of::<M>()?;
-    let mut condition: Option<Condition> = None;
-    for field in fields.iter().filter(|field| field.is_searchable()) {
-        let column = format!("{}.{}", M::META.table, field.attribute);
-        let next = contains_ignoring_case(driver, &column, term);
-        condition = Some(match condition {
-            Some(previous) => previous | next,
-            None => next,
-        });
-    }
-
-    Ok(condition)
+/// Whether a search for `term` narrows the rows: it isn't empty and a field
+/// is searchable.
+pub(crate) fn searches<M: Model, U>(fields: &[Field<M, U>], term: &str) -> bool {
+    !term.is_empty() && fields.iter().any(Field::is_searchable)
 }
 
-fn driver_of<M: Model>() -> laravel::Result<Driver> {
-    let connection = match M::META.connection {
-        Some(name) => laravel::db::connection(name)?,
-        None => laravel::db::default_connection()?,
-    };
+/// The rows whose searchable columns contain `term`, ignoring case, or `None`
+/// when the search narrows nothing. Columns are quoted for the connection
+/// `query` runs on, which a scope may have moved it to, and that connection is
+/// resolved only when there is a column to quote.
+pub(crate) fn searchable_condition<M: Model, U, Q>(
+    fields: &[Field<M, U>],
+    term: &str,
+    query: &laravel::db::Builder<Q>,
+) -> laravel::Result<Option<Condition>> {
+    if !searches(fields, term) {
+        return Ok(None);
+    }
+    let driver = query.driver()?;
 
-    Ok(connection.driver())
+    Ok(fields
+        .iter()
+        .filter(|field| field.is_searchable())
+        .map(|field| {
+            let column = format!("{}.{}", M::META.table, field.attribute);
+            contains_ignoring_case(driver, &column, term)
+        })
+        .reduce(|previous, next| previous | next))
 }
 
 /// The escape is `!`, not a backslash: MySQL and MariaDB read the backslash in
 /// `ESCAPE '\'` as escaping the closing quote, while every database accepts `ESCAPE '!'`.
 const LIKE_ESCAPE: char = '!';
+
+// `contains_ignoring_case` writes the escape into its SQL as the literal `'!'`:
+// `db::raw!` binds every `{value}` it's given and takes no SQL spliced into a
+// template, so the clause can't read the const. This fails the build if they part.
+const _: () = assert!(
+    LIKE_ESCAPE == '!',
+    "update ESCAPE '!' in contains_ignoring_case"
+);
 
 fn escape_like(term: &str) -> String {
     let mut escaped = String::with_capacity(term.len());
@@ -1395,10 +1404,14 @@ fn escape_like(term: &str) -> String {
     escaped
 }
 
+/// Quotes a column the way the query builder quotes it for `driver`.
 fn quote(driver: Driver, column: &str) -> String {
     let mark = match driver {
         Driver::Postgres => '"',
-        _ => '`',
+        Driver::MySql | Driver::MariaDb => '`',
+        // SQLite reads a double-quoted name it can't resolve as a string, so a
+        // misspelled column would match nothing; a backticked one always fails.
+        Driver::Sqlite => '`',
     };
 
     column
@@ -1423,18 +1436,30 @@ fn contains_ignoring_case(driver: Driver, column: &str, term: &str) -> Condition
 #[cfg(test)]
 mod tests {
     use laravel::config::database::{ConnectionConfig, Database};
-    use laravel::db::{DatabaseManager, Driver, Value};
+    use laravel::db::{AnyConnection, DatabaseManager, Driver, Value};
+    use laravel::model::model;
 
-    use super::{contains_ignoring_case, escape_like, quote};
+    use super::{Field, contains_ignoring_case, escape_like, quote, searchable_condition};
+
+    /// A table named with a reserved word, so only a quoted name reads.
+    #[model(table = "order")]
+    pub struct Order {
+        pub id: u64,
+        pub name: String,
+        pub note: String,
+    }
+
+    fn connect(url: &str) -> AnyConnection {
+        DatabaseManager::new(&Database::default(), "/tmp")
+            .connect(ConnectionConfig::new(url))
+            .expect("a connection handle, which opens nothing")
+    }
 
     #[test]
     fn the_search_condition_escapes_with_a_bang() {
         assert_eq!(escape_like(r"50% of a_b! c\d"), r"50!% of a!_b!! c\d");
 
-        let connection = DatabaseManager::new(&Database::default(), "/tmp")
-            .connect(ConnectionConfig::new("sqlite::memory:"))
-            .expect("an in-memory database");
-        let sql = connection
+        let sql = connect("sqlite::memory:")
             .table("order")
             .filter(contains_ignoring_case(Driver::Sqlite, "order.name", "5_%"))
             .to_sql()
@@ -1448,11 +1473,57 @@ mod tests {
     }
 
     #[test]
-    fn search_columns_are_quoted_for_the_driver() {
-        assert_eq!(
-            quote(Driver::Postgres, "order.na\"me"),
-            r#""order"."na""me""#
-        );
-        assert_eq!(quote(Driver::MySql, "order.na`me"), "`order`.`na``me`");
+    fn search_columns_are_quoted_for_each_driver() {
+        for (driver, want) in [
+            (Driver::Postgres, r#""order"."na""me`""#),
+            (Driver::MySql, "`order`.`na\"me```"),
+            (Driver::MariaDb, "`order`.`na\"me```"),
+            (Driver::Sqlite, "`order`.`na\"me```"),
+        ] {
+            assert_eq!(quote(driver, "order.na\"me`"), want, "{driver:?}");
+        }
+    }
+
+    /// The query runs on its own connection, which a scope may have moved it
+    /// to. No application runs here, so reading the model's default
+    /// connection instead would panic.
+    #[test]
+    fn search_columns_are_quoted_for_the_querys_own_connection() {
+        let fields: Vec<Field<Order, ()>> = vec![Field::text("Name", Order::name).searchable()];
+        for (url, want) in [
+            (
+                "postgres://localhost/pulsar",
+                r#"select * from "order" where (LOWER("order"."name"))::text ilike LOWER($1) ESCAPE '!'"#,
+            ),
+            (
+                "sqlite::memory:",
+                "select * from `order` where LOWER(`order`.`name`) like LOWER(?) ESCAPE '!'",
+            ),
+        ] {
+            let query = connect(url).table("order");
+            let condition = searchable_condition(&fields, "a", &query)
+                .expect("the driver resolves")
+                .expect("a searchable field");
+            let sql = query
+                .filter(condition)
+                .to_sql()
+                .expect("the query compiles");
+
+            assert_eq!(sql.text(), want, "{url}");
+        }
+    }
+
+    /// No application runs here, so resolving any connection would panic.
+    #[test]
+    fn a_search_with_nothing_to_search_never_resolves_a_connection() {
+        let searchable: Vec<Field<Order, ()>> = vec![Field::text("Name", Order::name).searchable()];
+        let unsearchable: Vec<Field<Order, ()>> = vec![Field::text("Note", Order::note)];
+
+        let none =
+            searchable_condition(&unsearchable, "a", &Order::query()).expect("nothing to resolve");
+        assert!(none.is_none(), "no field is searchable");
+        let empty =
+            searchable_condition(&searchable, "", &Order::query()).expect("nothing to resolve");
+        assert!(empty.is_none(), "an empty search matches every row");
     }
 }

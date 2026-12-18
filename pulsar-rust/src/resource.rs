@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{Action, ActionInput, Failure, MAX_ACTION_RECORDS, summary};
 use crate::breadcrumbs::RecordCrumb;
-use crate::field::{Field, SelectOption, View, searchable_condition};
+use crate::field::{Field, SelectOption, View, searchable_condition, searches};
 use crate::filter::{Filter, valid_filter_key};
 use crate::lens::Lens;
 use crate::relations::{RelationParams, RelationQuery, Via, morph_type_error, related_value};
@@ -820,7 +820,7 @@ async fn list_page<R: Resource>(
     let shown = shown.unwrap_or_else(R::fields);
     let sort = requested_sort(&shown, params, defaults);
     let (mut query, filters) = filtered::<R>(user, &fields, query, params).await?;
-    if let Some(condition) = searchable_condition(&fields, search)? {
+    if let Some(condition) = searchable_condition(&fields, search, &query)? {
         query = query.filter(condition);
     }
 
@@ -1018,17 +1018,19 @@ const GLOBAL_SEARCH_SCAN: u64 = 200;
 
 async fn global_search<R: Resource>(user: &R::User, term: &str) -> laravel::Result<Vec<Value>> {
     let fields = R::fields();
-    let Some(condition) = searchable_condition(&fields, term)?.filter(|_| R::GLOBALLY_SEARCHABLE)
-    else {
+    if !R::GLOBALLY_SEARCHABLE || !searches(&fields, term) {
         return Ok(Vec::new());
-    };
+    }
     if !R::view_any(user).await?.allowed() {
         return Ok(Vec::new());
     }
     let mut results = Vec::new();
     let mut offset = 0;
     while offset < GLOBAL_SEARCH_SCAN {
-        let query = R::scope(user, R::query()).await?.filter(condition.clone());
+        let mut query = R::scope(user, R::query()).await?;
+        if let Some(condition) = searchable_condition(&fields, term, &query)? {
+            query = query.filter(condition);
+        }
         let records = sorted(query, &default_sort(R::order_by()))
             .limit(GLOBAL_SEARCH_BATCH)
             .offset(offset)
@@ -1068,7 +1070,7 @@ async fn export_rows<R: Resource>(
     let fields = R::fields();
     let query = R::scope(user, R::query()).await?;
     let (mut query, _) = filtered::<R>(user, &fields, query, params).await?;
-    if let Some(condition) = searchable_condition(&fields, search)? {
+    if let Some(condition) = searchable_condition(&fields, search, &query)? {
         query = query.filter(condition);
     }
     let sort = requested_sort(&fields, params, R::order_by());
@@ -1124,7 +1126,7 @@ pub(crate) async fn relation_index<R: Resource>(
     for condition in link.conditions {
         scoped = scoped.filter(condition);
     }
-    if let Some(condition) = searchable_condition(&fields, &query.search)? {
+    if let Some(condition) = searchable_condition(&fields, &query.search, &scoped)? {
         scoped = scoped.filter(condition);
     }
 

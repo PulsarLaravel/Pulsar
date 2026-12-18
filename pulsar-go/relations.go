@@ -306,7 +306,7 @@ func (res Resource[M, U]) relationIndex(ctx context.Context, link relationLink, 
 		return field.attribute == link.hide
 	})
 	sort := sortOf(shown, params.sort, params.direction, res.OrderBy)
-	paginator, err := sorted(res.searched(ctx, query, params.search), sort).Paginate(ctx, params.page)
+	paginator, err := sorted(res.searched(query, params.search), sort).Paginate(ctx, params.page)
 	if err != nil {
 		return nil, err
 	}
