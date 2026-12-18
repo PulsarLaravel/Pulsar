@@ -49,7 +49,9 @@ function relation(total: number): RelationIndex {
 function detail(relations: Record<string, RelationIndex> = {}): ResourceDetailProps {
     const props = example<ResourceDetailProps>('Panel/ResourceDetail');
 
-    return { ...props, fields: [...props.fields, reservations, unavailabilities], relations };
+    const fields = props.fields.filter((field) => field.attribute !== 'reservations');
+
+    return { ...props, fields: [...fields, reservations, unavailabilities], relations };
 }
 
 test('cards sharing a tab render as one card with a tab each', () => {

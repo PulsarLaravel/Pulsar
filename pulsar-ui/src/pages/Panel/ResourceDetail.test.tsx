@@ -63,7 +63,10 @@ test('delete and edit are hidden when not allowed', () => {
     renderPage('Panel/ResourceDetail', ResourceDetail, denied);
 
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    const recordEdit = screen
+        .queryAllByRole('link', { name: 'Edit' })
+        .filter((link) => link.getAttribute('href') === `/admin/resources/cars/${denied.record.id}/edit`);
+    expect(recordEdit).toHaveLength(0);
 });
 
 test('details collapse, and the page remembers it for the resource', async () => {
