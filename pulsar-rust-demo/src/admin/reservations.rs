@@ -60,8 +60,7 @@ impl Resource for ReservationsResource {
 
     fn lenses() -> Vec<Lens<Reservation, User>> {
         vec![
-            Lens::new("overdue", "Overdue returns", overdue_returns)
-                .order_by(vec![Order::asc(Reservation::ends_at)]),
+            Lens::new("overdue", "Overdue returns", overdue_returns).order_by(vec![Order::asc(Reservation::ends_at)]),
             Lens::new("airport-pickups", "Upcoming airport pickups", airport_pickups)
                 .order_by(vec![Order::asc(Reservation::starts_at)]),
         ]

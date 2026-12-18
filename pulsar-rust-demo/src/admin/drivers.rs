@@ -64,12 +64,8 @@ impl Resource for DriversResource {
 
     fn lenses() -> Vec<Lens<Driver, User>> {
         vec![
-            Lens::new(
-                "licenses-expiring",
-                "Licenses expiring in 60 days",
-                licenses_expiring,
-            )
-            .order_by(vec![Order::asc(Driver::license_expiry)]),
+            Lens::new("licenses-expiring", "Licenses expiring in 60 days", licenses_expiring)
+                .order_by(vec![Order::asc(Driver::license_expiry)]),
         ]
     }
 

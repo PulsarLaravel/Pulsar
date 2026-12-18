@@ -9,7 +9,9 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
 use laravel::validation::InvalidInput;
-use panel::{Action, ActionInput, Field, Filter, Kind, Lens, Message, NotificationAction, Order, Resource, SelectOption};
+use panel::{
+    Action, ActionInput, Field, Filter, Kind, Lens, Message, NotificationAction, Order, Resource, SelectOption,
+};
 use serde_json::json;
 
 use super::locations::company_location_ids;

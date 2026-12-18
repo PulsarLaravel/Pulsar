@@ -423,10 +423,12 @@ impl panel::Resource for JoinedReservations {
 }
 
 fn app_with_a_joined_trend() -> Application {
-    app::testing::configure_with(app::panel().dashboard(desk(
-        Metric::trend::<JoinedReservations, _>("joined-per-day", "Reservations per day", Reservation::starts_at)
-            .ranges([14]),
-    )))
+    app::testing::configure_with(
+        app::panel().dashboard(desk(
+            Metric::trend::<JoinedReservations, _>("joined-per-day", "Reservations per day", Reservation::starts_at)
+                .ranges([14]),
+        )),
+    )
     .create()
 }
 

@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::model::{create, model};
-use laravel::time::{SignedDuration, Timestamp};
 use laravel::testing::prelude::*;
+use laravel::time::{SignedDuration, Timestamp};
 use panel::{ErasedResource, Field, Lens, Order, Resource};
 use serde_json::{Value, json};
 
@@ -128,12 +128,18 @@ async fn index_sorts_by_a_column_both_ways(app: Application) -> laravel::Result<
 
     let ascending = sorted_vehicles(&app, "?sort=mileage&direction=asc").await?;
     assert_eq!(row_ids(&ascending), VEHICLE_IDS_BY_MILEAGE);
-    assert_eq!(ascending["sort"], sort_prop("mileage", "asc", "Mileage", false, "id", "desc"));
+    assert_eq!(
+        ascending["sort"],
+        sort_prop("mileage", "asc", "Mileage", false, "id", "desc")
+    );
     validate_against("resource-index", &ascending);
 
     let descending = sorted_vehicles(&app, "?sort=mileage&direction=desc").await?;
     assert_eq!(row_ids(&descending), reversed(&VEHICLE_IDS_BY_MILEAGE));
-    assert_eq!(descending["sort"], sort_prop("mileage", "desc", "Mileage", false, "id", "desc"));
+    assert_eq!(
+        descending["sort"],
+        sort_prop("mileage", "desc", "Mileage", false, "id", "desc")
+    );
     Ok(())
 }
 
@@ -510,12 +516,18 @@ async fn lens_sort_replaces_the_lens_order(app: Application) -> laravel::Result<
 
     let own = page_at(&app, lens).await?;
     assert_eq!(row_ids(&own), [10, 2], "want the lens's mileage order");
-    assert_eq!(own["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
+    assert_eq!(
+        own["sort"],
+        sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc")
+    );
     validate_against("lens", &own);
 
     let sorted = page_at(&app, &format!("{lens}?sort=mileage&direction=asc")).await?;
     assert_eq!(row_ids(&sorted), [2, 10], "want lowest mileage first");
-    assert_eq!(sorted["sort"], sort_prop("mileage", "asc", "Mileage", false, "mileage", "desc"));
+    assert_eq!(
+        sorted["sort"],
+        sort_prop("mileage", "asc", "Mileage", false, "mileage", "desc")
+    );
     validate_against("lens", &sorted);
 
     let off_lens = page_at(&app, &format!("{lens}?sort=status&direction=asc")).await?;
@@ -524,7 +536,10 @@ async fn lens_sort_replaces_the_lens_order(app: Application) -> laravel::Result<
         [10, 2],
         "a field the lens doesn't show can't sort it"
     );
-    assert_eq!(off_lens["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
+    assert_eq!(
+        off_lens["sort"],
+        sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc")
+    );
     Ok(())
 }
 
@@ -544,7 +559,10 @@ async fn relation_card_sorts_with_its_own_params(app: Application) -> laravel::R
     )
     .await?;
     assert_eq!(row_ids(&sorted), [1, 2], "want lowest mileage first");
-    assert_eq!(sorted["sort"], sort_prop("mileage", "asc", "Mileage", false, "id", "desc"));
+    assert_eq!(
+        sorted["sort"],
+        sort_prop("mileage", "asc", "Mileage", false, "id", "desc")
+    );
 
     for query in [
         "?sort=mileage&direction=asc",
@@ -853,7 +871,10 @@ async fn sort_filter_and_search_qualify_their_columns(app: Application) -> larav
 
     for (lens, want) in [
         ("/admin/resources/vehicles/lenses/high-mileage", [10, 2]),
-        ("/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc", [2, 10]),
+        (
+            "/admin/resources/vehicles/lenses/high-mileage?sort=mileage&direction=asc",
+            [2, 10],
+        ),
     ] {
         let response = app
             .get(lens)
@@ -1115,14 +1136,25 @@ async fn a_resource_default_orders_its_index(app: Application) -> laravel::Resul
     validate_against("resource-index", &page);
 
     let chosen = sorted_vehicles(&app, "?sort=mileage&direction=desc").await?;
-    assert_eq!(row_ids(&chosen), reversed(&VEHICLE_IDS_BY_MILEAGE), "want highest mileage first");
-    assert_eq!(chosen["sort"], sort_prop("mileage", "desc", "Mileage", false, "make", "asc"));
+    assert_eq!(
+        row_ids(&chosen),
+        reversed(&VEHICLE_IDS_BY_MILEAGE),
+        "want highest mileage first"
+    );
+    assert_eq!(
+        chosen["sort"],
+        sort_prop("mileage", "desc", "Mileage", false, "make", "asc")
+    );
     validate_against("resource-index", &chosen);
 
     let exported = exported_ids(&app, "/admin/resources/vehicles/export/csv").await?;
     assert_eq!(exported, BY_MAKE_IDS, "want the default order");
 
-    assert_eq!(listed_ids(&app).await?, BY_MAKE_IDS, "the list tool follows the default");
+    assert_eq!(
+        listed_ids(&app).await?,
+        BY_MAKE_IDS,
+        "the list tool follows the default"
+    );
     let found = global_search_ids(&app, "flt").await?;
     assert_eq!(found, BY_MAKE_IDS[..5], "global search follows the default");
     Ok(())
@@ -1223,7 +1255,10 @@ async fn a_lens_default_overrides_the_resource_default(app: Application) -> lara
         [10, 2],
         "want the lens's mileage desc, not the resource's mileage asc"
     );
-    assert_eq!(own["sort"], sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc"));
+    assert_eq!(
+        own["sort"],
+        sort_prop("mileage", "desc", "Mileage", true, "mileage", "desc")
+    );
     validate_against("lens", &own);
 
     // License plates put 2 before 10: unlike the lens's mileage desc (10, 2)
@@ -1249,7 +1284,10 @@ async fn a_lens_without_an_order_uses_the_resource_default(app: Application) -> 
     let page = page_at(&app, "/admin/resources/vehicles/lenses/high-mileage").await?;
 
     assert_eq!(row_ids(&page), [2, 10], "want the resource's mileage asc");
-    assert_eq!(page["sort"], sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc"));
+    assert_eq!(
+        page["sort"],
+        sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc")
+    );
     validate_against("lens", &page);
     Ok(())
 }
@@ -1275,7 +1313,10 @@ async fn a_relation_card_uses_the_related_default(app: Application) -> laravel::
     )
     .await?;
     assert_eq!(row_ids(&chosen), [2, 1], "want highest mileage first");
-    assert_eq!(chosen["sort"], sort_prop("mileage", "desc", "Mileage", false, "make", "desc"));
+    assert_eq!(
+        chosen["sort"],
+        sort_prop("mileage", "desc", "Mileage", false, "make", "desc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &chosen);
     Ok(())
 }
@@ -1317,7 +1358,10 @@ async fn a_relation_card_skips_a_default_on_its_foreign_key(app: Application) ->
     let card = relation_of(&app, "/admin/resources/locations/1", "vehicles").await?;
 
     assert_eq!(row_ids(&card), [2, 1], "want newest first");
-    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    assert_eq!(
+        card["sort"],
+        sort_prop("id", "desc", "Newest first", true, "id", "desc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }
@@ -1330,7 +1374,10 @@ async fn a_relation_card_skips_its_foreign_key_for_the_next_default(app: Applica
     let card = relation_of(&app, "/admin/resources/locations/1", "vehicles").await?;
 
     assert_eq!(row_ids(&card), [1, 2], "want lowest mileage first");
-    assert_eq!(card["sort"], sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc"));
+    assert_eq!(
+        card["sort"],
+        sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }
@@ -1458,7 +1505,10 @@ async fn a_morph_many_card_skips_a_default_on_its_type_column(app: Application) 
     let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
 
     assert_eq!(row_ids(&card), [1]);
-    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    assert_eq!(
+        card["sort"],
+        sort_prop("id", "desc", "Newest first", true, "id", "desc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }
@@ -1471,7 +1521,10 @@ async fn a_morph_many_card_skips_its_type_column_for_the_next_default(app: Appli
     let card = relation_of(&app, "/admin/resources/vehicles/4", "unavailabilities").await?;
 
     assert_eq!(row_ids(&card), [1]);
-    assert_eq!(card["sort"], sort_prop("starts_at", "asc", "Starts", true, "starts_at", "asc"));
+    assert_eq!(
+        card["sort"],
+        sort_prop("starts_at", "asc", "Starts", true, "starts_at", "asc")
+    );
     validate_against(RELATION_INDEX_SCHEMA, &card);
     Ok(())
 }
@@ -1522,7 +1575,9 @@ async fn a_bad_lens_order_fails_boot(_app: Application) {}
 
 #[test]
 fn the_demo_orders_boot() {
-    panel::Erased::<VehiclesResource>::default().validate().expect("the demo boots");
+    panel::Erased::<VehiclesResource>::default()
+        .validate()
+        .expect("the demo boots");
 }
 
 struct Unchanged;
@@ -1550,7 +1605,11 @@ async fn the_test_variants_keep_the_demo_resources_settings(app: Application) ->
     };
     for (key, group, icon) in [("vehicles", "Fleet", "car"), ("locations", "Fleet", "map-pin")] {
         let entry = entry(key);
-        assert_eq!((entry["group"].clone(), entry["icon"].clone()), (json!(group), json!(icon)), "{key}");
+        assert_eq!(
+            (entry["group"].clone(), entry["icon"].clone()),
+            (json!(group), json!(icon)),
+            "{key}"
+        );
     }
     let lenses: Vec<&str> = props["lenses"]
         .as_array()
