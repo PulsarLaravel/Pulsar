@@ -85,6 +85,9 @@ function comparable(captured: Capture): Capture {
   if (props.rpc) {
     props.rpc = comparableRpc(props.rpc);
   }
+  if (typeof props.csv === "string") {
+    props.csv = props.csv.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b/g, "1970-01-01T00:00:00Z");
+  }
 
   return { ...captured, props };
 }

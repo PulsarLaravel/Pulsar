@@ -1151,6 +1151,28 @@
     ]
   },
   {
+    "name": "vehicles-export-csv",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/export/csv",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
+    "name": "vehicles-export-csv-sort-mileage-asc",
+    "method": "GET",
+    "path": "/admin/resources/vehicles/export/csv?sort=mileage&direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": false,
+    "languages": [
+      "go",
+      "rust"
+    ]
+  },
+  {
     "name": "vehicles-export-unknown-format",
     "method": "GET",
     "path": "/admin/resources/vehicles/export/ods",

@@ -114,6 +114,19 @@ async fn capture(app: &Application, scenario: &Scenario) -> laravel::Result<Valu
     let response = send(app, scenario).await?;
     let location = response.header("location").map(path_of);
     let mut page = (None, Value::Null, Value::Null);
+    let is_csv = response
+        .header("content-type")
+        .is_some_and(|content_type| content_type.contains("text/csv"));
+    if is_csv && response.status().as_u16() == 200 {
+        return Ok(json!({
+            "status": 200,
+            "location": location,
+            "component": Value::Null,
+            "props": { "csv": response.text() },
+            "live_props": Value::Null,
+            "deferred_props": Value::Null,
+        }));
+    }
     let is_json = response
         .header("content-type")
         .is_some_and(|content_type| content_type.contains("application/json"));

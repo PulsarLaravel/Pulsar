@@ -17,6 +17,8 @@ contract in `docs/protocol/`.
   something logged.
 - A scenario with `bearer` (`{as, team}`) issues an API token for that user and team and sends it as
   `Authorization: Bearer`. A JSON-RPC answer is captured whole under `props.rpc`.
+- A `text/csv` answer, such as an export, is captured as its body under `props.csv`. Timestamps in it compare as
+  equal, as they do in props.
 - `conformance.test.ts` checks three things: every capture with a `schema` validates against it, every `partial`
   capture holds the props it asked for, and the Go and Rust captures of a scenario in both languages are equal once
   parsed. `panel.name` and MCP's `serverInfo.name` are left out of that comparison, since each app names its own panel;

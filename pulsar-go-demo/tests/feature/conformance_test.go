@@ -126,6 +126,11 @@ func runConformanceScenario(t *testing.T, scenario conformanceScenario) conforma
 	if scenario.Follow && capture.Location != nil {
 		response = withInertia(client).Get(*capture.Location)
 	}
+	if response.Status == http.StatusOK && strings.Contains(response.Header.Get("Content-Type"), "text/csv") {
+		capture.Props = map[string]any{"csv": response.Body}
+
+		return capture
+	}
 	if answer, isRPC := readRPCAnswer(response.Body); isRPC {
 		capture.Props = map[string]any{"rpc": answer}
 
