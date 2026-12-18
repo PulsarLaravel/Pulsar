@@ -16,6 +16,14 @@ pub fn configure() -> ApplicationBuilder {
     for_testing(crate::configure())
 }
 
+/// Each test app gets its own in-memory database. With a SQLite file,
+/// `refresh_database` leases a numbered copy of it, and a test that boots just
+/// as another one ends can claim the copy before the old connection has
+/// released its write lock, failing with "database is locked" (seen about
+/// twice in 80 runs of one test binary). An in-memory database has no copy to
+/// share, and also leaves the dev database untouched.
+const IN_MEMORY_DATABASE: &str = "sqlite::memory:";
+
 static SCRATCH_APPS: AtomicU64 = AtomicU64::new(0);
 
 static STALE_SCRATCH: Once = Once::new();
@@ -55,6 +63,7 @@ fn for_testing(builder: ApplicationBuilder) -> ApplicationBuilder {
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
+            ("DATABASE_URL", IN_MEMORY_DATABASE),
             ("FEATURE_STORE", "memory"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
