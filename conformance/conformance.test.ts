@@ -139,3 +139,34 @@ describe("conformance captures", () => {
     }
   }
 });
+
+describe("csv exports", () => {
+  const csvScenarios = scenarios.filter((scenario) => scenario.name.startsWith("vehicles-export-csv"));
+  const csvOf = (language: string, name: string) => capture(language, name).props?.csv;
+
+  it("has the default and the sorted export", () => {
+    expect(csvScenarios.map((scenario) => scenario.name)).toEqual(
+      expect.arrayContaining(["vehicles-export-csv", "vehicles-export-csv-sort-mileage-asc"]),
+    );
+  });
+
+  for (const scenario of csvScenarios) {
+    for (const language of scenario.languages) {
+      it(`${language} ${scenario.name} is a real csv`, () => {
+        const captured = capture(language, scenario.name);
+        const csv = captured.props?.csv;
+
+        expect(captured.status).toBe(200);
+        expect(typeof csv).toBe("string");
+        expect((csv as string).startsWith("\uFEFFid,")).toBe(true);
+        expect((csv as string).trim().split("\n").length).toBeGreaterThan(1);
+      });
+    }
+  }
+
+  for (const language of ["go", "rust"]) {
+    it(`${language} sorted csv differs from the default one`, () => {
+      expect(csvOf(language, "vehicles-export-csv-sort-mileage-asc")).not.toBe(csvOf(language, "vehicles-export-csv"));
+    });
+  }
+});
