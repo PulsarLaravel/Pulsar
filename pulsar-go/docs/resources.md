@@ -32,18 +32,24 @@ var Cars = panel.Resource[models.Car, models.User]{
 }
 ```
 
-| Part | What it does |
-| --- | --- |
-| `Key` | The URL segment, so `Key: "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
-| `Label` | The name in the navigation. |
-| `Group` | Optional. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
-| `Icon` | Optional. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
-| `Admin` | Optional. `true` lists the resource in the sidebar's Admin section, below the app's resources, for the panel's own housekeeping. The roles, permissions and activity integrations set it. |
-| `Name` | The singular name used in error messages, such as `Car has no editable field "status".` |
-| `Fields` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
-| `Policy` | Who may see the list, open a record, create, change, or delete one. |
-| `Scope` | Limits which records a user can reach at all. |
-| `Title` | Optional. `func(M) string` naming a record wherever it's shown, such as the detail page's heading. It defaults to `"{Name} #{id}"`, so `Car #3`. |
+- `Key`: The URL segment, so `Key: "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes,
+  starting with a letter.
+- `Label`: The name in the navigation.
+- `Group`: Optional. Resources with the same group are listed together under that heading in the sidebar, which an admin
+  can collapse. Without one, the resource is listed on its own under Resources.
+- `Icon`: Optional. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users,
+  user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box,
+  package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings,
+  wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's
+  first letter.
+- `Admin`: Optional. `true` lists the resource in the sidebar's Admin section, below the app's resources, for the
+  panel's own housekeeping. The roles, permissions and activity integrations set it.
+- `Name`: The singular name used in error messages, such as `Car has no editable field "status".`
+- `Fields`: The columns the panel shows and edits. Nothing else is readable or writable through the panel.
+- `Policy`: Who may see the list, open a record, create, change, or delete one.
+- `Scope`: Limits which records a user can reach at all.
+- `Title`: Optional. `func(M) string` naming a record wherever it's shown, such as the detail page's heading. It
+  defaults to `"{Name} #{id}"`, so `Car #3`.
 
 Register resources in `configurePanel` in `bootstrap/app.go`:
 
@@ -56,9 +62,8 @@ uppercase letters or spaces, or two resources with the same key stop the app wit
 
 ## Fields
 
-Each field has a constructor that names its component, plus chainable settings such as
-`Required()`, `Max(n)`, `Unique()` and `Searchable()`. [Fields](fields.md) lists every constructor and setting, and what each
-applies to.
+Each field has a constructor that names its component, plus chainable settings such as `Required()`, `Max(n)`,
+`Unique()` and `Searchable()`. [Fields](fields.md) lists every constructor and setting, and what each applies to.
 
 ## Relationships
 
@@ -131,7 +136,9 @@ Policies run on the server for every request, including requests that don't come
 company's records:
 
 ```go
-func carScope(ctx context.Context, as *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
+func carScope(
+	ctx context.Context, as *models.User, query *model.Builder[models.Car],
+) (*model.Builder[models.Car], error) {
 	if as.CompanyID == nil {
 		return query, nil
 	}
@@ -189,7 +196,8 @@ sorts by the stored value, not the option label.
 
 ### Declaring a default order
 
-Declare the default order with `OrderBy` on the resource, using `panel.Asc` and `panel.Desc`:
+Declare the default order with `OrderBy` on the resource, using `panel.Asc` and `panel.Desc`. This example is
+illustrative; the demo doesn't declare a resource-level order:
 
 ```go
 var Reservations = panel.Resource[models.Reservation, models.User]{
@@ -231,8 +239,13 @@ column. The same applies to a relation card and a lens.
 - On any other column, clicks cycle ascending, descending, then back to the default.
 - Returning to the default removes `sort` and `direction` from the URL.
 
+### Export, the list tool and search
+
 Export, the AI and MCP list tool and global search follow the default order. Export also follows a chosen sort. The
 list tool and global search take no sort, so they always use the default.
+
+### Search and filters
+
 Search and filters still apply to a sorted list. Search escapes `%`, `_` and `!`, so they match literally, and an
 empty search adds no condition. A repeated URL param uses its first value.
 
@@ -441,17 +454,17 @@ panel.Text("Timezone", "timezone").Required().Rule(func(value any) string {
 Each field can replace the messages Pulsar shows for it, keyed by rule the way Laravel keys `vin.unique`. Rules you
 don't name keep the contract's text:
 
-| Rule | Shown when | Default |
-| --- | --- | --- |
-| `required` | the value is missing or empty | `The :attribute field is required.` |
-| `max` | text is too long, or a number is too big | `The :attribute field must not be longer than :max characters.` / `… must not be greater than :max.` |
-| `min` | a number is too small | `The :attribute field must be at least :min.` |
-| `selected` | a select value isn't one of its options | `The selected :attribute is invalid.` |
-| `unique` | another record already has the value | `The :attribute has already been taken.` |
-| `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
-| `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
-| `url` | an address isn't an absolute `http` or `https` URL | `The :attribute field must be a valid URL.` |
-| `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
+- `required`: the value is missing or empty. Default: `The :attribute field is required.`
+- `max`: text is too long, or a number is too big. Default: `The :attribute field must not be longer than :max
+  characters.` / `… must not be greater than :max.`
+- `min`: a number is too small. Default: `The :attribute field must be at least :min.`
+- `selected`: a select value isn't one of its options. Default: `The selected :attribute is invalid.`
+- `unique`: another record already has the value. Default: `The :attribute has already been taken.`
+- `type`: the value has the wrong type. Default: `The :attribute field must be a :kind.`
+- `color`: a color isn't `#rrggbb`. Default: `The :attribute field must be a hex color like #1e3a8a.`
+- `url`: an address isn't an absolute `http` or `https` URL. Default: `The :attribute field must be a valid URL.`
+- `places`: a decimal has too many digits after the point. Default: `The :attribute field may have at most :places
+  decimal places.`
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For
 example, the demo's license plate field:
@@ -467,8 +480,8 @@ The override applies to the create and edit forms, the list and detail pages sta
 
 ## Reading and writing through code
 
-`Read`, `Store`, `Update` and `Delete` are available for code outside the panel. They use the same fields, policies and scope
-as the panel, so custom code can't do what the panel refuses:
+`Read`, `Store`, `Update` and `Delete` are available for code outside the panel. They use the same fields, policies and
+scope as the panel, so custom code can't do what the panel refuses:
 
 ```go
 values, err := admin.Cars.Read(ctx, &user, carID)

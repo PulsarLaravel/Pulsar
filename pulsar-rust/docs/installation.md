@@ -62,7 +62,8 @@ pub fn configure() -> ApplicationBuilder {
   you deploy.
 - `user` describes the signed-in user for the page props. It should return `id`, `name` and `email`.
 - `dashboard` adds a dashboard; the first one is the home page. See [Dashboards and metrics](dashboards.md).
-- `teams` lists the teams the signed-in user may switch between. See [Roles, permissions and teams](permissions.md#teams).
+- `teams` lists the teams the signed-in user may switch between. See
+  [Roles, permissions and teams](permissions.md#teams).
 - `action_gate` decides whether the current user may run an action, on top of its `can`. The permission integration
   sets it.
 - `permissions::<C>()`, behind the `spatie-permission` feature, adds roles and permissions. See
@@ -79,12 +80,6 @@ pub fn configure() -> ApplicationBuilder {
 - `spreadsheets(...)` reads and writes CSV and Excel files for export and import; the `spatie-simple-excel` feature
   supplies `panel::spreadsheet::simple_excel()`. See [Export and import](spreadsheets.md).
 - `activity::<C>()`, behind the `spatie-activitylog` feature, adds the activity log. See [Activity log](activity.md).
-
-- `replacing_resource::<R>()` swaps `R` in for the registered resource with the same `KEY`, keeping its place in the
-  menu. A test can take the app's real panel and swap in a variant of one resource. It works before or after
-  `permissions()` and `activity()`. Boot fails if no registered resource has `R`'s key. A relation field in another
-  resource that names the original type, such as `Field::has_many::<VehiclesResource>`, still reads through the
-  original, so replace that resource too, with a field naming `R`.
 
 Set `ADMIN_PATH` in `.env` to move the panel, for example `ADMIN_PATH=backoffice`, or call `.path("backoffice")`,
 which wins over the env.

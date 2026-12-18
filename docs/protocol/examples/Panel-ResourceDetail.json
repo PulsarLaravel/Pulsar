@@ -319,11 +319,11 @@
             },
             "search": "",
             "sort": {
-                "field": "starts_at",
+                "field": "id",
                 "direction": "desc",
-                "label": "Starts",
+                "label": "Newest first",
                 "default": true,
-                "default_field": "starts_at",
+                "default_field": "id",
                 "default_direction": "desc"
             },
             "create_href": "/admin/resources/reservations/new?via=cars&via_id=1"

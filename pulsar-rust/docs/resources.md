@@ -49,19 +49,25 @@ impl Resource for CarsResource {
 }
 ```
 
-| Part | What it does |
-| --- | --- |
-| `KEY` | The URL segment, so `KEY = "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes, starting with a letter. |
-| `LABEL` | The name in the navigation. |
-| `GROUP` | Optional, `Some("Fleet")`. Resources with the same group are listed together under that heading in the sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources. |
-| `ICON` | Optional, `Some("car")`. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car, truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text, folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star, bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show the label's first letter. |
-| `ADMIN` | Optional, `true`. Lists the resource in the sidebar's Admin section, below the app's resources, for the panel's own housekeeping. The roles, permissions and activity integrations set it. |
-| `LIVE` | Optional, `false`. Stops this resource's pages refreshing on changes. See [Live pages](live.md). |
-| `NAME` | The singular name used in error messages, such as `Car has no editable field "status".` |
-| `fields()` | The columns the panel shows and edits. Nothing else is readable or writable through the panel. |
-| `view_any`, `create`, `view`, `update`, `delete` | Who may see the list, add a record, and open, change or delete one. |
-| `scope` | Limits which records a user can reach at all. |
-| `title` | Optional. Names a record wherever it's shown, such as the detail page's heading. It defaults to `"{NAME} #{id}"`, so `Car #3`. |
+- `KEY`: The URL segment, so `KEY = "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes,
+  starting with a letter.
+- `LABEL`: The name in the navigation.
+- `GROUP`: Optional, `Some("Fleet")`. Resources with the same group are listed together under that heading in the
+  sidebar, which an admin can collapse. Without one, the resource is listed on its own under Resources.
+- `ICON`: Optional, `Some("car")`. A [lucide](https://lucide.dev/icons) icon name for the sidebar, from this set: car,
+  truck, users, user-round, building-2, map-pin, calendar, calendar-check, calendar-x, clipboard-list, file-text,
+  folder, tag, box, package, store, shopping-cart, receipt, credit-card, briefcase, globe, mail, image, list, star,
+  bell, settings, wrench, shield, key-round, history, activity, chart-bar, layout-dashboard. Other names, or none, show
+  the label's first letter.
+- `ADMIN`: Optional, `true`. Lists the resource in the sidebar's Admin section, below the app's resources, for the
+  panel's own housekeeping. The roles, permissions and activity integrations set it.
+- `LIVE`: Optional, `false`. Stops this resource's pages refreshing on changes. See [Live pages](live.md).
+- `NAME`: The singular name used in error messages, such as `Car has no editable field "status".`
+- `fields()`: The columns the panel shows and edits. Nothing else is readable or writable through the panel.
+- `view_any`, `create`, `view`, `update`, `delete`: Who may see the list, add a record, and open, change or delete one.
+- `scope`: Limits which records a user can reach at all.
+- `title`: Optional. Names a record wherever it's shown, such as the detail page's heading. It defaults to `"{NAME}
+  #{id}"`, so `Car #3`.
 
 Register resources on the provider in `src/app.rs`:
 
@@ -76,9 +82,8 @@ stop the app with an error that names the problem.
 
 ## Fields
 
-Each field has a constructor that names its component, plus chainable settings such as
-`required()`, `max(n)`, `unique()` and `searchable()`. [Fields](fields.md) lists every constructor and setting, and what each
-applies to.
+Each field has a constructor that names its component, plus chainable settings such as `required()`, `max(n)`,
+`unique()` and `searchable()`. [Fields](fields.md) lists every constructor and setting, and what each applies to.
 
 ## Relationships
 
@@ -173,8 +178,8 @@ Field::morph_many::<UnavailabilitiesResource>("Unavailabilities", "unavailable")
 ```
 
 Each tab loads when it's opened, and the browser remembers the open tab. A tab group starts collapsed when its first
-card is `.collapsed()`. `.collapsed()` and `.tab()` apply only to HasMany and MorphMany fields; on any other field the app
-refuses to start.
+card is `.collapsed()`. `.collapsed()` and `.tab()` apply only to HasMany and MorphMany fields; on any other field the
+app refuses to start.
 
 ## The list page
 
@@ -212,7 +217,8 @@ sorts by the stored value, not the option label.
 
 ### Declaring a default order
 
-Declare the default order by overriding `order_by` on the resource, using `Order::asc` and `Order::desc`:
+Declare the default order by overriding `order_by` on the resource, using `Order::asc` and `Order::desc`. This example
+is illustrative; the demo doesn't declare a resource-level order:
 
 ```rust
 impl Resource for ReservationsResource {
@@ -253,8 +259,13 @@ column. The same applies to a relation card and a lens.
 - On any other column, clicks cycle ascending, descending, then back to the default.
 - Returning to the default removes `sort` and `direction` from the URL.
 
+### Export, the list tool and search
+
 Export, the AI and MCP list tool and global search follow the default order. Export also follows a chosen sort. The
 list tool and global search take no sort, so they always use the default.
+
+### Search and filters
+
 Search and filters still apply to a sorted list. Search escapes `%`, `_` and `!`, so they match literally, and an
 empty search adds no condition. A repeated URL param uses its first value.
 
@@ -385,8 +396,8 @@ A failed save returns `422` with the first message per field. A successful save 
 `?return=/admin/resources/locations/1`, so the save goes back to the parent page instead. `return` is used only
 when it's a path inside the panel; anything else is ignored.
 
-A create sends only the form's columns, so a `NOT NULL` column the form doesn't cover needs a value from the
-resource's `defaults` hook, such as `values.set("opening_hours", "{}")`. Delete refuses with the policy's message as a `403`.
+A create sends only the form's columns, so a `NOT NULL` column the form doesn't cover needs a value from the resource's
+`defaults` hook, such as `values.set("opening_hours", "{}")`. Delete refuses with the policy's message as a `403`.
 
 ## Your own rules
 
@@ -406,17 +417,17 @@ Field::text("Timezone", Location::timezone).required().rule(|value| {
 Each field can replace the messages Pulsar shows for it, keyed by rule the way Laravel keys `vin.unique`. Rules you
 don't name keep the contract's text:
 
-| Rule | Shown when | Default |
-| --- | --- | --- |
-| `required` | the value is missing or empty | `The :attribute field is required.` |
-| `max` | text is too long, or a number is too big | `The :attribute field must not be longer than :max characters.` / `… must not be greater than :max.` |
-| `min` | a number is too small | `The :attribute field must be at least :min.` |
-| `selected` | a select value isn't one of its options | `The selected :attribute is invalid.` |
-| `unique` | another record already has the value | `The :attribute has already been taken.` |
-| `type` | the value has the wrong type | `The :attribute field must be a :kind.` |
-| `color` | a color isn't `#rrggbb` | `The :attribute field must be a hex color like #1e3a8a.` |
-| `url` | an address isn't an absolute `http` or `https` URL | `The :attribute field must be a valid URL.` |
-| `places` | a decimal has too many digits after the point | `The :attribute field may have at most :places decimal places.` |
+- `required`: the value is missing or empty. Default: `The :attribute field is required.`
+- `max`: text is too long, or a number is too big. Default: `The :attribute field must not be longer than :max
+  characters.` / `… must not be greater than :max.`
+- `min`: a number is too small. Default: `The :attribute field must be at least :min.`
+- `selected`: a select value isn't one of its options. Default: `The selected :attribute is invalid.`
+- `unique`: another record already has the value. Default: `The :attribute has already been taken.`
+- `type`: the value has the wrong type. Default: `The :attribute field must be a :kind.`
+- `color`: a color isn't `#rrggbb`. Default: `The :attribute field must be a hex color like #1e3a8a.`
+- `url`: an address isn't an absolute `http` or `https` URL. Default: `The :attribute field must be a valid URL.`
+- `places`: a decimal has too many digits after the point. Default: `The :attribute field may have at most :places
+  decimal places.`
 
 `:attribute` is the field's lowercased label. `:max`, `:min` and `:kind` are filled in where the rule uses them. For
 example, the demo's license plate field:

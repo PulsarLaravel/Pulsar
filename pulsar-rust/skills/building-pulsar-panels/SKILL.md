@@ -1,6 +1,6 @@
 ---
 name: building-pulsar-panels
-description: Builds Pulsar admin panels (resources, fields, policies, login) in this Laravel for Rust app using the installed Pulsar version's docs. Use when adding or changing anything under the admin panel.
+description: Builds Pulsar admin panels in this Laravel for Rust app from the installed docs. Use to change the panel.
 ---
 
 # Building Pulsar Panels
@@ -25,7 +25,7 @@ task:
 | Sign-in, guest redirects, throttling, logout, shared props and the `share` hook | `login.md` |
 | Declaring resources: keys, fields, policies, scope, the list and detail pages, global search | `resources.md` |
 | Every field constructor and setting, and which fields each setting applies to | `fields.md` |
-| Breadcrumbs from parent links, collapsing relation cards, grouping them into tabs, creating from a card | `resources.md` |
+| Breadcrumbs, collapsing relation cards, grouping them into tabs, creating from a card | `resources.md` |
 | Dashboards and value, trend, partition and progress metrics | `dashboards.md` |
 | Roles, permissions, teams, the team switcher, checklist and computed fields | `permissions.md` |
 | The activity log, its resource and the activity card on a detail page | `activity.md` |
@@ -50,8 +50,10 @@ the installed version.
   compete.
 - Keep `replacing_inertia::<HandleInertiaRequests>()` on the provider, or the panel won't boot.
 - Declare every field explicitly with its constructor (`Field::text`, `Field::number`, `Field::select`,
-  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::url`, `Field::badge`, `Field::belongs_to`, `Field::has_many`, `Field::morph_to`, `Field::morph_many`, `Field::markdown`, `panel::tags::field`, `panel::media::image`, `panel::media::images`, `panel::media::file`). Nothing
-  is readable or writable through the panel unless it is declared.
+  `Field::date`, `Field::datetime`, `Field::decimal`, `Field::color`, `Field::url`, `Field::badge`, `Field::belongs_to`,
+  `Field::has_many`, `Field::morph_to`, `Field::morph_many`, `Field::markdown`, `panel::tags::field`,
+  `panel::media::image`, `panel::media::images`, `panel::media::file`). Nothing is readable or writable through the
+  panel unless it is declared.
 - Point a relation at another resource with `Field::belongs_to::<R>`, never with a `Field::select` whose lookup
   repeats the tenant filter. The related resource's `scope` and policies then decide what can be shown and picked.
   List a record's children with `Field::has_many::<R>`, which needs that `belongs_to` pointing back. Use

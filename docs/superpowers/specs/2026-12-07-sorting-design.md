@@ -18,7 +18,8 @@ thousands of reservations, sorting is also one of the clearest ways to show that
   it's obvious which ones respond. Non-sortable headings don't change.
 - Sorting keeps the current search and filters and goes back to page 1.
 - Ties are broken by `id` descending, so paging through a sorted list never repeats or skips a row.
-- The default order (no sort chosen) stays `id` descending.
+- The default order (no sort chosen) stays `id` descending, unless the resource or lens declares one (see
+  2026-12-07-default-sort-design.md).
 
 ## Where it applies
 

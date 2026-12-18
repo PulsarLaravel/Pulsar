@@ -195,18 +195,18 @@ back to the default.
 
 A relation index reports the related resource's default order, the same as that resource's own index.
 
-A scope narrows rows and never orders them: any order a scope adds is always replaced, so `sort` is always true. With
-no chosen sort the order is the lens's default (on a lens) or the resource's default, then `id` descending as the
-tiebreak, omitted when any default column is `id`. With nothing declared, `sort` is `{field: "id", direction: "desc",
-label: "Newest first", default: true, default_field: "id", default_direction: "desc"}`, and `id` ascending is labelled
-`Oldest first`. A chosen sort replaces every other order (scope, resource default, lens default) and `id`
-descending follows, so rows with equal values keep a stable order. An unknown field, a field with `sortable: false`, a
-field hidden from the index, a missing `direction` and a direction other than `asc` or `desc` are all ignored: the
-default order applies and `sort.default` is `true`. `belongs_to` sorts by its foreign-key column, and `select` and badge
-fields by the stored value, not the option label. Declared order columns must be model columns. Sorting runs inside the
-same policy, scope, search and filter query, so it never changes which rows are visible. Search escapes `%`, `_` and
-`!` with `!`, an empty search adds no condition, and a repeated URL param uses its first value. The AI/MCP list tool and
-global search follow the default order. Returning to the default removes `sort` and `direction` (or
+A scope narrows rows and never orders them: any order a scope adds is always replaced, so `sort` always reports the
+order the rows are really in. With no chosen sort the order is the lens's default (on a lens) or the resource's default,
+then `id` descending as the tiebreak, omitted when any default column is `id`. With nothing declared, `sort` is `{field:
+"id", direction: "desc", label: "Newest first", default: true, default_field: "id", default_direction: "desc"}`, and
+`id` ascending is labelled `Oldest first`. A chosen sort replaces every other order (scope, resource default, lens
+default) and `id` descending follows, so rows with equal values keep a stable order. An unknown field, a field with
+`sortable: false`, a field hidden from the index, a missing `direction` and a direction other than `asc` or `desc` are
+all ignored: the default order applies and `sort.default` is `true`. `belongs_to` sorts by its foreign-key column, and
+`select` and badge fields by the stored value, not the option label. Declared order columns must be model columns.
+Sorting runs inside the same policy, scope, search and filter query, so it never changes which rows are visible. Search
+escapes `%`, `_` and `!` with `!`, an empty search adds no condition, and a repeated URL param uses its first value. The
+AI/MCP list tool and global search follow the default order. Returning to the default removes `sort` and `direction` (or
 `<relation>_sort` and `<relation>_direction`) from the URL.
 
 `sortable` defaults to `true` for every kind that reads one column (text, textarea, number, date, datetime, select,
