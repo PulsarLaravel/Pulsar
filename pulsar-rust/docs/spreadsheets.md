@@ -23,8 +23,8 @@ as rows. A `Cell` is `Empty`, `Integer`, `Number`, `Text` or `DateTime` (ISO 860
 ## Export
 
 The Export menu downloads `{key}.csv` or `{key}.xlsx` from `GET {path}/resources/{key}/export/{format}`. It holds
-every record the list would show for the current search and filters, across all pages, newest first. The resource's
-`scope` applies, and a record whose `view` policy refuses is left out.
+every record the list would show for the current search and filters, across all pages, in the list's current order.
+The resource's `scope` applies, and a record whose `view` policy refuses is left out.
 
 The header row is `id` and then the attribute of each column field shown on the detail page, in field order. Cells hold
 stored values, not what the page displays: a select's value, a belongs-to's id, a date as `2026-12-05`, a date-time as

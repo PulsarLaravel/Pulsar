@@ -50,6 +50,7 @@ A resource's model needs an `id` column, which Pulsar reads, filters and orders 
 - `Fields`: The columns the panel shows and edits. Nothing else is readable or writable through the panel.
 - `Policy`: Who may see the list, open a record, create, change, or delete one.
 - `Scope`: Limits which records a user can reach at all.
+- `OrderBy`: Optional. The default order, see [Sorting](#sorting).
 - `Title`: Optional. `func(M) string` naming a record wherever it's shown, such as the detail page's heading. It
   defaults to `"{Name} #{id}"`, so `Car #3`.
 
@@ -161,8 +162,9 @@ it's there.
 
 ## The list page
 
-The list at `/admin/resources/{key}` shows 25 records per page, newest first (by `id`). The search box matches any
-searchable field, case-insensitively, as a substring. `%` and `_` in the search match themselves, not wildcards.
+The list at `/admin/resources/{key}` shows 25 records per page, in the resource's default order (newest first unless
+`OrderBy` declares another). The search box matches any searchable field, case-insensitively, as a substring. `%`
+and `_` in the search match themselves, not wildcards.
 
 A bad page number (`0`, `-3`, `abc`) shows page 1. A page past the end shows an empty list with the real page
 number, not an error. Records the user's `ViewAny` or `Scope` doesn't allow never appear, and the total counts only
@@ -222,20 +224,24 @@ resource's. The demo's High mileage lens (`pulsar-go-demo/admin/vehicles.go`) de
 With nothing declared, the default is `id` descending (newest first). `id` descending also follows any declared
 columns as a tiebreak, unless one of them is `id`. Every declared column must be a model column, or boot fails.
 
+A relation card hides its foreign key, which holds the same value on every row, so it skips a default column that is
+that foreign key and uses the next one, or `id` descending.
+
 **Scopes narrow, they don't order.** Declare order with `OrderBy`, never in a `Scope` or a lens `Query`. Any order a
 scope or lens query adds is dropped, so the table can always report the order it really uses.
 
 ### What the table shows
 
 The table always marks the column it is sorted by, whether the visitor chose that order or it is the default: the
-heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown in the table, the footer names the
-order instead: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any other
-column. The same applies to a relation card and a lens.
+heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown, or is shown but not sortable, the
+footer names the order: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any
+other column. The same applies to a relation card and a lens.
 
 ### Clicking a heading
 
-- On the default column, a click toggles between the opposite direction and the default, so every click visibly
-  reorders the rows.
+- On the default column while another column is sorted, a click returns to the default.
+- On the default column while it shows, a click toggles between the opposite direction and the default, so every
+  click visibly reorders the rows.
 - On any other column, clicks cycle ascending, descending, then back to the default.
 - Returning to the default removes `sort` and `direction` from the URL.
 
@@ -253,8 +259,9 @@ empty search adds no condition. A repeated URL param uses its first value.
 
 The search box at the top of the sidebar (press `/`) finds records across every resource. A resource takes part when
 the admin passes its `ViewAny` and it has searchable fields; its `Scope` applies and a record shows only if its `View`
-policy allows. A search needs at least two characters. Each resource shows at most five results, newest first. Set
-`HideFromGlobalSearch: true` to leave a resource out.
+policy allows. A search needs at least two characters. Each resource shows at most five results, in the resource's
+default order (newest first unless `OrderBy` declares another). Set `HideFromGlobalSearch: true` to leave a resource
+out.
 
 ## Filters
 
@@ -312,7 +319,7 @@ Lenses: []panel.Lens[models.Driver, models.User]{
 - `Query` receives the context, the signed-in user and a query to narrow, and returns it. Its conditions are wrapped
   in parentheses and joined to the scope with AND, so an `OrWhere` inside it can't reach past the scope. Ordering set
   inside `Query` is dropped; put it in `OrderBy` instead, such as `[]panel.Order{panel.Desc("mileage")}`. `id`
-  descending comes after it.
+  descending comes after it, unless the order already names `id`.
 - `Fields` is optional. Without it the lens shows the resource's index fields.
 - The lens page has the list's search, filters and paging, and needs the same `ViewAny`. The `Scope` runs first, so a
   lens can't show records the user couldn't already see.

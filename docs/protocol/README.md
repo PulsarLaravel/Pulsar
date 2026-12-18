@@ -187,13 +187,14 @@ direction. `id` is `Newest first` or `Oldest first`, and a column with no declar
 sentence case. `default` is `true` when the order is the default and `false` when the visitor chose it. `default_field`
 and `default_direction` are the default order's first column and direction. They are always present and equal `field`
 and `direction` when `default` is `true`, so a client showing a chosen sort still knows the default it returns to. A
-client marks the sorted column from `field` and `direction` in both cases. When the sorted column is not shown, the
-footer names the order: `id` gives `· Newest first` or `· Oldest first`, and any other hidden column gives
-`· Sorted by <label>, ascending` or `· Sorted by <label>, descending`. Clicking the default column's heading toggles
-between the opposite of `default_direction` and the default. Any other heading cycles ascending, descending, then
-back to the default.
+client marks the sorted column from `field` and `direction` in both cases. When the sorted column isn't shown, or is
+shown but not sortable, the footer names the order: `id` gives `· Newest first` or `· Oldest first`, and any other
+column gives `· Sorted by <label>, ascending` or `· Sorted by <label>, descending`. Clicking the default column's
+heading while another column is sorted returns to the default; while it shows, a click toggles between the opposite
+of `default_direction` and the default. Any other heading cycles ascending, descending, then back to the default.
 
-A relation index reports the related resource's default order, the same as that resource's own index.
+A relation index reports the related resource's default order, the same as that resource's own index, except that
+it skips a default column that is the card's own hidden foreign key, which holds the same value on every row.
 
 A scope narrows rows and never orders them: any order a scope adds is always replaced, so `sort` always reports the
 order the rows are really in. With no chosen sort the order is the lens's default (on a lens) or the resource's default,
@@ -372,4 +373,5 @@ notification the backend broadcasts the event `panel.notified` with an empty pay
 - `q` is trimmed; under two characters the answer has no groups.
 - A resource takes part when the admin passes its `view_any`, it has searchable fields and it doesn't opt out. Its
   scope applies, and a record appears only if its `view` policy allows.
-- At most 5 results per resource, newest first; groups in navigation order; empty groups are left out.
+- At most 5 results per resource, in the resource's default order (newest first unless `OrderBy`/`order_by` declares
+  another); groups in navigation order; empty groups are left out.

@@ -68,6 +68,7 @@ A resource's model needs an `id` column, which Pulsar reads, filters and orders 
 - `fields()`: The columns the panel shows and edits. Nothing else is readable or writable through the panel.
 - `view_any`, `create`, `view`, `update`, `delete`: Who may see the list, add a record, and open, change or delete one.
 - `scope`: Limits which records a user can reach at all.
+- `order_by()`: Optional. The default order, see [Sorting](#sorting).
 - `title`: Optional. Names a record wherever it's shown, such as the detail page's heading. It defaults to `"{NAME}
   #{id}"`, so `Car #3`.
 
@@ -185,9 +186,10 @@ app refuses to start.
 
 ## The list page
 
-The list at `/admin/resources/{key}` shows 25 records per page, newest first (by `id`). The search box matches any
-searchable field as a substring, and `%` and `_` match themselves. A bad page number (`0`, `-3`, `abc`) shows page 1,
-and a page past the end shows an empty list with that page number.
+The list at `/admin/resources/{key}` shows 25 records per page, in the resource's default order (newest first unless
+`order_by` declares another). The search box matches any searchable field as a substring, and `%` and `_` match
+themselves. A bad page number (`0`, `-3`, `abc`) shows page 1, and a page past the end shows an empty list with that
+page number.
 
 Records the user's `view_any` or `scope` doesn't allow never appear, and the total counts only what the user can see.
 
@@ -244,20 +246,24 @@ Lens::new("high-mileage", "High mileage", |_user, query| {
 With nothing declared, the default is `id` descending (newest first). `id` descending also follows any declared
 columns as a tiebreak, unless one of them is `id`. Every declared column must be a model column, or boot fails.
 
+A relation card hides its foreign key, which holds the same value on every row, so it skips a default column that is
+that foreign key and uses the next one, or `id` descending.
+
 **Scopes narrow, they don't order.** Declare order with `order_by`, never in `query()`, a `scope` or a lens query
 closure. Any order they add is dropped, so the table can always report the order it really uses.
 
 ### What the table shows
 
 The table always marks the column it is sorted by, whether the visitor chose that order or it is the default: the
-heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown in the table, the footer names the
-order instead: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any other
-column. The same applies to a relation card and a lens.
+heading shows an arrow and carries `aria-sort`. When the sorted column isn't shown, or is shown but not sortable, the
+footer names the order: `Showing 1–25 of 2,674 · Newest first` for `id`, or `· Sorted by Mileage, descending` for any
+other column. The same applies to a relation card and a lens.
 
 ### Clicking a heading
 
-- On the default column, a click toggles between the opposite direction and the default, so every click visibly
-  reorders the rows.
+- On the default column while another column is sorted, a click returns to the default.
+- On the default column while it shows, a click toggles between the opposite direction and the default, so every
+  click visibly reorders the rows.
 - On any other column, clicks cycle ascending, descending, then back to the default.
 - Returning to the default removes `sort` and `direction` from the URL.
 
@@ -275,8 +281,9 @@ empty search adds no condition. A repeated URL param uses its first value.
 
 The search box at the top of the sidebar (press `/`) finds records across every resource. A resource takes part when
 the admin passes its `view_any` and it has searchable fields; its `scope` applies and a record shows only if its `view`
-policy allows. A search needs at least two characters. Each resource shows at most five results, newest first. Set
-`const GLOBALLY_SEARCHABLE: bool = false;` to leave a resource out.
+policy allows. A search needs at least two characters. Each resource shows at most five results, in the resource's
+default order (newest first unless `order_by` declares another). Set `const GLOBALLY_SEARCHABLE: bool = false;` to
+leave a resource out.
 
 ## Filters
 
@@ -329,7 +336,7 @@ fn lenses() -> Vec<Lens<Driver, User>> {
 
 - The query function receives the signed-in user and the scoped query, and returns the narrowed query. Ordering
   inside it is dropped; declare it with `.order_by(vec![Order::desc(Vehicle::mileage)])` instead. `id` descending
-  comes after it.
+  comes after it, unless the order already names `id`.
 - `.fields(vec![...])` is optional. Without it the lens shows the resource's index fields.
 - The lens page has the list's search, filters and paging, and needs the same `view_any`. The `scope` runs first, so
   a lens can't show records the user couldn't already see.
