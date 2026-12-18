@@ -99,8 +99,8 @@ func TestTheSearchQuotesForTheQuerysOwnConnection(t *testing.T) {
 		query *model.Builder[searchedOrder]
 		want  string
 	}{
-		"the request's connection": {model.Query[searchedOrder](), `LOWER("order"."name") LIKE LOWER(?) ESCAPE '!'`},
-		"a scope's own connection": {model.Query[searchedOrder]().On(reporting), "LOWER(`order`.`name`) LIKE LOWER(?) ESCAPE '!'"},
+		"the request's connection": {model.Query[searchedOrder](), `LOWER("pulsar_search"."name") LIKE LOWER(?) ESCAPE '!'`},
+		"a scope's own connection": {model.Query[searchedOrder]().On(reporting), "LOWER(`pulsar_search`.`name`) LIKE LOWER(?) ESCAPE '!'"},
 	} {
 		sql, args, err := res.searched(check.query, "a_b").ToSQL(ctx)
 		if err != nil {
@@ -112,5 +112,33 @@ func TestTheSearchQuotesForTheQuerysOwnConnection(t *testing.T) {
 		if len(args) != 1 || args[0] != "%a!_b%" {
 			t.Errorf("%s: args = %v, want the escaped pattern", name, args)
 		}
+	}
+}
+
+// The search is a correlated EXISTS on the row's own id, so the database looks
+// each row up by its primary key instead of scanning the whole table, and the
+// scope, a relation's foreign key and a lens still narrow the outer query.
+func TestTheSearchIsCorrelatedWithTheRow(t *testing.T) {
+	conn := openOffline(t, db.SQLite)
+	ctx := conn.Context(context.Background())
+	res := Resource[searchedOrder, struct{}]{Fields: []Field{
+		Text("Name", "name").Searchable(),
+		Text("Code", "code").Searchable(),
+	}}
+
+	sql, args, err := res.searched(model.Query[searchedOrder](), "a").ToSQL(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `exists (select 1 from "order" as "pulsar_search" where "pulsar_search"."id" = "order"."id" and ` +
+		`((LOWER("pulsar_search"."name") LIKE LOWER(?) ESCAPE '!') or (LOWER("pulsar_search"."code") LIKE LOWER(?) ESCAPE '!')))`
+	if !strings.Contains(sql, want) {
+		t.Errorf("sql = %s, want it to hold %s", sql, want)
+	}
+	if strings.Contains(sql, " in (") {
+		t.Errorf("sql = %s, want no IN subquery", sql)
+	}
+	if len(args) != 2 {
+		t.Errorf("args = %v, want one pattern per column", args)
 	}
 }

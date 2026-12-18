@@ -792,6 +792,43 @@ func TestARelationCardUsesTheRelatedDefault(t *testing.T) {
 	validatePageProps(t, relationIndexSchema, chosen)
 }
 
+// A relation card hides its foreign key, and every row has the same value in
+// it, so a default on that column would name an order that does nothing. The
+// card skips it for the next default column, or newest first.
+func TestARelationCardSkipsADefaultOnItsForeignKey(t *testing.T) {
+	for name, check := range map[string]struct {
+		orders []panel.Order
+		rows   []float64
+		want   map[string]any
+	}{
+		"newest first after it": {
+			[]panel.Order{panel.Asc("location_id")},
+			[]float64{2, 1},
+			sortProp("id", "desc", "Newest first", true, "id", "desc"),
+		},
+		"the next default column": {
+			[]panel.Order{panel.Asc("location_id"), panel.Asc("mileage")},
+			[]float64{1, 2},
+			sortProp("mileage", "asc", "Mileage", true, "mileage", "asc"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := clientWithChangedVehicles(t, &sheetRecorder{}, func(vehicles *panel.Resource[models.Vehicle, models.User]) {
+				vehicles.OrderBy = check.orders
+			})
+			admin := fleetUser(t, client.Context(), "admin@fleet.test")
+
+			card := relationOf(t, client.ActingAs(&admin), "/admin/resources/locations/1", "vehicles")
+
+			if ids := rowIDs(card); !slices.Equal(ids, check.rows) {
+				t.Fatalf("rows = %v, want %v", ids, check.rows)
+			}
+			assertSort(t, card["sort"], check.want)
+			validatePageProps(t, relationIndexSchema, card)
+		})
+	}
+}
+
 // bootFails boots the app without the test client, which would fail the test
 // on a boot error, and returns that error. The database is a scratch file.
 func bootFails(t *testing.T, options laravel.Options) error {

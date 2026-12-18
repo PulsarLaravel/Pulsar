@@ -267,7 +267,7 @@ func scope(ctx context.Context, subjects []panel.ResourceDefinition, query *mode
 		visible[definition.MorphName()] = ids
 	}
 
-	return query.OrderByDesc("id").WhereGroup(func(group *model.Builder[Record]) *model.Builder[Record] {
+	return query.WhereGroup(func(group *model.Builder[Record]) *model.Builder[Record] {
 		group = group.WhereRaw("1 = 0")
 		for _, definition := range subjects {
 			name := definition.MorphName()

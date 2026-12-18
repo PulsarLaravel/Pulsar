@@ -15,10 +15,12 @@ type Order struct {
 	descending bool
 }
 
+// Asc orders by column, smallest first: Asc("name") lists A to Z.
 func Asc(column string) Order {
 	return Order{column: column}
 }
 
+// Desc orders by column, largest first: Desc("created_at") lists newest first.
 func Desc(column string) Order {
 	return Order{column: column, descending: true}
 }

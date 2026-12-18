@@ -535,9 +535,11 @@ func (res Resource[M, U]) scoped(ctx context.Context) (*model.Builder[M], error)
 // another connection with On all work.
 //
 // The model builder keeps the connection from On to itself and has no
-// deferred condition, so the condition is a subquery on the model's own table
-// built with db.Query.WhereGroupOn: the query compiles it with the connection
-// it runs on.
+// deferred condition, so the condition is a correlated EXISTS on the model's
+// own table, aliased, whose LIKE group is built with db.Query.WhereGroupOn:
+// the query compiles it with the connection it runs on. The subquery matches
+// the outer row by id, so the database looks each row up by its primary key
+// and the outer query's scope, foreign key and lens still narrow the rows.
 func (res Resource[M, U]) searched(query *model.Builder[M], search string) *model.Builder[M] {
 	terms := res.searchableAttributes()
 	if search == "" || len(terms) == 0 {
@@ -545,21 +547,28 @@ func (res Resource[M, U]) searched(query *model.Builder[M], search string) *mode
 	}
 	pattern := "%" + escapeLike(search) + "%"
 	table := tableOf[M]()
-	matching := db.Table(table).Select(table + ".id").WhereGroupOn(func(conn *db.DB, group *db.Query) *db.Query {
-		for index, attribute := range terms {
-			condition := likeCondition(conn.Dialect().Quote(table + "." + attribute))
-			if index == 0 {
-				group = group.WhereRaw(condition, pattern)
-				continue
+	matching := db.Table(table+" as "+searchAlias).
+		SelectRaw("1").
+		WhereColumn(searchAlias+".id", "=", table+".id").
+		WhereGroupOn(func(conn *db.DB, group *db.Query) *db.Query {
+			for index, attribute := range terms {
+				condition := likeCondition(conn.Dialect().Quote(searchAlias + "." + attribute))
+				if index == 0 {
+					group = group.WhereRaw(condition, pattern)
+					continue
+				}
+				group = group.OrWhereRaw(condition, pattern)
 			}
-			group = group.OrWhereRaw(condition, pattern)
-		}
 
-		return group
-	})
+			return group
+		})
 
-	return query.WhereIn(table+".id", matching)
+	return query.WhereExists(matching)
 }
+
+// searchAlias names the model's table inside the search's EXISTS subquery, so
+// its columns stay apart from the outer query's.
+const searchAlias = "pulsar_search"
 
 func (res Resource[M, U]) searchableAttributes() []string {
 	var attributes []string

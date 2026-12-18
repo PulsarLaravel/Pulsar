@@ -177,3 +177,11 @@ func TestTheSortLabelOfAnUndeclaredColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestTheSortLabelKeepsAFieldsUnicodeLabel(t *testing.T) {
+	fields := []Field{Number("Kilométrage", "mileage")}
+
+	if got := sortLabel(Desc("mileage"), [][]Field{fields}); got != "Kilométrage" {
+		t.Fatalf("sortLabel = %q, want the label unchanged", got)
+	}
+}
