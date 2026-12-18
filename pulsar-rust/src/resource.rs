@@ -1126,10 +1126,9 @@ pub(crate) async fn relation_index<R: Resource>(
     query: RelationQuery,
     link: Link,
 ) -> laravel::Result<Value> {
-    let fields: Vec<_> = R::fields()
+    let (hidden, fields): (Vec<_>, Vec<_>) = R::fields()
         .into_iter()
-        .filter(|field| field.attribute != link.hide)
-        .collect();
+        .partition(|field| field.attribute == link.hide);
     let mut scoped = R::scope(&user, R::query()).await?;
     for condition in link.conditions {
         scoped = scoped.filter(condition);
@@ -1138,11 +1137,17 @@ pub(crate) async fn relation_index<R: Resource>(
         scoped = scoped.filter(condition);
     }
 
+    // Every row holds the parent's id in the hidden link column, so ordering
+    // by it does nothing: the card skips it for the next default column.
+    let defaults = R::order_by()
+        .into_iter()
+        .filter(|order| order.column != link.hide)
+        .collect();
     let sort = sort_of(
         &fields,
         query.sort.as_deref(),
         query.direction.as_deref(),
-        R::order_by(),
+        defaults,
     );
 
     let total = scoped.clone().count().await?;
@@ -1175,7 +1180,7 @@ pub(crate) async fn relation_index<R: Resource>(
             "last_page": total.div_ceil(RELATION_PAGE_SIZE).max(1),
         },
         "search": query.search,
-        "sort": sort.prop(&[&R::fields()]),
+        "sort": sort.prop(&[&fields, &hidden]),
         "create_href": create_href,
     }))
 }

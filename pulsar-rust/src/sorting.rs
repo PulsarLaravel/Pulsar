@@ -568,6 +568,14 @@ mod tests {
                 "{name}"
             );
         }
+
+        let unicode: Vec<CarField> = vec![Field::number("Kilométrage", Car::mileage)];
+        let label =
+            sort_of(&unicode, None, None, vec![Order::desc(Car::mileage)]).prop(&[&unicode]);
+        assert_eq!(
+            label["label"], "Kilométrage",
+            "a Unicode label passes through unchanged"
+        );
     }
 
     #[test]

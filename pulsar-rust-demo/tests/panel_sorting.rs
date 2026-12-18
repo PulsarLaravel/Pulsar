@@ -1280,6 +1280,61 @@ async fn a_relation_card_uses_the_related_default(app: Application) -> laravel::
     Ok(())
 }
 
+/// The demo's vehicles ordered by location, the foreign key a location's
+/// vehicles card hides.
+struct ByLocation;
+
+impl VehiclesVariant for ByLocation {
+    fn order_by() -> Vec<Order<Vehicle>> {
+        vec![Order::asc(Vehicle::location_id)]
+    }
+}
+
+/// The demo's vehicles ordered by location, then by mileage.
+struct ByLocationThenMileage;
+
+impl VehiclesVariant for ByLocationThenMileage {
+    fn order_by() -> Vec<Order<Vehicle>> {
+        vec![Order::asc(Vehicle::location_id), Order::asc(Vehicle::mileage)]
+    }
+}
+
+fn app_by_location() -> Application {
+    app_with_vehicles::<ByLocation>()
+}
+
+fn app_by_location_then_mileage() -> Application {
+    app_with_vehicles::<ByLocationThenMileage>()
+}
+
+/// A relation card hides its foreign key, and every row has the same value in
+/// it, so a default on that column would name an order that does nothing. The
+/// card skips it for newest first.
+#[laravel::test(app = app_by_location)]
+async fn a_relation_card_skips_a_default_on_its_foreign_key(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let card = relation_of(&app, "/admin/resources/locations/1", "vehicles").await?;
+
+    assert_eq!(row_ids(&card), [2, 1], "want newest first");
+    assert_eq!(card["sort"], sort_prop("id", "desc", "Newest first", true, "id", "desc"));
+    validate_against(RELATION_INDEX_SCHEMA, &card);
+    Ok(())
+}
+
+/// After skipping the foreign key, the card follows the next default column.
+#[laravel::test(app = app_by_location_then_mileage)]
+async fn a_relation_card_skips_its_foreign_key_for_the_next_default(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+
+    let card = relation_of(&app, "/admin/resources/locations/1", "vehicles").await?;
+
+    assert_eq!(row_ids(&card), [1, 2], "want lowest mileage first");
+    assert_eq!(card["sort"], sort_prop("mileage", "asc", "Mileage", true, "mileage", "asc"));
+    validate_against(RELATION_INDEX_SCHEMA, &card);
+    Ok(())
+}
+
 /// A column the vehicles table doesn't have. Rust's typed columns rule this
 /// out in real code; the boot check still guards it.
 const ODOMETER: laravel::model::Column<Vehicle, i64> = laravel::model::Column::__new(
