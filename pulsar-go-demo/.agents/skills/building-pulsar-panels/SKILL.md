@@ -1,6 +1,8 @@
 ---
 name: building-pulsar-panels
-description: Builds Pulsar admin panels in this Laravel for Go app from the installed docs. Use to change the panel.
+description: >-
+  Builds Pulsar admin panels (resources, fields, policies, login) in this Laravel for Go app using the
+  installed Pulsar version's docs. Use when adding or changing anything under the admin panel.
 ---
 
 # Building Pulsar Panels

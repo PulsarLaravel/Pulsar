@@ -176,6 +176,17 @@ test('undefined sort data drops the sort params from the URL Inertia builds', ()
     expect(url).not.toContain('cars_direction');
 });
 
+test('a relation card header counts with thousands separators', () => {
+    renderPage(
+        'Panel/ResourceDetail',
+        ResourceDetail,
+        detail(carsRelation({ pagination: { page: 1, per_page: 10, total: 2674, last_page: 268 } })),
+    );
+
+    const card = screen.getByRole('region', { name: 'Cars' });
+    expect(within(card).getByText('2,674')).toBeInTheDocument();
+});
+
 test('a relation names its default id order in the footer and marks no heading', () => {
     renderPage('Panel/ResourceDetail', ResourceDetail, detail(carsRelation()));
 

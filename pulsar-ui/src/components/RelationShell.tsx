@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn, formatCount } from '@/lib/utils';
 
 export function storedValue(key: string) {
     return window.localStorage.getItem(key);
@@ -82,7 +82,7 @@ export function RelationShell({ storageKey, label, startOpen, count, lazyProp, h
                     <ChevronRight aria-hidden="true" className={cn('size-3.5 text-muted-foreground transition-transform', open && 'rotate-90')} />
                     <span id={headingId}>{label}</span>
                 </button>
-                {count !== undefined && <span className="-ml-1.5 text-[13px] text-muted-foreground">{count}</span>}
+                {count !== undefined && <span className="-ml-1.5 text-[13px] text-muted-foreground">{formatCount(count)}</span>}
                 {open && header}
                 {open && toolbar && <div className="ml-auto flex items-center gap-2">{toolbar}</div>}
             </div>

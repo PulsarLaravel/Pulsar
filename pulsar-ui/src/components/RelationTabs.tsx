@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 
 import { RelationTable, RelationToolbar, relationProp } from '@/components/RelationCard';
 import { RelationLoading, RelationShell, storedValue } from '@/components/RelationShell';
-import { cn } from '@/lib/utils';
+import { cn, formatCount } from '@/lib/utils';
 import type { FieldDescriptor, RelationIndex } from '@/protocol';
 
 type RelationTabsProps = {
@@ -53,7 +53,7 @@ export function RelationTabs({ panelPath, resourceKey, name, fields, relations, 
                         )}
                     >
                         {field.label}
-                        {total !== undefined && <span className="ml-1 text-muted-foreground">{` ${total}`}</span>}
+                        {total !== undefined && <span className="ml-1 text-muted-foreground">{` ${formatCount(total)}`}</span>}
                     </button>
                 );
             })}

@@ -136,9 +136,7 @@ Policies run on the server for every request, including requests that don't come
 company's records:
 
 ```go
-func carScope(
-	ctx context.Context, as *models.User, query *model.Builder[models.Car],
-) (*model.Builder[models.Car], error) {
+func carScope(ctx context.Context, as *models.User, query *model.Builder[models.Car]) (*model.Builder[models.Car], error) {
 	if as.CompanyID == nil {
 		return query, nil
 	}

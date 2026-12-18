@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { componentsFor } from '@/fields';
 import { nextSort, sortNote, type SortOrder } from '@/lib/sort';
-import { cn } from '@/lib/utils';
+import { cn, formatCount } from '@/lib/utils';
 import type { FieldDescriptor, Pagination, ResourceMeta, ResourceRow, Sort } from '@/protocol';
 
 export type RowSelection = {
@@ -102,9 +102,7 @@ function PageControl({ page, label, pageHref, onPage }: { page: number | null; l
 function shownRange(pagination: Pagination, count: number) {
     const first = (pagination.page - 1) * pagination.per_page + 1;
 
-    const format = (value: number) => value.toLocaleString('en-US');
-
-    return `${format(first)}–${format(first + count - 1)} of ${format(pagination.total)}`;
+    return `${formatCount(first)}–${formatCount(first + count - 1)} of ${formatCount(pagination.total)}`;
 }
 
 export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort, onSort }: ResourceTableProps) {

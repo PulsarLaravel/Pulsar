@@ -129,3 +129,9 @@ test('a tab group and a card of the same name keep their own open state', () => 
     expect(within(screen.getByRole('region', { name: 'Bookings' })).getByRole('tabpanel')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Old bookings' })).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('a tab counts with thousands separators', () => {
+    renderPage('Panel/ResourceDetail', ResourceDetail, detail({ reservations: { ...relation(2674) } }));
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)[0]).toBe('Reservations 2,674');
+});
