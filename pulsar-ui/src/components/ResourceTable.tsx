@@ -102,7 +102,9 @@ function PageControl({ page, label, pageHref, onPage }: { page: number | null; l
 function shownRange(pagination: Pagination, count: number) {
     const first = (pagination.page - 1) * pagination.per_page + 1;
 
-    return `${first}–${first + count - 1} of ${pagination.total}`;
+    const format = (value: number) => value.toLocaleString('en-US');
+
+    return `${format(first)}–${format(first + count - 1)} of ${format(pagination.total)}`;
 }
 
 export function ResourceTable({ panelPath, resource, fields, rows, pagination, pageHref, onPage, selection, framed = true, sort, onSort }: ResourceTableProps) {

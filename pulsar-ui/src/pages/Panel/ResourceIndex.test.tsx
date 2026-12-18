@@ -172,6 +172,16 @@ test('a row the user cannot view is not clickable', async () => {
     expect(visits).not.toHaveBeenCalled();
 });
 
+test('the footer range has thousands separators', () => {
+    const paged = props();
+    paged.search = '';
+    paged.pagination = { page: 41, per_page: 25, total: 2674, last_page: 107 };
+    renderPage('Panel/ResourceIndex', ResourceIndex, paged);
+
+    const navigation = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(navigation).getByText(/^Showing 1,001–1,\d{3} of 2,674/)).toBeInTheDocument();
+});
+
 test('the footer has no page numbers, only previous and next around the range', () => {
     const paged = props();
     paged.search = '';

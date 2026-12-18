@@ -57,16 +57,25 @@ test('delete asks for confirmation, then deletes the record', async () => {
     expect(visits).toHaveBeenCalledWith('/admin/resources/cars/1', expect.objectContaining({ method: 'delete' }));
 });
 
-test('delete and edit are hidden when not allowed', () => {
+function recordEditLinks(id: number) {
+    return screen
+        .queryAllByRole('link', { name: 'Edit' })
+        .filter((link) => link.getAttribute('href') === `/admin/resources/cars/${id}/edit`);
+}
+
+test('delete and edit are hidden when not allowed, and shown when allowed', () => {
+    const allowed = props();
+    allowed.record.can.update = true;
+    const { unmount } = renderPage('Panel/ResourceDetail', ResourceDetail, allowed);
+    expect(recordEditLinks(allowed.record.id)).toHaveLength(1);
+    unmount();
+
     const denied = props();
     denied.record.can.update = false;
     renderPage('Panel/ResourceDetail', ResourceDetail, denied);
 
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    const recordEdit = screen
-        .queryAllByRole('link', { name: 'Edit' })
-        .filter((link) => link.getAttribute('href') === `/admin/resources/cars/${denied.record.id}/edit`);
-    expect(recordEdit).toHaveLength(0);
+    expect(recordEditLinks(denied.record.id)).toHaveLength(0);
 });
 
 test('details collapse, and the page remembers it for the resource', async () => {
