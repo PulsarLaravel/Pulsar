@@ -154,6 +154,20 @@ async fn listed(app: &Application, user: &User, path: &str) -> Vec<u64> {
 }
 
 #[laravel::test(app = app_with_search)]
+async fn global_search_reads_the_first_of_a_repeated_query(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    let response = app.get("/admin/search?q=FLT-000&q=zzz").acting_as(&admin).await;
+
+    assert_eq!(response.status(), 200, "{}", response.text());
+    let answer: Value = response.json();
+    assert_eq!(answer["query"], "FLT-000");
+    assert_eq!(keys(answer["groups"].as_array().expect("groups")), ["vehicles"]);
+    Ok(())
+}
+
+#[laravel::test(app = app_with_search)]
 async fn global_search_groups_up_to_five_results_per_resource(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let admin = user("admin@fleet.test").await?;

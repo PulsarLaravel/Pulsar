@@ -5,6 +5,10 @@ use laravel::prelude::*;
 use serde::Deserialize;
 
 use std::collections::HashMap;
+use std::convert::Infallible;
+
+use laravel::axum::extract::FromRequestParts;
+use laravel::axum::http::request::Parts;
 
 use crate::breadcrumbs;
 use crate::live::{self, Live};
@@ -35,26 +39,26 @@ pub struct LensParams {
     lens: String,
 }
 
-#[laravel::query]
-pub struct CreateQuery {
-    via: Option<String>,
-    via_id: Option<String>,
-}
-
-#[laravel::query]
-pub struct StoreQuery {
-    #[serde(rename = "return")]
-    back: Option<String>,
-}
-
 /// The query string's params. A repeated param keeps its first value, as Go's
 /// `url.Values.Get` reads it, so both backends answer the same URL alike.
+pub(crate) struct QueryParams(pub(crate) HashMap<String, String>);
+
+impl<S: Send + Sync> FromRequestParts<S> for QueryParams {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+        Ok(Self(first_values(parts.uri.query())))
+    }
+}
+
 pub(crate) fn query_params(request: &Request) -> HashMap<String, String> {
+    first_values(request.uri().query())
+}
+
+fn first_values(query: Option<&str>) -> HashMap<String, String> {
     let mut params = HashMap::new();
-    if let Some((_, query)) = request.full_url().split_once('?') {
-        for (name, value) in form_urlencoded::parse(query.as_bytes()).into_owned() {
-            params.entry(name).or_insert(value);
-        }
+    for (name, value) in form_urlencoded::parse(query.unwrap_or_default().as_bytes()).into_owned() {
+        params.entry(name).or_insert(value);
     }
 
     params
@@ -186,15 +190,15 @@ pub async fn create_form<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<ResourceParams>,
-    Query(query): Query<CreateQuery>,
+    QueryParams(mut query): QueryParams,
 ) -> laravel::Result<Page> {
     let user = signed_in(&auth).await?;
     let Some(resource) = resources.find(&params.key) else {
         laravel::abort!(404);
     };
     let via = query
-        .via
-        .zip(query.via_id.and_then(|id| id.parse::<u64>().ok()))
+        .remove("via")
+        .zip(query.remove("via_id").and_then(|id| id.parse::<u64>().ok()))
         .map(|(key, id)| Via { key, id });
 
     let (mut props, _) = resource.form(&user, None, via.clone()).await?;
@@ -227,7 +231,7 @@ pub async fn store<U: Authenticatable>(
     auth: Auth<U>,
     resources: Inject<Registry<U>>,
     Params(params): Params<ResourceParams>,
-    Query(query): Query<StoreQuery>,
+    QueryParams(query): QueryParams,
     Json(values): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
     let user = signed_in(&auth).await?;
@@ -237,7 +241,11 @@ pub async fn store<U: Authenticatable>(
 
     let id = resource.store(&user, values).await?;
     inertia::flash("toast", "Created.")?;
-    if let Some(target) = query.back.as_deref().and_then(breadcrumbs::return_path) {
+    if let Some(target) = query
+        .get("return")
+        .map(String::as_str)
+        .and_then(breadcrumbs::return_path)
+    {
         return Ok(Redirect::to(target.to_owned()));
     }
 

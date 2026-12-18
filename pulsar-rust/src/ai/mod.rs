@@ -14,6 +14,7 @@ use laravel::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use crate::pages::QueryParams;
 use crate::resource::{BoxFuture, Registry};
 use crate::share::Describe;
 use crate::tool::CustomTools;
@@ -162,19 +163,14 @@ fn transcript(rows: &[PanelMessage]) -> Vec<Value> {
         .collect()
 }
 
-#[laravel::query]
-pub(crate) struct ConversationQuery {
-    resource: Option<String>,
-}
-
 pub(crate) async fn conversation<U: Authenticatable>(
     auth: Auth<U>,
-    Query(query): Query<ConversationQuery>,
+    QueryParams(mut query): QueryParams,
 ) -> laravel::Result<laravel::http::Response> {
     let user = crate::pages::signed_in(&auth).await?;
     let found = PanelConversation::query()
         .filter(PanelConversation::user_id.eq(owner(&user)))
-        .filter(PanelConversation::resource.eq(query.resource.unwrap_or_default()))
+        .filter(PanelConversation::resource.eq(query.remove("resource").unwrap_or_default()))
         .order_by(PanelConversation::updated_at.desc())
         .order_by(PanelConversation::id.desc())
         .get()

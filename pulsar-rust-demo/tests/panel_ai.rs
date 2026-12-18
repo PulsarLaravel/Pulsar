@@ -558,3 +558,28 @@ async fn ai_new_conversations_per_resource() -> laravel::Result<()> {
     })
     .await
 }
+
+#[laravel::test]
+async fn ai_conversation_reads_the_first_of_a_repeated_resource() -> laravel::Result<()> {
+    let provider = Scripted::default();
+    let app = app_with(&provider);
+    app.seed(seeders::fleet).await;
+    app.scope(async || {
+        let admin = user("admin@fleet.test").await?;
+        provider.load(&reply("Hi."));
+        send(
+            &app,
+            &admin,
+            &Value::Null,
+            &json!({ "text": "About vehicles", "context": empty_context("vehicles") }),
+        )
+        .await
+        .assert_status(200);
+
+        let conversation = conversation_of(&app, &admin, "vehicles&resource=locations").await;
+
+        assert_eq!(conversation["title"], "About vehicles");
+        Ok(())
+    })
+    .await
+}

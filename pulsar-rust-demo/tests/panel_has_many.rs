@@ -188,6 +188,23 @@ async fn create_from_parent_locks_the_location(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn create_from_parent_reads_the_first_of_a_repeated_via(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+
+    let page = page(
+        &app,
+        &admin,
+        "/admin/resources/vehicles/new?via=locations&via_id=1&via=companies&via_id=2",
+    )
+    .await;
+
+    assert_eq!(page["props"]["values"]["location_id"], 1);
+    assert_eq!(location_descriptor(&page)["locked"], true);
+    Ok(())
+}
+
+#[laravel::test]
 async fn tampered_via_is_ignored(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
     let coordinator = user("coordinator@acme.test").await?;

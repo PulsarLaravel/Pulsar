@@ -313,6 +313,26 @@ async fn store_redirects_to_return(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn store_redirects_to_the_first_of_a_repeated_return(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let query = format!(
+        "?return={}&return={}",
+        encoded(COMPANY_PAGE),
+        encoded("/admin/resources/companies/2")
+    );
+
+    let response = new_location(&app, &query).await?;
+
+    assert_eq!(
+        response.header("location"),
+        Some(COMPANY_PAGE),
+        "status {}",
+        response.status()
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn store_ignores_foreign_return(app: Application) -> laravel::Result<()> {
     app.seed(seeders::fleet).await;
 
