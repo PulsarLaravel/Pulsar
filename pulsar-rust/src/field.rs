@@ -2,7 +2,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use laravel::db::{Condition, IntoExpr, Values};
+use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::{Condition, Driver, IntoExpr, Values};
 use laravel::model::ComparableTo;
 use laravel::model::{Column, Model};
 use laravel::numeric::Decimal;
@@ -1351,15 +1352,107 @@ pub(crate) fn qualified<M: Model>(column: &str) -> laravel::db::Expr {
 pub fn searchable_condition<M: Model, U>(
     fields: &[Field<M, U>],
     term: &str,
-) -> Option<laravel::db::Condition> {
-    let mut condition: Option<laravel::db::Condition> = None;
+) -> laravel::Result<Option<Condition>> {
+    if term.is_empty() {
+        return Ok(None);
+    }
+    let driver = driver_of::<M>()?;
+    let mut condition: Option<Condition> = None;
     for field in fields.iter().filter(|field| field.is_searchable()) {
-        let next = qualified::<M>(field.attribute).contains(term);
+        let column = format!("{}.{}", M::META.table, field.attribute);
+        let next = contains_ignoring_case(driver, &column, term);
         condition = Some(match condition {
             Some(previous) => previous | next,
             None => next,
         });
     }
 
-    condition
+    Ok(condition)
+}
+
+fn driver_of<M: Model>() -> laravel::Result<Driver> {
+    let connection = match M::META.connection {
+        Some(name) => laravel::db::connection(name)?,
+        None => laravel::db::default_connection()?,
+    };
+
+    Ok(connection.driver())
+}
+
+/// The escape is `!`, not a backslash: MySQL and MariaDB read the backslash in
+/// `ESCAPE '\'` as escaping the closing quote, while every database accepts `ESCAPE '!'`.
+const LIKE_ESCAPE: char = '!';
+
+fn escape_like(term: &str) -> String {
+    let mut escaped = String::with_capacity(term.len());
+    for character in term.chars() {
+        if matches!(character, LIKE_ESCAPE | '%' | '_') {
+            escaped.push(LIKE_ESCAPE);
+        }
+        escaped.push(character);
+    }
+
+    escaped
+}
+
+fn quote(driver: Driver, column: &str) -> String {
+    let mark = match driver {
+        Driver::Postgres => '"',
+        _ => '`',
+    };
+
+    column
+        .split('.')
+        .map(|part| {
+            let doubled = part.replace(mark, &format!("{mark}{mark}"));
+            format!("{mark}{doubled}{mark}")
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+fn contains_ignoring_case(driver: Driver, column: &str, term: &str) -> Condition {
+    let lowered = format!("LOWER({})", quote(driver, column));
+    let pattern = format!("%{}%", escape_like(term));
+
+    laravel::db::raw!(AssertSqlSafe(lowered))
+        .into_expr()
+        .like(laravel::db::raw!("LOWER({pattern}) ESCAPE '!'"))
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::config::database::{ConnectionConfig, Database};
+    use laravel::db::{DatabaseManager, Driver, Value};
+
+    use super::{contains_ignoring_case, escape_like, quote};
+
+    #[test]
+    fn the_search_condition_escapes_with_a_bang() {
+        assert_eq!(escape_like(r"50% of a_b! c\d"), r"50!% of a!_b!! c\d");
+
+        let connection = DatabaseManager::new(&Database::default(), "/tmp")
+            .connect(ConnectionConfig::new("sqlite::memory:"))
+            .expect("an in-memory database");
+        let sql = connection
+            .table("order")
+            .filter(contains_ignoring_case(Driver::Sqlite, "order.name", "5_%"))
+            .to_sql()
+            .expect("the query compiles");
+
+        assert_eq!(
+            sql.text(),
+            "select * from `order` where LOWER(`order`.`name`) like LOWER(?) ESCAPE '!'"
+        );
+        assert_eq!(sql.bindings(), [Value::Text(Some("%5!_!%%".into()))]);
+    }
+
+    #[test]
+    fn search_columns_are_quoted_for_the_driver() {
+        assert_eq!(
+            quote(Driver::Postgres, "order.na\"me"),
+            r#""order"."na""me""#
+        );
+        assert_eq!(quote(Driver::MySql, "order.na`me"), "`order`.`na``me`");
+    }
 }

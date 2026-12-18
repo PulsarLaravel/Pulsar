@@ -1,3 +1,4 @@
+use laravel::db::Values;
 use laravel::testing::prelude::*;
 use panel::Resource;
 use serde_json::Value;
@@ -133,6 +134,41 @@ async fn search_treats_wildcards_literally(app: Application) -> laravel::Result<
             rows_of(&props).is_empty(),
             "search {term} matched rows; it must match literally"
         );
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn search_matches_wildcards_and_the_escape_literally(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::fleet).await;
+    let admin = user("admin@fleet.test").await?;
+    for (id, name) in [
+        (1_u64, "S-Class 50% off"),
+        (2, "Escalade_V"),
+        (3, "Model S!"),
+        (4, r"7 Series \ M"),
+    ] {
+        Vehicle::query()
+            .filter(Vehicle::id.eq(id))
+            .update_values(Values::new().set("model", name))
+            .await?;
+    }
+
+    for (term, encoded, want) in [
+        ("%", "%25", 1_u64),
+        ("_", "_", 2),
+        ("!", "%21", 3),
+        (r"\", "%5C", 4),
+        ("0%", "0%25", 1),
+        ("e_v", "e_v", 2),
+    ] {
+        let props = page_props(
+            &visit(&app, &admin, &format!("/admin/resources/vehicles?search={encoded}"))
+                .await
+                .text(),
+        );
+        let ids: Vec<u64> = rows_of(&props).iter().filter_map(|row| row["id"].as_u64()).collect();
+        assert_eq!(ids, [want], "search {term:?}");
     }
     Ok(())
 }
