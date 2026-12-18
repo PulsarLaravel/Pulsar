@@ -1955,6 +1955,20 @@
     ]
   },
   {
+    "name": "location-detail-vehicles-sort-hidden-foreign-key",
+    "method": "GET",
+    "path": "/admin/resources/locations/1?vehicles_sort=location_id&vehicles_direction=asc",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "partial": [
+      "relations.vehicles"
+    ]
+  },
+  {
     "name": "reservations-lens-overdue-default-sort",
     "method": "GET",
     "path": "/admin/resources/reservations/lenses/overdue",
