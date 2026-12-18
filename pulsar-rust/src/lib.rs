@@ -122,9 +122,8 @@ pub struct PanelServiceProvider<U> {
     ai: Option<Arc<dyn ai::Provider>>,
     ai_env: Option<AiFactory>,
     ai_resolved: std::sync::Mutex<Option<Arc<dyn ai::Provider>>>,
-    before_request: Vec<teams::RequestHook>,
-    permission_names: Vec<String>,
-    permission_error: Option<String>,
+    permissions: Option<PermissionHooks<U>>,
+    missing_replacements: Vec<&'static str>,
     registrations: Vec<Registration>,
     live: bool,
     notifications: bool,
@@ -135,6 +134,14 @@ pub struct PanelServiceProvider<U> {
 type AiFactory = Arc<dyn Fn(&Env) -> Option<Arc<dyn ai::Provider>> + Send + Sync>;
 
 type Registration = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
+
+type Resources<U> = [Arc<dyn ErasedResource<U>>];
+
+struct PermissionHooks<U> {
+    names: fn(&Resources<U>, &[&'static str]) -> Vec<String>,
+    check: fn(&[String]) -> Result<(), String>,
+    hook: fn(&Resources<U>, &[&'static str]) -> teams::RequestHook,
+}
 
 impl<U: Authenticatable> PanelServiceProvider<U> {
     pub fn new() -> Self {
@@ -160,9 +167,8 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             ai: None,
             ai_env: None,
             ai_resolved: std::sync::Mutex::new(None),
-            before_request: Vec::new(),
-            permission_names: Vec::new(),
-            permission_error: None,
+            permissions: None,
+            missing_replacements: Vec::new(),
             registrations: Vec::new(),
             live: true,
             notifications: true,
@@ -229,8 +235,13 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
     }
 
     /// Registers `R` in place of the resource already registered under its key,
-    /// keeping its place in the menu, or adds it when none is. A test can take
-    /// an app's real panel and swap one resource for a variant this way.
+    /// keeping its place in the menu. A test can take an app's real panel and
+    /// swap one resource for a variant this way, before or after `.permissions()`
+    /// and `.activity()`. Boot fails when no resource has `R`'s key.
+    ///
+    /// A relation field in another resource that names the original type, such
+    /// as `Field::has_many::<VehiclesResource>`, still reads through the original:
+    /// replace that resource too, with a field naming `R`.
     pub fn replacing_resource<R: Resource<User = U>>(mut self) -> Self
     where
         u64: laravel::model::ComparableTo<<R::Model as laravel::model::Model>::Key>,
@@ -242,7 +253,7 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
             .position(|resource| resource.key() == R::KEY)
         {
             Some(index) => self.resources[index] = replacement,
-            None => self.resources.push(replacement),
+            None => self.missing_replacements.push(R::KEY),
         }
         self
     }
@@ -346,20 +357,20 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
                 <<C::Users as Resource>::Model as laravel::model::Model>::Key,
             >,
     {
-        let labels: Vec<(&'static str, Vec<(&'static str, &'static str)>)> = self
-            .resources
-            .iter()
-            .map(|resource| (resource.key(), resource.action_list()))
-            .collect();
         self = self.resource::<activity::ActivityResource<C>>();
         let logged = teams::action_ran(
-            move |user: U, resource: &'static str, action: &'static str, id: u64| {
-                let label = labels
-                    .iter()
-                    .find(|(key, _)| *key == resource)
-                    .and_then(|(_, actions)| actions.iter().find(|(key, _)| *key == action))
-                    .map_or(action, |(_, label)| *label);
-                activity::log_action::<C>(user, resource, label, action, id)
+            |user: U, resource: &'static str, action: &'static str, id: u64| async move {
+                let label = laravel::resolve::<Registry<U>>()
+                    .await?
+                    .find(resource)
+                    .and_then(|found| {
+                        found
+                            .action_list()
+                            .into_iter()
+                            .find(|(key, _)| *key == action)
+                    })
+                    .map_or(action, |(_, label)| label);
+                activity::log_action::<C>(user, resource, label, action, id).await
             },
         );
         self.action_ran = Some(teams::chained(self.action_ran.take(), logged));
@@ -371,10 +382,13 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self = self
             .resource::<permission::RolesResource<C>>()
             .resource::<permission::PermissionsResource<C>>();
-        let tool_names: Vec<&'static str> = self.tools.iter().map(|tool| tool.name()).collect();
-        let catalog = permission::Catalog::new(&self.resources, &tool_names);
-        self.permission_error = permission::check(&C::config(), &catalog.generated).err();
-        self.permission_names = catalog.generated.clone();
+        self.permissions = Some(PermissionHooks {
+            names: |resources, tools| permission::Catalog::new(resources, tools).generated,
+            check: |generated| permission::check(&C::config(), generated),
+            hook: |resources, tools| {
+                permission::hook::<C>(permission::Catalog::new(resources, tools))
+            },
+        });
         self.action_gate = Some(teams::action_gate(
             |user: U, resource: &'static str, action: &'static str| async move {
                 permission::can::<C>(&user, &format!("run {action} on {resource}")).await
@@ -383,7 +397,6 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
         self.tool_gate = Some(teams::tool_gate(|user: U, name: &'static str| async move {
             permission::can::<C>(&user, &format!("use {name}")).await
         }));
-        self.before_request.push(permission::hook::<C>(catalog));
         self.registrations.push(Arc::new(|app: &mut Registrar| {
             app.singleton(|app| async move {
                 permission::registrar::<C>(
@@ -397,7 +410,21 @@ impl<U: Authenticatable> PanelServiceProvider<U> {
     }
 
     pub fn permission_names(&self) -> Vec<String> {
-        self.permission_names.clone()
+        self.permissions
+            .as_ref()
+            .map(|hooks| (hooks.names)(&self.resources, &self.tool_names()))
+            .unwrap_or_default()
+    }
+
+    fn tool_names(&self) -> Vec<&'static str> {
+        self.tools.iter().map(|tool| tool.name()).collect()
+    }
+
+    fn before_request(&self) -> Vec<teams::RequestHook> {
+        self.permissions
+            .iter()
+            .map(|hooks| (hooks.hook)(&self.resources, &self.tool_names()))
+            .collect()
     }
 
     pub fn dashboard(mut self, dashboard: Dashboard<U>) -> Self {
@@ -478,10 +505,11 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
             action_ran: self.action_ran.clone(),
             tool_gate: self.tool_gate.clone(),
         };
-        let context = PanelContext::new(hooks.clone(), self.before_request.clone());
+        let before_request = self.before_request();
+        let context = PanelContext::new(hooks.clone(), before_request.clone());
         let token_context = tokens::TokenContext {
             hooks: hooks.clone(),
-            before: self.before_request.clone(),
+            before: before_request,
         };
         let mcp = self.mcp.clone();
         let gate = Gate::<U> {
@@ -615,8 +643,13 @@ impl<U: Authenticatable> ServiceProvider for PanelServiceProvider<U> {
     }
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
-        if let Some(error) = &self.permission_error {
-            return Err(laravel::Error::msg(error.clone()));
+        if let Some(key) = self.missing_replacements.first() {
+            return Err(laravel::Error::msg(format!(
+                "panel: replacing_resource found no resource with the key {key:?} to replace"
+            )));
+        }
+        if let Some(hooks) = &self.permissions {
+            (hooks.check)(&self.permission_names()).map_err(laravel::Error::msg)?;
         }
         if !self.replaced_inertia {
             return Err(laravel::Error::msg(
