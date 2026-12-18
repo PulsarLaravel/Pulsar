@@ -342,6 +342,7 @@ where
             ));
         }
 
+        validate_id::<R::Model>(R::KEY)?;
         validate_parents::<R>()?;
         validate_translatable::<R>()?;
         validate_order::<R>()?;
@@ -712,6 +713,13 @@ async fn filtered<R: Resource>(
     }
 
     Ok((query, descriptors))
+}
+
+fn validate_id<M: Model>(key: &str) -> Result<(), String> {
+    match M::META.columns.iter().any(|column| column.name == "id") {
+        true => Ok(()),
+        false => Err(format!("panel: {key:?} needs an id column")),
+    }
 }
 
 fn validate_order<R: Resource>() -> Result<(), String> {
@@ -2450,4 +2458,33 @@ where
     }
 
     query.exists().await
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::model::model;
+
+    use super::validate_id;
+
+    #[model]
+    pub struct Keyed {
+        pub id: u64,
+        pub label: String,
+    }
+
+    #[model]
+    pub struct Unkeyed {
+        #[key]
+        pub code: u64,
+        pub label: String,
+    }
+
+    #[test]
+    fn a_model_needs_an_id_column() {
+        assert_eq!(validate_id::<Keyed>("labels"), Ok(()));
+        assert_eq!(
+            validate_id::<Unkeyed>("labels"),
+            Err(r#"panel: "labels" needs an id column"#.to_owned())
+        );
+    }
 }

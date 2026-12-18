@@ -847,3 +847,19 @@ func TestTheListToolAndGlobalSearchFollowTheDefault(t *testing.T) {
 		t.Errorf("search results = %v, want the first five FLT-000x by make: %v", found, want)
 	}
 }
+
+type unkeyedLabel struct {
+	Label string `db:"label"`
+}
+
+func TestAResourceWithoutAnIDColumnFailsBoot(t *testing.T) {
+	options := bootstrap.Options()
+	options.Packages = bootstrap.Packages(func(options *panel.Options) {
+		options.Resources = append(options.Resources, panel.Resource[unkeyedLabel, models.User]{Key: "labels", Name: "Label"})
+	})
+
+	err := bootFails(t, options)
+	if err == nil || !strings.Contains(err.Error(), `panel: "labels" needs an id column`) {
+		t.Fatalf("boot error = %v, want the id-column error", err)
+	}
+}

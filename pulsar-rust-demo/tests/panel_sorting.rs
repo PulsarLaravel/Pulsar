@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::auth::Access;
 use laravel::db::Builder;
-use laravel::model::create;
+use laravel::model::{create, model};
 use laravel::time::{SignedDuration, Timestamp};
 use laravel::testing::prelude::*;
 use panel::{ErasedResource, Field, Lens, Order, Resource};
@@ -1370,3 +1370,62 @@ async fn the_test_variants_keep_the_demo_resources_settings(app: Application) ->
     );
     Ok(())
 }
+
+#[model]
+pub struct Label {
+    #[key]
+    pub code: u64,
+    pub name: String,
+}
+
+/// A resource whose model has no `id` column.
+struct Labels;
+
+impl Resource for Labels {
+    type Model = Label;
+    type User = User;
+
+    const KEY: &'static str = "labels";
+    const LABEL: &'static str = "Labels";
+    const NAME: &'static str = "Label";
+
+    fn fields() -> Vec<Field<Label, User>> {
+        vec![Field::text("Name", Label::name)]
+    }
+
+    fn query() -> Builder<Label> {
+        Label::query()
+    }
+
+    fn record_id(label: &Label) -> u64 {
+        label.code
+    }
+
+    async fn view_any(_: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn create(_: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn view(_: &User, _: &Label) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn update(_: &User, _: &Label) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn delete(_: &User, _: &Label) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+}
+
+fn app_with_a_resource_without_an_id() -> Application {
+    app::testing::configure_with(app::panel().resource::<Labels>()).create()
+}
+
+#[laravel::test(app = app_with_a_resource_without_an_id)]
+#[should_panic(expected = r#"panel: "labels" needs an id column"#)]
+async fn a_resource_without_an_id_column_fails_boot(_app: Application) {}

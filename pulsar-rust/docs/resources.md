@@ -49,6 +49,8 @@ impl Resource for CarsResource {
 }
 ```
 
+A resource's model needs an `id` column, which Pulsar reads, filters and orders by. Boot fails without one.
+
 - `KEY`: The URL segment, so `KEY = "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes,
   starting with a letter.
 - `LABEL`: The name in the navigation.

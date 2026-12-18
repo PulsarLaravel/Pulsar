@@ -75,3 +75,16 @@ func TestUpdateRefusesUnknownAttributes(t *testing.T) {
 		t.Fatalf("Update = %v; want the has-no-column error before any write", err)
 	}
 }
+
+type unkeyed struct {
+	Label string `db:"label"`
+}
+
+func TestAResourcesModelNeedsAnIDColumn(t *testing.T) {
+	resource := panel.Resource[unkeyed, operator]{Key: "labels", Name: "Label"}
+
+	err := resource.Validate()
+	if err == nil || err.Error() != `panel: "labels" needs an id column` {
+		t.Fatalf("Validate() = %v, want the missing-id error", err)
+	}
+}

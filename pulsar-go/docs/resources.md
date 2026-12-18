@@ -32,6 +32,8 @@ var Cars = panel.Resource[models.Car, models.User]{
 }
 ```
 
+A resource's model needs an `id` column, which Pulsar reads, filters and orders by. Boot fails without one.
+
 - `Key`: The URL segment, so `Key: "cars"` lives at `/admin/resources/cars`. Use lowercase letters, digits and dashes,
   starting with a letter.
 - `Label`: The name in the navigation.
