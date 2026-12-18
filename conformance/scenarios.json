@@ -1933,16 +1933,56 @@
     ]
   },
   {
-    "name": "vehicles-default-sort",
+    "name": "reservations-lens-overdue-default-sort",
     "method": "GET",
-    "path": "/admin/resources/vehicles",
+    "path": "/admin/resources/reservations/lenses/overdue",
     "as": "admin@fleet.test",
     "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/check-out",
+        "json": {
+          "ids": [
+            13
+          ],
+          "odometer": 99999,
+          "fuel": 80
+        }
+      }
+    ],
     "languages": [
       "go",
       "rust"
     ],
-    "schema": "resource-index"
+    "schema": "lens"
+  },
+  {
+    "name": "reservations-lens-overdue-sort-without-direction",
+    "method": "GET",
+    "path": "/admin/resources/reservations/lenses/overdue?sort=starts_at",
+    "as": "admin@fleet.test",
+    "inertia": true,
+    "before": [
+      {
+        "as": "admin@fleet.test",
+        "method": "POST",
+        "path": "/admin/resources/reservations/actions/check-out",
+        "json": {
+          "ids": [
+            13
+          ],
+          "odometer": 99999,
+          "fuel": 80
+        }
+      }
+    ],
+    "languages": [
+      "go",
+      "rust"
+    ],
+    "schema": "lens"
   },
   {
     "name": "vehicles-lens-default-sort",
@@ -1957,9 +1997,9 @@
     "schema": "lens"
   },
   {
-    "name": "location-detail-vehicles-default-sort",
+    "name": "location-detail-vehicles-sort-without-direction",
     "method": "GET",
-    "path": "/admin/resources/locations/1",
+    "path": "/admin/resources/locations/1?vehicles_sort=mileage",
     "as": "admin@fleet.test",
     "inertia": true,
     "languages": [
